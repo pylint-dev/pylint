@@ -156,7 +156,7 @@ def my_function(mystring):
     return mylist
 
 
-A, B = my_function("12")  # [unbalanced-tuple-unpacking]
+A, B = my_function("12")
 C = my_function("12")
 D, *_ = my_function("12")
 
@@ -178,3 +178,76 @@ def main():
     _, _ = fruit(1, 2, 3)  # known false negative, requires better None comprehension in astroid
     _, _, _ = fruit(1, 2)  # known false negative, requires better None comprehension in astroid
     _, _, _ = fruit(1, 2, 3)
+
+
+# https://github.com/pylint-dev/pylint/issues/5671
+# A list, set or dict display that is resized after the assignment doesn't tell
+# how many items there are when it is unpacked.
+def build_in_loop(count):
+    items = []
+    for i in range(count):
+        items.append(i)
+    return items
+
+
+def build_with_extend():
+    items: list[int] = []
+    items.extend((1, 2))
+    return items
+
+
+def build_with_slice_assignment():
+    items = []
+    items[:] = (1, 2)
+    return items
+
+
+def shrink_with_pop():
+    items = [1, 2, 3]
+    items.pop()
+    return items
+
+
+def shrink_with_del():
+    items = [1, 2, 3]
+    del items[0]
+    return items
+
+
+def build_set():
+    items = {0}
+    items.add(1)
+    return items
+
+
+REGISTRY = []
+
+
+def register(value):
+    REGISTRY.append(value)
+
+
+LEFT, RIGHT = build_in_loop(2)
+LEFT, RIGHT = build_with_extend()
+LEFT, RIGHT = build_with_slice_assignment()
+LEFT, RIGHT = shrink_with_pop()
+LEFT, RIGHT = shrink_with_del()
+LEFT, RIGHT = build_set()
+LEFT, RIGHT = REGISTRY
+
+
+def never_resized():
+    items = []
+    print(len(items), items.count(0), items.index(0))
+    return items
+
+
+def other_list_resized():
+    items = []
+    others = []
+    others.append(1)
+    return items
+
+
+LEFT, RIGHT = never_resized()  # [unbalanced-tuple-unpacking]
+LEFT, RIGHT = other_list_resized()  # [unbalanced-tuple-unpacking]
