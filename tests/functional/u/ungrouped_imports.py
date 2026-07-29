@@ -1,6 +1,6 @@
 """Checks import order rule"""
 # pylint: disable=unused-import,wrong-import-position,wrong-import-order,using-constant-test
-# pylint: disable=import-error,reimported,invalid-name
+# pylint: disable=import-error,reimported,invalid-name,useless-version-check
 import six
 import logging.config
 import os.path
