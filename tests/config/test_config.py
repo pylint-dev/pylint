@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import os
 import re
+import sys
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from typing import Any
@@ -156,6 +157,69 @@ def test_unknown_py_version(capsys: CaptureFixture) -> None:
         Run([str(EMPTY_MODULE), "--py-version=the-newest"], exit=False)
     output = capsys.readouterr()
     assert "the-newest has an invalid format, should be a version string." in output.err
+
+
+def test_py_version_from_requires_python(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Check that 'py-version' defaults to the project's oldest supported version."""
+    (tmp_path / "pyproject.toml").write_text(
+        '[project]\nrequires-python = ">=3.8"\n', encoding="utf-8"
+    )
+    module = tmp_path / "empty.py"
+    module.write_text("", encoding="utf-8")
+    monkeypatch.chdir(tmp_path)
+    run = Run([str(module)], exit=False)
+    assert run.linter.config.py_version == (3, 8)
+
+    # An explicit value always wins over the project metadata
+    run = Run([str(module), "--py-version=3.12"], exit=False)
+    assert run.linter.config.py_version == (3, 12)
+
+
+def test_py_version_from_configuration_file(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Check that 'py-version' set next to 'requires-python' is the one used."""
+    pyproject = tmp_path / "pyproject.toml"
+    pyproject.write_text(
+        '[project]\nrequires-python = ">=3.8"\n\n'
+        '[tool.pylint.main]\npy-version = "3.11"\n',
+        encoding="utf-8",
+    )
+    module = tmp_path / "empty.py"
+    module.write_text("", encoding="utf-8")
+    monkeypatch.chdir(tmp_path)
+    run = Run([str(module), f"--rcfile={pyproject}"], exit=False)
+    assert run.linter.config.py_version == (3, 11)
+
+
+def test_generated_configuration_has_requires_python(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: CaptureFixture
+) -> None:
+    """Check that a generated configuration does not pin the running interpreter.
+
+    Once written in the configuration file, the value is explicit and would
+    override 'requires-python' from then on.
+    """
+    (tmp_path / "pyproject.toml").write_text(
+        '[project]\nrequires-python = ">=3.8"\n', encoding="utf-8"
+    )
+    monkeypatch.chdir(tmp_path)
+    with pytest.raises(SystemExit):
+        Run(["--generate-toml-config"])
+    assert 'py-version = "3.8"' in capsys.readouterr().out
+
+
+def test_py_version_without_requires_python(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Check that we fall back to the running interpreter."""
+    module = tmp_path / "empty.py"
+    module.write_text("", encoding="utf-8")
+    monkeypatch.chdir(tmp_path)
+    run = Run([str(module)], exit=False)
+    assert run.linter.config.py_version == sys.version_info[:2]
 
 
 CSV_REGEX_COMMA_CASES = [
