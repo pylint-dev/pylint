@@ -16,7 +16,7 @@ Startup is about 25% faster thanks to lazy imports. The import checker caches
 its isort configuration, which makes pylint about 17% faster on ansible.
 Finding the files to lint with ``--recursive=y`` no longer walks ignored
 directories such as ``.venv`` or ``node_modules``, which took seconds on large
-trees. The :ref:`duplicate-code <duplicate-code>` checker and ``symilar`` also received optimizations
+trees. The Similarities checker (:ref:`duplicate-code <duplicate-code>`) and ``symilar`` also received optimizations
 that result in considerable performance improvements and memory use reduction
 on larger codebases. For example, pandas analysis went from 20 min to 55 s and
 pylint does not get OOM-killed when analyzing cpython anymore.
