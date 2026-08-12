@@ -898,7 +898,7 @@ Other Changes
 
   Closes #6938 (`#6938 <https://github.com/pylint-dev/pylint/issues/6938>`_)
 
-- Document that the ``wrong-import-order`` (:ref:`C0411 <wrong-import-order>`) classification of imports as
+- Document that the :ref:`wrong-import-order <wrong-import-order>` classification of imports as
   third-party vs first-party depends on the current working directory and
   recommend ``known-first-party`` as the deterministic workaround.
 
