@@ -78,20 +78,17 @@ def _config_initialization(  # pylint: disable=too-many-statements,too-many-loca
         print(ex, file=sys.stderr)
         sys.exit(32)
 
-    # A configuration file cannot be the one to say whether it is trusted.
-    config_data, config_args = _trust.refuse_trust_config_from_a_file(
-        config_data, config_args, config_file
-    )
-
     # Decide what to do with the settings that make pylint run code, before any
     # of them is acted on: the exec() and the plugin imports are just below, and
     # the rest is set by argparse from 'config_args' further down.
-    if _trust.resolve_mode(trust_config) is _trust.TrustMode.NEVER:
-        findings = _trust.find_executable_settings(config_data)
-        if findings:
-            config_data, config_args = _trust.refuse_executable_settings(
-                config_data, config_args, findings, config_file
-            )
+    config_data, config_args = _trust.decide(
+        config_data,
+        config_args,
+        config_file,
+        is_explicit=config_file_is_explicit,
+        args_list=args_list,
+        command_line_mode=trust_config,
+    )
 
     # Order --enable=all or --disable=all to come first.
     config_args = _order_all_first(config_args, joined=False)

@@ -455,7 +455,7 @@ Standard Checkers
 
 --trust-config
 """"""""""""""
-*Whether to honour the options of a configuration file that make pylint run code, such as 'init-hook' and 'load-plugins'. With 'never' each of them keeps its default value instead. This can only be set on the command line or with the PYLINT_TRUST_CONFIG environment variable, never in a configuration file.*
+*Whether to honour the options of a configuration file that make pylint run code, such as 'init-hook' and 'load-plugins'. With 'never' each of them keeps its default value instead. The default, 'ask', asks about a configuration file pylint found on its own, once, and remembers the answer; it honours the file when there is nobody to ask. This can only be set on the command line or with the PYLINT_TRUST_CONFIG environment variable, never in a configuration file.*
 
 **Default:**  ``None``
 

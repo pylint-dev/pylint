@@ -16,7 +16,10 @@ stating plainly:
     some-script.py``, not the way you would treat ``cat``.
 
 Many editors ask whether you trust a project before they start analysing it.
-Pylint does not ask, so the decision is yours to make before you run it.
+Pylint asks too, but only in a terminal and only about a configuration file it
+found by itself, as described :ref:`below <trust-question>`. In a pipeline,
+a pre-commit hook or an editor, nobody is asked, so the decision is yours to
+make before you run it.
 
 Configuration options that execute code
 ---------------------------------------
@@ -87,6 +90,47 @@ Pylint inside it:
 
 Nothing was passed on the command line, and ``banana.py`` itself is irrelevant:
 the code came from the configuration file.
+
+.. _trust-question:
+
+Being asked about a configuration
+----------------------------------
+
+When Pylint finds a configuration file on its own, that file sets one of the
+options above, and there is someone at the keyboard, Pylint asks before acting
+on it:
+
+.. code-block:: text
+
+    pylint: this configuration can run code.
+
+      Configuration file : /home/you/src/fruit-salad/pyproject.toml
+      Settings that run code:
+        init-hook = import sys; sys.path.append('tools')  -> it is run with exec()
+
+    If you do not trust the authors of this project, answer "n". Pylint
+    will still run; these settings will keep their default value.
+    Your answer is remembered in /home/you/.config/pylint/trust.json.
+
+    Trust this configuration? Answer yes, once, or no (the default):
+
+The question is asked once per configuration file. Answering ``yes`` remembers
+the answer, ``once`` accepts this run only, and ``no`` refuses, which is the
+same as ``--trust-config=never`` for that file. A single letter will do. Only the settings above are
+remembered, so editing an unrelated part of ``pyproject.toml`` does not ask
+again, while changing one of them does.
+
+Pylint never asks when you named the configuration file yourself with
+``--rcfile``, when the file sets none of these options, or when there is nobody
+to answer -- in a pipeline, a pre-commit hook or an editor. In those cases it
+behaves as it always has and honours the file, because failing there would stop
+every project that uses ``init-hook`` to set ``sys.path``. Use
+``--trust-config=never`` to refuse without being asked.
+
+To forget every answer, delete ``trust.json``. Its location follows your
+platform's configuration directory, and is deliberately not the Pylint cache:
+a cache may be wiped or restored from a build artifact, and ``PYLINTHOME`` can
+be pointed anywhere, including by the project being analysed.
 
 Analysing code you do not trust
 --------------------------------

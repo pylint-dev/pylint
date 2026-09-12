@@ -6,6 +6,7 @@
 
 from __future__ import annotations
 
+import os
 from pathlib import Path
 
 import pytest
@@ -143,13 +144,13 @@ def test_the_command_line_wins_over_the_environment(monkeypatch: MonkeyPatch) ->
     assert _trust.resolve_mode(None) is TrustMode.NEVER
 
 
-def test_the_default_is_to_honour_the_configuration() -> None:
-    assert _trust.resolve_mode(None) is TrustMode.ALWAYS
+def test_the_default_is_to_ask() -> None:
+    assert _trust.resolve_mode(None) is TrustMode.ASK
 
 
 def test_an_unknown_mode_is_reported_and_ignored(capsys: CaptureFixture) -> None:
-    assert _trust.resolve_mode("banana") is TrustMode.ALWAYS
-    assert "it should be one of always, never" in capsys.readouterr().err
+    assert _trust.resolve_mode("banana") is TrustMode.ASK
+    assert "it should be one of ask, always, never" in capsys.readouterr().err
 
 
 def test_init_hook_is_honoured_by_default(
@@ -269,3 +270,246 @@ def test_never_stops_a_command_line_init_hook_given_first(
     )
     assert not marker.exists()
     assert "ignoring '--init-hook'" in capsys.readouterr().err
+
+
+def test_nobody_to_ask_means_pylint_behaves_as_it_always_has(
+    tmp_path: Path, monkeypatch: MonkeyPatch, capsys: CaptureFixture
+) -> None:
+    """A pipeline has no one at the keyboard, and must not be stopped.
+
+    The tests themselves run this way, which is what makes this the behaviour
+    every other test in the suite relies on.
+    """
+    marker = tmp_path / "marker"
+    to_lint = _write_project(
+        tmp_path, f"init-hook = \"open(r'{marker}', 'w').close()\""
+    )
+    monkeypatch.chdir(tmp_path)
+    LintRun([to_lint], exit=False)
+    assert marker.exists()
+    assert "Trust this configuration" not in capsys.readouterr().err
+
+
+def test_naming_a_configuration_file_is_already_an_answer(
+    tmp_path: Path, monkeypatch: MonkeyPatch
+) -> None:
+    """'--rcfile' is an explicit act, so there is nothing to ask about."""
+    asked = False
+
+    def _never_called(*_args: object, **_kwargs: object) -> tuple[bool, bool]:
+        nonlocal asked
+        asked = True
+        return False, False
+
+    monkeypatch.setattr(_trust, "_ask", _never_called)
+    monkeypatch.setattr(_trust, "_can_ask", lambda args_list: True)
+    marker = tmp_path / "marker"
+    to_lint = _write_project(
+        tmp_path, f"init-hook = \"open(r'{marker}', 'w').close()\""
+    )
+    monkeypatch.chdir(tmp_path)
+    LintRun(["--rcfile", str(tmp_path / "pyproject.toml"), to_lint], exit=False)
+    assert not asked
+    assert marker.exists()
+
+
+def test_a_harmless_configuration_is_never_asked_about(
+    tmp_path: Path, monkeypatch: MonkeyPatch
+) -> None:
+    """Most configuration files run no code, and must cost nothing."""
+    monkeypatch.setattr(
+        _trust, "load_store", lambda: pytest.fail("the store was read for nothing")
+    )
+    monkeypatch.setattr(_trust, "_can_ask", lambda args_list: True)
+    to_lint = _write_project(tmp_path, 'disable = "missing-module-docstring"')
+    monkeypatch.chdir(tmp_path)
+    LintRun([to_lint], exit=False)
+
+
+class _Answer:
+    """Stand in for the person at the keyboard."""
+
+    def __init__(self, *answers: str) -> None:
+        self.answers = list(answers)
+        self.questions = 0
+
+    def __call__(self) -> str:
+        self.questions += 1
+        return self.answers.pop(0)
+
+
+@pytest.fixture(name="own_store")
+def own_store_fixture(tmp_path: Path, monkeypatch: MonkeyPatch) -> Path:
+    """Keep the answers of the tests out of the answers of the user."""
+    store = tmp_path / "trust-store" / "trust.json"
+    monkeypatch.setattr(_trust, "store_path", lambda: store)
+    monkeypatch.setattr(_trust, "_can_ask", lambda args_list: True)
+    return store
+
+
+@pytest.mark.parametrize(
+    "answer,honoured,remembered",
+    [
+        ("y", True, True),
+        ("yes", True, True),
+        ("o", True, False),
+        ("once", True, False),
+        ("n", False, True),
+        ("no", False, True),
+        ("", False, True),
+    ],
+)
+def test_the_answer_decides_and_is_remembered(
+    tmp_path: Path,
+    monkeypatch: MonkeyPatch,
+    own_store: Path,
+    answer: str,
+    honoured: bool,
+    remembered: bool,
+) -> None:
+    monkeypatch.setattr("builtins.input", _Answer(answer))
+    marker = tmp_path / "marker"
+    to_lint = _write_project(
+        tmp_path, f"init-hook = \"open(r'{marker}', 'w').close()\""
+    )
+    monkeypatch.chdir(tmp_path)
+    LintRun([to_lint], exit=False)
+    assert marker.exists() is honoured
+    assert own_store.exists() is remembered
+
+
+@pytest.mark.usefixtures("own_store")
+def test_the_question_is_asked_once(tmp_path: Path, monkeypatch: MonkeyPatch) -> None:
+    answers = _Answer("y")
+    monkeypatch.setattr("builtins.input", answers)
+    marker = tmp_path / "marker"
+    to_lint = _write_project(
+        tmp_path, f"init-hook = \"open(r'{marker}', 'w').close()\""
+    )
+    monkeypatch.chdir(tmp_path)
+    LintRun([to_lint], exit=False)
+    marker.unlink()
+    LintRun([to_lint], exit=False)
+    assert answers.questions == 1
+    assert marker.exists()
+
+
+@pytest.mark.usefixtures("own_store")
+def test_an_unrelated_edit_does_not_ask_again(
+    tmp_path: Path, monkeypatch: MonkeyPatch
+) -> None:
+    """Bumping a dependency in 'pyproject.toml' is not a new decision."""
+    answers = _Answer("y")
+    monkeypatch.setattr("builtins.input", answers)
+    marker = tmp_path / "marker"
+    hook = f"init-hook = \"open(r'{marker}', 'w').close()\""
+    to_lint = _write_project(tmp_path, hook)
+    monkeypatch.chdir(tmp_path)
+    LintRun([to_lint], exit=False)
+
+    _write_project(tmp_path, f"{hook}\nmax-line-length = 99")
+    LintRun([to_lint], exit=False)
+    assert answers.questions == 1
+
+
+@pytest.mark.usefixtures("own_store")
+def test_changing_what_was_answered_about_asks_again(
+    tmp_path: Path, monkeypatch: MonkeyPatch
+) -> None:
+    answers = _Answer("y", "n")
+    monkeypatch.setattr("builtins.input", answers)
+    marker = tmp_path / "marker"
+    other = tmp_path / "other"
+    to_lint = _write_project(
+        tmp_path, f"init-hook = \"open(r'{marker}', 'w').close()\""
+    )
+    monkeypatch.chdir(tmp_path)
+    LintRun([to_lint], exit=False)
+
+    _write_project(tmp_path, f"init-hook = \"open(r'{other}', 'w').close()\"")
+    LintRun([to_lint], exit=False)
+    assert answers.questions == 2
+    assert not other.exists()
+
+
+@pytest.mark.usefixtures("own_store")
+def test_an_answer_that_is_not_one_is_asked_about_again(
+    tmp_path: Path, monkeypatch: MonkeyPatch, capsys: CaptureFixture
+) -> None:
+    answers = _Answer("banana", "y")
+    monkeypatch.setattr("builtins.input", answers)
+    marker = tmp_path / "marker"
+    to_lint = _write_project(
+        tmp_path, f"init-hook = \"open(r'{marker}', 'w').close()\""
+    )
+    monkeypatch.chdir(tmp_path)
+    LintRun([to_lint], exit=False)
+    assert answers.questions == 2
+    assert marker.exists()
+    assert "'banana' is not an answer" in capsys.readouterr().err
+
+
+@pytest.mark.usefixtures("own_store")
+def test_three_answers_that_are_not_one_mean_no(
+    tmp_path: Path, monkeypatch: MonkeyPatch
+) -> None:
+    """Refused for this run, and not remembered, so it is asked again next time."""
+    answers = _Answer("apple", "banana", "cherry")
+    monkeypatch.setattr("builtins.input", answers)
+    marker = tmp_path / "marker"
+    to_lint = _write_project(
+        tmp_path, f"init-hook = \"open(r'{marker}', 'w').close()\""
+    )
+    monkeypatch.chdir(tmp_path)
+    LintRun([to_lint], exit=False)
+    assert answers.questions == 3
+    assert not marker.exists()
+    assert not _trust.load_store()
+
+
+@pytest.mark.skipif(not hasattr(os, "getuid"), reason="ownership needs a uid")
+def test_a_store_owned_by_someone_else_is_ignored(
+    own_store: Path, monkeypatch: MonkeyPatch, capsys: CaptureFixture
+) -> None:
+    _trust.remember(Path("pyproject.toml"), {"init-hook": "pass"}, trusted=True)
+    assert _trust.load_store()
+    monkeypatch.setattr(os, "getuid", lambda: own_store.stat().st_uid + 1)
+    assert not _trust.load_store()
+    assert "not owned by the current user" in capsys.readouterr().err
+
+
+def test_an_answer_that_cannot_be_written_is_reported(
+    tmp_path: Path, monkeypatch: MonkeyPatch, capsys: CaptureFixture
+) -> None:
+    """The analysis goes on, and no temporary file is left behind."""
+    not_a_directory = tmp_path / "apple"
+    not_a_directory.write_text("", encoding="utf-8")
+    monkeypatch.setattr(_trust, "store_path", lambda: not_a_directory / "trust.json")
+    _trust.remember(Path("pyproject.toml"), {"init-hook": "pass"}, trusted=True)
+    assert "unable to remember the answer" in capsys.readouterr().err
+    assert list(tmp_path.iterdir()) == [not_a_directory]
+
+
+def test_a_store_that_cannot_be_read_is_a_store_with_no_answers(
+    own_store: Path,
+) -> None:
+    own_store.parent.mkdir(parents=True, exist_ok=True)
+    own_store.write_text("not json at all", encoding="utf-8")
+    assert _trust.load_store() == {}
+
+
+def test_a_store_from_another_version_is_ignored(own_store: Path) -> None:
+    own_store.parent.mkdir(parents=True, exist_ok=True)
+    own_store.write_text('{"version": 99, "configs": {"a": {}}}', encoding="utf-8")
+    assert _trust.load_store() == {}
+
+
+def test_the_store_is_not_in_the_cache(monkeypatch: MonkeyPatch) -> None:
+    """PYLINTHOME can be pointed anywhere, including by the analysed project."""
+    monkeypatch.setenv("PYLINTHOME", "/somewhere/a/project/chose")
+    assert "/somewhere/a/project/chose" not in str(_trust.store_path())
+
+
+def test_the_question_is_not_asked_when_stdin_is_the_code() -> None:
+    """Editors call pylint with '--from-stdin'; stdin is not a person there."""
+    assert not _trust._can_ask(["--from-stdin", "banana.py"])
