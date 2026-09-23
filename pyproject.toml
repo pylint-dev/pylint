@@ -33,10 +33,8 @@ classifiers = [
   "Typing :: Typed",
 ]
 dynamic = [ "version" ]
-# All the dependencies of the project will be configured here, once pip fully supports PEP735
-# TODO: Remove all requirements.txt files and use this section instead once pip supports PEP735
 dependencies = [
-  # Also upgrade test-min dependency group and requirements_test_min.txt.
+  # Also upgrade the astroid pin in the test-min dependency group.
   # Pinned to dev of second minor update to allow editable installs and fix primer issues,
   # see https://github.com/pylint-dev/astroid/issues/1341
   "astroid>=4.4.2,<=4.5",
@@ -68,7 +66,6 @@ scripts.symilar = "pylint:run_symilar"
 [dependency-groups]
 dev = [
   "contributors-txt>=1.2",
-  "pre-commit",
   "tbump~=6.11.0",
 ]
 test = [
@@ -76,7 +73,7 @@ test = [
   "pytest-cov>=6.2,<8",
   "pytest-xdist~=3.8",
   "six",
-  "tox>=3",
+  "tox>=4.22",
   { include-group = "test-min" },
 ]
 docs = [
@@ -85,7 +82,25 @@ docs = [
   "sphinx-reredirects<2",
   "towncrier>=24.8,<27",
 ]
-# Configuration for the build system
+benchmark = [
+  # Pinned: a new version changes how much code pylint infers, and the benchmark
+  # baseline with it.
+  "numpy==2.5.5",
+  "pandas==3.1.2",
+  { include-group = "test-min" },
+]
+lint = [
+  # Unpinned on purpose: the versions that matter are the pre-commit hook revs
+  "bandit",
+  "black",
+  "flake8",
+  "flake8-typing-imports",
+  "isort",
+  "mypy",
+  "pre-commit",
+  "pyright",
+  "ruff",
+]
 test-min = [
   # Base test dependencies
   # Pinned to a specific version for tests
@@ -96,6 +111,7 @@ test-min = [
   "py~=1.11.0",
   "pytest>=8.4,<10",
   "pytest-codspeed>=5.0.4,<6",
+  "pytest-remaster~=0.3.0",
   "pytest-timeout~=2.4",
   "requests",
   "setuptools; python_version>='3.12'",
