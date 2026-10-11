@@ -159,15 +159,13 @@ class HTMLMermaidJSPrinter(MermaidJSPrinter):
             self._inc_indent()
         mermaid_theme = self.MERMAID_THEMES.get(self.theme)
         if mermaid_theme:
-            # Mermaid's frontmatter parser requires the `---` delimiters and
-            # `config:` key to be unindented, regardless of the diagram's own
-            # indent level, so emit this block at column 0.
-            indent, self._indent = self._indent, ""
+            # Mermaid reads its configuration from a frontmatter block ahead of
+            # the diagram. It strips the common indentation of the block before
+            # parsing it, so the block can be indented like the rest of the diagram.
             self.emit("---")
             self.emit("config:")
             self.emit(f"  theme: {mermaid_theme}")
             self.emit("---")
-            self._indent = indent
         super()._open_graph()
 
     def _close_graph(self) -> None:

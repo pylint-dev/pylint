@@ -19,10 +19,6 @@ def test_html_mermaidjs_printer_dark_theme_emits_frontmatter() -> None:
     assert stripped_lines.count("---") == 2
     assert "config:" in stripped_lines
     assert "theme: dark" in stripped_lines
-    # The frontmatter delimiters and config key must be unindented, even
-    # though they're emitted from inside the indented HTML boilerplate.
-    assert "---\n" in printer.lines
-    assert "config:\n" in printer.lines
 
 
 def test_html_mermaidjs_printer_light_theme_has_no_body_background() -> None:
