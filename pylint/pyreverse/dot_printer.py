@@ -63,7 +63,9 @@ class DotPrinter(Printer):
             "color": "black",
             "fontcolor": "black",
             "filled_fontcolor": "black",
+            # Empty: leave the Graphviz defaults, as before themes existed
             "bgcolor": "",
+            "edge_color": "",
         },
         "dark": {
             "color": "#e0e0e0",
@@ -71,6 +73,7 @@ class DotPrinter(Printer):
             # The fill colors are pale, whatever the theme
             "filled_fontcolor": "black",
             "bgcolor": "#1e1e1e",
+            "edge_color": "#e0e0e0",
         },
     }
 
@@ -178,8 +181,9 @@ class DotPrinter(Printer):
         label: str | None = None,
     ) -> None:
         """Create an edge from one node to another to display relationships."""
-        edge_style = {"color": self._theme_colors["color"], **ARROWS[type_]}
-        attrs = [f'{prop}="{value}"' for prop, value in edge_style.items()]
+        attrs = [f'{prop}="{value}"' for prop, value in ARROWS[type_].items()]
+        if self._theme_colors["edge_color"]:
+            attrs.append(f'color="{self._theme_colors["edge_color"]}"')
         if label:
             attrs.append(f'label="{label}"')
         self.emit(f'"{from_node}" -> "{to_node}" [{", ".join(sorted(attrs))}];')

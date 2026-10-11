@@ -34,10 +34,13 @@ def test_dot_printer_node_color_override_takes_precedence_over_theme() -> None:
     assert 'fontcolor="blue"' in node_line
 
 
-def test_dot_printer_light_theme_edge_color() -> None:
+def test_dot_printer_light_theme_edge_has_no_color() -> None:
+    """The light theme leaves the Graphviz defaults, so its output is the same
+    as before themes existed.
+    """
     printer = DotPrinter(title="unittest")
     printer.emit_edge(from_node="a", to_node="b", type_=EdgeType.USES)
-    assert 'color="black"' in printer.lines[-1]
+    assert "color=" not in printer.lines[-1]
 
 
 def test_dot_printer_dark_theme_edge_color() -> None:
