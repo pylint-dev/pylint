@@ -214,3 +214,49 @@ def test_minimal_messages_config_excluded_file(pytest_config: MagicMock) -> None
     mod_test = testutils.LintModuleTest(test_file, pytest_config)
     with pytest.raises(Skipped):
         mod_test.setUp()
+
+
+FIX_PLUGIN_DIRECTORY = HERE.parent / "regrtest_data" / "fix"
+
+
+@pytest.fixture(name="fixable_test_file")
+def fixable_test_file_fixture(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> FunctionalTestFile:
+    monkeypatch.syspath_prepend(str(FIX_PLUGIN_DIRECTORY))
+    (tmp_path / "fixable.rc").write_text(
+        "[MAIN]\nload-plugins=fix_plugin\n"
+        "[MESSAGES CONTROL]\ndisable=all\n"
+        "enable=old-name-used,useless-pass-statement\n",
+        encoding="utf8",
+    )
+    filename = tmp_path / "fixable.py"
+    filename.write_text(
+        "print(old_name)  # [old-name-used]\n"
+        "if old_name:  # [old-name-used]\n    print(1)\n    pass  # [useless-pass-statement]\n",
+        encoding="utf8",
+    )
+    return FunctionalTestFile(str(tmp_path), str(filename))
+
+
+def test_get_fixed_source_applies_every_fix(
+    fixable_test_file: FunctionalTestFile,
+) -> None:
+    """The safe and the unsafe fixes are applied, until nothing changes."""
+    lint_test = testutils.LintModuleTest(fixable_test_file)
+    lint_test.check_messages()
+    assert lint_test.get_fixed_source() == (
+        "print(new_name)  # [old-name-used]\n"
+        "if new_name:  # [old-name-used]\n    print(1)\n      # [useless-pass-statement]\n"
+    )
+    # The test file itself is not modified
+    assert "old_name" in Path(fixable_test_file.source).read_text(encoding="utf8")
+
+
+def test_get_fixed_source_without_fix(
+    fixable_test_file: FunctionalTestFile,
+) -> None:
+    Path(fixable_test_file.source).write_text("print(1)\n", encoding="utf8")
+    lint_test = testutils.LintModuleTest(fixable_test_file)
+    lint_test.check_messages()
+    assert lint_test.get_fixed_source() == ""
