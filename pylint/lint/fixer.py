@@ -57,6 +57,9 @@ class FixResult:
     syntax_error: SyntaxError | None = None
     """The fixes broke the code, so ``source`` is the original code."""
 
+    invalid_source: str | None = None
+    """The code the fixes produced, when it is invalid."""
+
 
 class _SourceIndex:
     """Convert the (line, UTF-8 byte column) positions of edits to string offsets."""
@@ -165,9 +168,29 @@ def apply_fixes(
             ast.parse(new_source)
         except SyntaxError as exc:
             result.syntax_error = exc
+            result.invalid_source = new_source
             return result
     result.source = new_source
     return result
+
+
+def preview_fix(source: str, fix: Fix) -> str:
+    """Show the lines changed by ``fix`` in ``source``, as a diff without context.
+
+    A fix producing invalid code is shown too, with a first line saying so.
+    """
+    result = apply_fixes(source, [fix], set(Applicability))
+    fixed_source = result.invalid_source or result.source
+    diff = [
+        line
+        for line in difflib.unified_diff(
+            source.splitlines(), fixed_source.splitlines(), n=0, lineterm=""
+        )
+        if not line.startswith(("---", "+++", "@@"))
+    ]
+    if result.syntax_error is not None:
+        diff.insert(0, f"# The fix produces invalid code: {result.syntax_error.msg}")
+    return "\n".join(diff)
 
 
 def read_source(path: str) -> tuple[str, str]:

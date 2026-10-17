@@ -20,6 +20,7 @@ from pylint.lint import PyLinter
 from pylint.lint.fixer import fix_files
 from pylint.message import Applicability
 from pylint.reporters.json_reporter import JSON2Reporter
+from pylint.testutils._primer.primer_run_command import RunCommand
 from pylint.testutils._run import _Run as Run
 
 PLUGIN_DIRECTORY = str(Path(__file__).parent.parent / "regrtest_data" / "fix")
@@ -236,3 +237,19 @@ def test_fix_keeps_the_transforms_of_plugins(sample: Path) -> None:
     finally:
         astroid.MANAGER.unregister_transform(nodes.FunctionDef, transform)
     assert transformed == ["apple"]
+
+
+def test_primer_adds_the_preview_of_each_fix(
+    sample: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    _run(sample, "--output-format=json2")
+    messages = json.loads(capsys.readouterr().out)["messages"]
+    RunCommand._add_fix_previews(messages)
+    previews = {
+        (message["symbol"], message["line"]): message.get("fixPreview")
+        for message in messages
+    }
+    assert previews[("double-number", 4)] == (
+        "-x = double((old_name  +  1))\n+x = (old_name  +  1) * 2"
+    )
+    assert previews[("useless-pass-statement", 10)] == "-    pass\n+    "
