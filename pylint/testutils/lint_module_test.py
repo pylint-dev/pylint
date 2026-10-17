@@ -8,6 +8,7 @@ import csv
 import operator
 import platform
 import sys
+import tempfile
 from collections import Counter
 from io import StringIO
 from pathlib import Path
@@ -19,6 +20,8 @@ from _pytest.config import Config
 from pylint import checkers
 from pylint.config.config_initialization import _config_initialization
 from pylint.lint import PyLinter
+from pylint.lint.fixer import fix_files, read_source, write_source
+from pylint.message import Applicability
 from pylint.message.message import Message
 from pylint.reporters import BaseReporter
 from pylint.testutils.constants import _EXPECTED_RE, _OPERATORS
@@ -69,6 +72,8 @@ class LintModuleTest:
             self._linter.disable("suppressed-message")
             self._linter.disable("locally-disabled")
             self._linter.disable("useless-suppression")
+            # Like in the default configuration, so that every fix is tested
+            self._linter.set_option("unsafe-fixes", True)
         except NoFileError:
             pass
 
@@ -374,6 +379,32 @@ class LintModuleTest:
         ), self.error_msg_for_unequal_messages(
             actual_messages, expected_messages, actual_output
         )
+
+    def get_fixed_source(self) -> str:
+        """Return the source code after ``pylint --fix``, or an empty string when
+        the fixes of the messages change nothing.
+
+        The fixes are applied to a copy of the test file, until nothing changes.
+        Call it after ``check_messages``.
+        """
+        fixes = [m.fix for m in self._linter.reporter.messages if m.fix is not None]
+        if not fixes:
+            return ""
+        allowed = {Applicability.SAFE}
+        if self._linter.config.unsafe_fixes:
+            allowed.add(Applicability.UNSAFE)
+        source, encoding = read_source(self._test_file.source)
+        with tempfile.TemporaryDirectory() as directory:
+            copy = str(Path(directory) / Path(self._test_file.source).name)
+            write_source(copy, source, encoding)
+            summary = fix_files(self._linter, [copy], allowed)
+            fixed_source, _ = read_source(copy)
+        assert not summary.broken, f"The fixes produced invalid code: {summary.broken}"
+        assert not summary.not_converged, "The fixes did not converge"
+        if fixed_source == source:
+            return ""
+        # The expected file is read with universal newlines
+        return fixed_source.replace("\r\n", "\n")
 
     def serialize_output(self, output: list[OutputLine]) -> str:
         """Serialize OutputLine list to CSV string."""
