@@ -20,6 +20,7 @@ from pylint.testutils._primer.comparator import (
     Comparator,
     _caret_hint,
     _is_symbol_rename,
+    format_fix,
     format_span,
     message_diff,
 )
@@ -152,3 +153,42 @@ def test_comparator_batched(golden_master: GoldenMaster) -> None:
         serializer=json_serializer(),
         normalizer=json_normalizer,
     )
+
+
+_FIX = {
+    "description": "Use a generator instead of a list comprehension",
+    "applicability": "unsafe",
+    "edits": [
+        {"line": 2, "column": 7, "endLine": 2, "endColumn": 8, "newText": ""},
+        {"line": 2, "column": 37, "endLine": 2, "endColumn": 38, "newText": ""},
+    ],
+}
+_PREVIEW = (
+    "-if any([apple > 2 for apple in basket]):\n"
+    "+if any(apple > 2 for apple in basket):"
+)
+
+
+def test_message_diff_shows_a_new_fix_as_a_code_diff() -> None:
+    """The raw edits of a fix are unreadable, the diff of the code is shown."""
+    new = _msg(fix=_FIX, fixPreview=_PREVIEW)
+    assert message_diff(ChangedMessage(old=_msg(), new=new)) == (
+        "New unsafe fix: Use a generator instead of a list comprehension\n"
+        f"```diff\n{_PREVIEW}\n```"
+    )
+    assert message_diff(ChangedMessage(old=new, new=_msg())).startswith(
+        "Removed unsafe fix: Use a generator"
+    )
+
+
+def test_message_diff_shows_both_fixes_when_the_fix_changed() -> None:
+    old = _msg(fix=_FIX, fixPreview=_PREVIEW)
+    new = _msg(fix={**_FIX, "applicability": "safe"}, fixPreview=_PREVIEW)
+    diff = message_diff(ChangedMessage(old=old, new=new))
+    assert diff.startswith("Previous unsafe fix: Use a generator")
+    assert "\n\nNew safe fix: Use a generator" in diff
+    assert "edits" not in diff
+
+
+def test_format_fix_without_fix() -> None:
+    assert format_fix(_msg()) == ""

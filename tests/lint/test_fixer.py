@@ -17,7 +17,7 @@ from pylint.checkers import BaseChecker
 from pylint.exceptions import InvalidMessageError
 from pylint.interfaces import UNDEFINED
 from pylint.lint import PyLinter
-from pylint.lint.fixer import apply_fixes, read_source, write_source
+from pylint.lint.fixer import apply_fixes, preview_fix, read_source, write_source
 from pylint.message import (
     Applicability,
     Edit,
@@ -402,3 +402,21 @@ def test_a_never_fixable_without_message_raises() -> None:
     linter = PyLinter()
     with pytest.raises(InvalidMessageError, match="'fix_too_many_cheries' of the"):
         linter.register_checker(TypoChecker(linter))
+
+
+def test_preview_fix() -> None:
+    source = "basket = [1]\nif any([a > 2 for a in basket]):\n    pass\n"
+    fix = _fix(Edit(2, 7, 2, 8, ""), Edit(2, 29, 2, 30, ""))
+    assert preview_fix(source, fix) == (
+        "-if any([a > 2 for a in basket]):\n+if any(a > 2 for a in basket):"
+    )
+    # An unsafe or display-only fix is previewed too
+    unsafe = _fix(Edit(1, 0, 1, 6, "fruits"), applicability=Applicability.UNSAFE)
+    assert preview_fix(source, unsafe) == "-basket = [1]\n+fruits = [1]"
+
+
+def test_preview_of_a_fix_producing_invalid_code() -> None:
+    source = "if apple:\n    pass\n"
+    preview = preview_fix(source, _fix(Edit(1, 8, 1, 9, "")))
+    assert preview.startswith("# The fix produces invalid code: ")
+    assert preview.endswith("-if apple:\n+if apple")
