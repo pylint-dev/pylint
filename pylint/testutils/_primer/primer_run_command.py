@@ -13,8 +13,10 @@ from pathlib import Path
 from git.repo import Repo
 
 from pylint.lint import Run
+from pylint.lint.fixer import preview_fix, read_source
 from pylint.message import Message
 from pylint.reporters.json_reporter import JSON2Reporter, JSONMessage
+from pylint.testutils._primer.comparator import FIX_PREVIEW_KEY
 from pylint.testutils._primer.package_to_lint import PackageToLint
 from pylint.testutils._primer.primer_command import (
     PackageData,
@@ -77,6 +79,23 @@ class RunCommand(PrimerCommand):
         return fatal_msgs
 
     @staticmethod
+    def _add_fix_previews(messages: list[JSONMessage]) -> None:
+        """Add what the fix of each message does to the code, as a diff.
+
+        The comparison of the runs happens without the code of the packages,
+        so the preview is computed now, while it is available.
+        """
+        sources: dict[str, str] = {}
+        for message in messages:
+            fix = JSON2Reporter.deserialize(message).fix
+            if fix is None:
+                continue
+            path = message["absolutePath"]
+            if path not in sources:
+                sources[path], _ = read_source(path)
+            message[FIX_PREVIEW_KEY] = preview_fix(sources[path], fix)  # type: ignore[literal-required]
+
+    @staticmethod
     def _print_msgs(msgs: list[Message]) -> str:
         return "\n".join(f"- {JSON2Reporter.serialize(m)}" for m in msgs)
 
@@ -100,6 +119,7 @@ class RunCommand(PrimerCommand):
             pylint_exit_code = int(e.code)  # type: ignore[arg-type]
         readable_messages: str = output.getvalue()
         messages: list[JSONMessage] = json.loads(readable_messages)["messages"]
+        self._add_fix_previews(messages)
         fatal_msgs: list[Message] = []
         if pylint_exit_code % 2 == 0:
             print(f"Successfully primed {package_name}.")
