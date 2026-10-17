@@ -66,3 +66,5 @@ def test_functional(
             lint_test.runTest(golden_master)
     else:
         lint_test.runTest(golden_master)
+    # The code after 'pylint --fix', no file when the fixes change nothing
+    golden_master.check(lint_test.get_fixed_source(), test_file.fixed_source)
