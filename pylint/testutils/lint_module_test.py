@@ -41,6 +41,16 @@ MessageCounter = Counter[tuple[int, str]]
 PYLINTRC = Path(__file__).parent / "testing_pylintrc"
 
 
+class _TestDialect(csv.excel):
+    """Dialect of the expected output files of the functional tests."""
+
+    delimiter = ":"
+    lineterminator = "\n"
+
+
+csv.register_dialect("test", _TestDialect)
+
+
 class LintModuleTest:
     maxDiff = None
 
@@ -229,17 +239,12 @@ class LintModuleTest:
             return open(self._test_file.source, encoding="latin1")
         return open(self._test_file.source, encoding="utf8")
 
-    def _get_expected(self) -> tuple[MessageCounter, list[OutputLine]]:
-        with self._open_source_file() as f:
-            expected_msgs = self.get_expected_messages(f)
-        if not expected_msgs:
-            expected_msgs = Counter()
+    def _get_expected_output(self) -> list[OutputLine]:
         with self._open_expected_file() as f:
-            expected_output_lines = [
+            return [
                 OutputLine.from_csv(row, self._check_end_position)
                 for row in csv.reader(f, "test")
             ]
-        return expected_msgs, expected_output_lines
 
     def _get_actual(self) -> tuple[MessageCounter, list[OutputLine]]:
         messages: list[Message] = self._linter.reporter.messages
@@ -259,8 +264,10 @@ class LintModuleTest:
     def _runTest(self) -> None:
         __tracebackhide__ = True  # pylint: disable=unused-variable
         actual_output = self.check_messages()
-        expected_messages, expected_output = self._get_expected()
-        self._check_output_text(expected_messages, expected_output, actual_output)
+        expected_output = self._get_expected_output()
+        assert expected_output == actual_output, self.error_msg_for_unequal_output(
+            expected_output, actual_output
+        )
 
     def error_msg_for_unequal_messages(
         self,
@@ -399,16 +406,3 @@ class LintModuleTest:
                 " make this version read another file: empty it by hand instead."
             )
         return ""
-
-    def _check_output_text(
-        self,
-        _: MessageCounter,
-        expected_output: list[OutputLine],
-        actual_output: list[OutputLine],
-    ) -> None:
-        """This is a function because we want to be able to update the text in
-        LintModuleOutputUpdate.
-        """
-        assert expected_output == actual_output, self.error_msg_for_unequal_output(
-            expected_output, actual_output
-        )
