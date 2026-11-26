@@ -16,3 +16,6 @@ unexpected-special-method-signature:64:4:64:17:Async.__await__:The special metho
 unexpected-special-method-signature:66:4:66:18:Async.__aenter__:The special method '__aenter__' expects 0 params, 1 was given:UNDEFINED
 unexpected-special-method-signature:68:4:68:17:Async.__aexit__:The special method '__aexit__' expects 3 params, 0 were given:UNDEFINED
 unexpected-special-method-signature:123:4:123:15:PowWithoutExponent.__pow__:The special method '__pow__' expects 1 or 2 params, 0 were given:UNDEFINED
+unexpected-special-method-signature:184:4:184:17:PositionalOnlyBad.__enter__:The special method '__enter__' expects 0 params, 1 was given:UNDEFINED
+unexpected-special-method-signature:187:4:187:16:PositionalOnlyBad.__exit__:The special method '__exit__' expects 3 params, 1 was given:UNDEFINED
+unexpected-special-method-signature:190:4:190:19:PositionalOnlyBad.__getitem__:The special method '__getitem__' expects 1 param, 0 were given:UNDEFINED
