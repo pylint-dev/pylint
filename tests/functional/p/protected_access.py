@@ -57,3 +57,16 @@ class GenericChild(GenericParent[T]):
     def _foo(self):
         GenericParent._foo(self)
         GenericParent[T]._foo(self)
+
+
+# A base class written with its enclosing class is accepted like the bare
+# name (#11884).
+class Enclosing:
+    class Parent:
+        def _foo(self) -> None:
+            pass
+
+
+class QualifiedChild(Enclosing.Parent):
+    def _foo(self) -> None:
+        Enclosing.Parent._foo(self)
