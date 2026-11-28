@@ -93,9 +93,9 @@ test-min = [
   # supporting Python 3.15 is only pinned for the tests until it is released.
   "dill @ git+https://github.com/uqfoundation/dill@2308ffb0d0c605b9c050fa4c9fd5793d65c67022 ; python_version>='3.15'",
   "py~=1.11.0",
-  "pytest-random-order~=1.1",
   "pytest>=8.4,<10",
   "pytest-codspeed>=5.0.4,<6",
+  "pytest-random-order~=1.1",
   "pytest-timeout~=2.4",
   "requests",
   "setuptools; python_version>='3.12'",
