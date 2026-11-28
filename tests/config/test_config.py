@@ -13,6 +13,7 @@ from typing import Any
 import pytest
 from pytest import CaptureFixture
 
+from pylint.config.config_file_parser import _RawConfParser
 from pylint.config.exceptions import ArgumentPreprocessingError
 from pylint.interfaces import CONFIDENCE_LEVEL_NAMES
 from pylint.lint import Run as LintRun
@@ -314,3 +315,112 @@ def test_files_option_overridden_by_files_flag() -> None:
         ["--rcfile", str(config_path), "--files", str(EMPTY_MODULE)], exit=False
     )
     assert runner.linter.config.files == [str(EMPTY_MODULE)]
+
+
+def test_toml_boolean_options_false(tmp_path: Path) -> None:
+    """Boolean options with false values in TOML files disable the flags."""
+    config_file = tmp_path / "pyproject.toml"
+    config_file.write_text("""
+[tool.pylint.main]
+exit-zero = false
+from-stdin = false
+""")
+    runner = run_using_a_configuration_file(config_file, str(EMPTY_MODULE))
+    assert runner.linter.config.exit_zero is False
+    assert runner.linter.config.from_stdin is False
+
+
+def test_toml_boolean_options_true(tmp_path: Path) -> None:
+    """Boolean options with true values in TOML files enable the flags."""
+    config_file = tmp_path / "pyproject.toml"
+    config_file.write_text("""
+[tool.pylint.main]
+exit-zero = true
+""")
+    runner = run_using_a_configuration_file(config_file, str(EMPTY_MODULE))
+    assert runner.linter.config.exit_zero is True
+
+
+def test_ini_boolean_options(tmp_path: Path) -> None:
+    """Boolean options in INI files respect false and true values."""
+    config_file = tmp_path / "pylintrc"
+    config_file.write_text("""
+[MAIN]
+exit-zero = false
+from-stdin = no
+""")
+    runner = run_using_a_configuration_file(config_file, str(EMPTY_MODULE))
+    assert runner.linter.config.exit_zero is False
+    assert runner.linter.config.from_stdin is False
+
+
+def test_boolean_options_cli_override(tmp_path: Path) -> None:
+    """CLI flags override boolean options set in configuration files."""
+    config_file = tmp_path / "pyproject.toml"
+    config_file.write_text("""
+[tool.pylint.main]
+exit-zero = false
+""")
+    runner = Run(
+        ["--rcfile", str(config_file), "--exit-zero", str(EMPTY_MODULE)],
+        exit=False,
+    )
+    assert runner.linter.config.exit_zero is True
+
+
+def test_parse_toml_file_store_true_options(tmp_path: Path) -> None:
+    """The TOML parser leaves out the flag for a false store_true value."""
+    config_file = tmp_path / "pyproject.toml"
+    config_file.write_text("""
+[tool.pylint.main]
+exit-zero = false
+from-stdin = true
+jobs = 10
+""")
+    _, options = _RawConfParser.parse_toml_file(
+        config_file, {"exit-zero", "from-stdin"}
+    )
+    assert options == ["--from-stdin", "--jobs", "10"]
+
+    # Without the set of store_true options the previous behaviour is kept.
+    _, options = _RawConfParser.parse_toml_file(config_file)
+    assert options == [
+        "--exit-zero",
+        "False",
+        "--from-stdin",
+        "True",
+        "--jobs",
+        "10",
+    ]
+
+
+def test_parse_toml_file_top_level_store_true_option(tmp_path: Path) -> None:
+    """A store_true option directly under [tool.pylint] is handled too."""
+    config_file = tmp_path / "pyproject.toml"
+    config_file.write_text("[tool.pylint]\nexit-zero = false\n")
+    _, options = _RawConfParser.parse_toml_file(config_file, {"exit-zero"})
+    assert options == []
+
+
+def test_parse_ini_file_store_true_options(tmp_path: Path) -> None:
+    """The INI parser leaves out the flag for a false store_true value."""
+    config_file = tmp_path / "pylintrc"
+    config_file.write_text("""
+[MAIN]
+exit-zero = no
+from-stdin = yes
+jobs = 10
+""")
+    _, options = _RawConfParser.parse_ini_file(config_file, {"exit-zero", "from-stdin"})
+    assert options == ["--from-stdin", "--jobs", "10"]
+
+
+def test_parse_ini_file_unrecognized_boolean_value(tmp_path: Path) -> None:
+    """A value that is not a boolean keeps the previous behaviour."""
+    config_file = tmp_path / "pylintrc"
+    config_file.write_text("""
+[MAIN]
+exit-zero = maybe
+""")
+    _, options = _RawConfParser.parse_ini_file(config_file, {"exit-zero"})
+    assert options == ["--exit-zero", "maybe"]
