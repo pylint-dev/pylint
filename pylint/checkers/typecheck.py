@@ -542,7 +542,7 @@ def _emit_no_member(
     parent: nodes.NodeNG = node.parent
     while parent != frame:
         if isinstance(parent, (nodes.If, nodes.IfExp)):
-            inferred = safe_infer(parent.test)
+            inferred = safe_infer(parent.test, compare_constants=True)
             if (  # pylint: disable=too-many-boolean-expressions
                 isinstance(inferred, nodes.Const)
                 and inferred.bool_value() is False
@@ -1161,10 +1161,13 @@ accessed. Python regular expressions are accepted.",
 
         function/method, super call and metaclasses are ignored
         """
-        if any(
-            pattern.match(name)
-            for name in (node.attrname, node.as_string())
-            for pattern in self._compiled_generated_members
+        # Rendering the node with as_string() is costly, so skip it when no
+        # generated-members are configured (the default), and only do it when
+        # the attribute name alone matched nothing.
+        generated_members = self._compiled_generated_members
+        if generated_members and (
+            any(pattern.match(node.attrname) for pattern in generated_members)
+            or any(pattern.match(node.as_string()) for pattern in generated_members)
         ):
             return
 
@@ -2380,7 +2383,7 @@ accessed. Python regular expressions are accepted.",
         ):
             self.add_message(msg, args=node.value.as_string(), node=node.value)
 
-    @only_required_for_messages("dict-items-missing-iter")
+    @only_required_for_messages("dict-iter-missing-items")
     def visit_for(self, node: nodes.For) -> None:
         if not (isinstance(node.target, nodes.Tuple) and len(node.target.elts) == 2):
             # target is not a tuple of two elements

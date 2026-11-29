@@ -2342,7 +2342,7 @@ class VariablesChecker(BaseChecker):
         "unbalanced-tuple-unpacking",
         "unpacking-non-sequence",
         "self-cls-assignment",
-        "unbalanced_dict_unpacking",
+        "unbalanced-dict-unpacking",
     )
     def visit_assign(self, node: nodes.Assign) -> None:
         """Check unbalanced tuple unpacking for assignments and unpacking
@@ -3244,6 +3244,10 @@ class VariablesChecker(BaseChecker):
                 return
             case nodes.Attribute():
                 self._store_type_annotation_node(type_annotation.expr)
+                return
+            case nodes.BinOp():
+                self._store_type_annotation_node(type_annotation.left)
+                self._store_type_annotation_node(type_annotation.right)
                 return
             case nodes.Subscript():
                 pass

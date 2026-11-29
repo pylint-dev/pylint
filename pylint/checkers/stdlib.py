@@ -328,6 +328,9 @@ DEPRECATED_METHODS: dict[int, DeprecationDict] = {
             "symtable.Class.get_methods",
             "sys._clear_type_cache",
             "sysconfig.expand_makefile_vars",
+            "tkinter.Variable.trace_variable",
+            "tkinter.Variable.trace_vdelete",
+            "tkinter.Variable.trace_vinfo",
         },
         (3, 15, 0): {
             "http.cookies.BaseCookie.js_output",
@@ -492,6 +495,9 @@ DEPRECATED_ATTRIBUTES: DeprecationDict = {
         "tarfile.TarFile.tarfile",
         "traceback.TracebackException.exc_type",
         "typing.AnyStr",
+    },
+    (3, 14, 0): {
+        "pdb.Pdb.curframe_locals",
     },
     (3, 15, 0): {
         "imaplib.IMAP4.file",
@@ -726,7 +732,9 @@ class StdlibChecker(DeprecatedMixin, BaseChecker):
                 self._deprecated_arguments.update(args_list)
         for since_vers, class_list in DEPRECATED_CLASSES.items():
             if since_vers <= sys.version_info:
-                self._deprecated_classes.update(class_list)
+                # A module can be listed for several versions: merge, don't replace
+                for module, classes in class_list.items():
+                    self._deprecated_classes.setdefault(module, set()).update(classes)
         for since_vers, decorator_list in DEPRECATED_DECORATORS.items():
             if since_vers <= sys.version_info:
                 self._deprecated_decorators.update(decorator_list)
