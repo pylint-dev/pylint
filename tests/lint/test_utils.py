@@ -2,6 +2,7 @@
 # For details: https://github.com/pylint-dev/pylint/blob/main/LICENSE
 # Copyright (c) https://github.com/pylint-dev/pylint/blob/main/CONTRIBUTORS.txt
 
+import sys
 import unittest.mock
 from pathlib import Path, PosixPath
 
@@ -38,6 +39,24 @@ def test_prepare_crash_report(tmp_path: PosixPath) -> None:
     assert "raise ValueError(exception_content)" in template_content
     assert "<details open>" in template_content
     assert full_version in template_content
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="Symlinks need extra rights")
+def test_prepare_crash_report_does_not_follow_a_planted_symlink(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Another user sharing PYLINT_HOME must not make us write into our own files."""
+    python_file = tmp_path / "apple.py"
+    python_file.write_text("print('apple')", encoding="utf8")
+    target = tmp_path / "banana.txt"
+    target.write_text("banana", encoding="utf8")
+    (tmp_path / "pylint-crash.txt").symlink_to(target)
+    template_path = prepare_crash_report(
+        ValueError("cherry"), str(python_file), str(tmp_path / "pylint-crash.txt")
+    )
+    assert target.read_text(encoding="utf8") == "banana"
+    assert template_path == tmp_path / "pylint-crash.txt"
+    assert not capsys.readouterr().err
 
 
 def test_get_fatal_error_message() -> None:
