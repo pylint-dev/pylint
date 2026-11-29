@@ -1,6 +1,0 @@
-The test suite now runs in a random order thanks to ``pytest-random-order``, to
-help find test isolation problems. The seed used for the random order is
-displayed when running the tests and can be reused to reproduce an order with
-``--random-order-seed``.
-
-Closes #9063
