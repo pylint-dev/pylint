@@ -13,12 +13,17 @@ from collections.abc import Iterator, Sequence
 from datetime import datetime
 from pathlib import Path
 
-from pylint.constants import PYLINT_HOME, full_version
+from pylint.constants import full_version, get_pylint_home
 
 
-def prepare_crash_report(ex: Exception, filepath: str, crash_file_path: str) -> Path:
+def prepare_crash_report(
+    ex: Exception,
+    filepath: str,
+    crash_file_path: str,
+    pylint_home: str | Path | None = None,
+) -> Path:
     issue_template_path = (
-        Path(PYLINT_HOME) / datetime.now().strftime(str(crash_file_path))
+        get_pylint_home(pylint_home) / datetime.now().strftime(str(crash_file_path))
     ).resolve()
     with open(filepath, encoding="utf8") as f:
         file_content = f.read()
@@ -94,6 +99,7 @@ your dependencies in the example.
  -->
 """
     try:
+        issue_template_path.parent.mkdir(parents=True, exist_ok=True)
         with open(issue_template_path, "a", encoding="utf8") as f:
             f.write(template)
     except Exception as exc:  # pylint: disable=broad-except

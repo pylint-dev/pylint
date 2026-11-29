@@ -11,7 +11,8 @@ from pathlib import Path
 
 import pytest
 
-from pylint.constants import PYLINT_HOME
+from pylint.constants import PYLINT_HOME, get_pylint_home
+from pylint.lint import Run
 from pylint.lint.caching import _get_pdata_path, load_results, save_results
 from pylint.utils import LinterStats
 from pylint.utils.linterstats import BadNames
@@ -130,3 +131,39 @@ def test_save_and_load_not_a_linter_stats(path: str) -> None:
 
 def test_load_results_is_none_when_there_is_no_cache(tmp_path: Path) -> None:
     assert load_results("no-such-module", tmp_path) is None
+
+
+def test_get_pylint_home_falls_back_to_pylint_home() -> None:
+    """Without an explicit directory, PYLINTHOME (or its default) is used."""
+    assert get_pylint_home() == PYLINT_HOME_PATH
+    assert get_pylint_home("") == PYLINT_HOME_PATH
+
+
+def test_get_pylint_home_prefers_cache_dir(tmp_path: Path) -> None:
+    """An explicit directory wins over PYLINTHOME and its default."""
+    assert get_pylint_home(tmp_path) == tmp_path
+    assert get_pylint_home(str(tmp_path)) == tmp_path
+
+
+def test_cache_dir_option(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """The cache-dir option decides where the statistics are written."""
+    source = tmp_path / "mod.py"
+    source.write_text('"""A module."""\n', encoding="utf-8")
+    cache_dir = tmp_path / "cache"
+    monkeypatch.chdir(tmp_path)
+    Run([str(source), f"--cache-dir={cache_dir}"], exit=False)
+    assert (cache_dir / "mod_1.stats").exists()
+
+
+def test_cache_dir_from_toml_config(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """cache-dir can be set from the [tool.pylint.main] table of pyproject.toml."""
+    (tmp_path / "pyproject.toml").write_text(
+        '[tool.pylint.main]\ncache-dir = "var/cache/pylint"\n', encoding="utf-8"
+    )
+    source = tmp_path / "mod.py"
+    source.write_text('"""A module."""\n', encoding="utf-8")
+    monkeypatch.chdir(tmp_path)
+    Run([str(source)], exit=False)
+    assert (tmp_path / "var" / "cache" / "pylint" / "mod_1.stats").exists()

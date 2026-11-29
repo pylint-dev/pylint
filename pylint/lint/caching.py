@@ -10,14 +10,12 @@ import warnings
 from pathlib import Path
 from typing import Any
 
-from pylint.constants import PYLINT_HOME
+from pylint.constants import get_pylint_home
 from pylint.utils import LinterStats
-
-PYLINT_HOME_AS_PATH = Path(PYLINT_HOME)
 
 
 def _get_pdata_path(
-    base_name: Path, recurs: int, pylint_home: Path = PYLINT_HOME_AS_PATH
+    base_name: Path, recurs: int, pylint_home: str | Path | None = None
 ) -> Path:
     # We strip all characters that can't be used in a filename. Also strip '/' and
     # '\\' because we want to create a single file, not sub-directories.
@@ -25,7 +23,7 @@ def _get_pdata_path(
         str(p.replace(":", "_").replace("/", "_").replace("\\", "_"))
         for p in base_name.parts
     )
-    return pylint_home / f"{underscored_name}_{recurs}.stats"
+    return get_pylint_home(pylint_home) / f"{underscored_name}_{recurs}.stats"
 
 
 def _stats_to_dict(stats: LinterStats) -> dict[str, Any]:
@@ -54,10 +52,10 @@ def _stats_from_dict(data: dict[str, Any]) -> LinterStats:
 
 
 def load_results(
-    base: str | Path, pylint_home: str | Path = PYLINT_HOME
+    base: str | Path, pylint_home: str | Path | None = None
 ) -> LinterStats | None:
     base = Path(base)
-    pylint_home = Path(pylint_home)
+    pylint_home = get_pylint_home(pylint_home)
     data_file = _get_pdata_path(base, 1, pylint_home)
 
     if not data_file.exists():
@@ -83,10 +81,10 @@ def load_results(
 
 
 def save_results(
-    results: LinterStats, base: str | Path, pylint_home: str | Path = PYLINT_HOME
+    results: LinterStats, base: str | Path, pylint_home: str | Path | None = None
 ) -> None:
     base = Path(base)
-    pylint_home = Path(pylint_home)
+    pylint_home = get_pylint_home(pylint_home)
     try:
         pylint_home.mkdir(parents=True, exist_ok=True)
     except OSError:  # pragma: no cover

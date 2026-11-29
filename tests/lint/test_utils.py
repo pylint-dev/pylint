@@ -40,6 +40,24 @@ def test_prepare_crash_report(tmp_path: PosixPath) -> None:
     assert full_version in template_content
 
 
+def test_prepare_crash_report_in_cache_dir(tmp_path: Path) -> None:
+    """The crash report template is written to the given cache directory."""
+    python_file = tmp_path / "myfile.py"
+    python_file.write_text("x = 1\n", encoding="utf8")
+    cache_dir = tmp_path / "cache"
+    template_path = None
+    try:
+        raise ValueError("Exmessage")
+    except ValueError as ex:
+        template_path = prepare_crash_report(
+            ex, str(python_file), "pylint-crash-%Y.txt", cache_dir
+        )
+    assert template_path is not None
+    assert template_path.parent == cache_dir.resolve()
+    assert template_path.exists()
+    assert "Exmessage" in template_path.read_text(encoding="utf8")
+
+
 def test_get_fatal_error_message() -> None:
     python_path = "mypath.py"
     crash_path = "crash.txt"
