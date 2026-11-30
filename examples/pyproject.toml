@@ -373,7 +373,7 @@ typecheck.ignored-checks-for-mixins = [
   "no-member",
   "not-async-context-manager",
   "not-context-manager",
-  "attribute-defined-outside-init"
+  "attribute-defined-outside-init",
 ]
 # List of class names for which member attributes should not be checked (useful
 # for classes with dynamically set attributes). This supports the use of
