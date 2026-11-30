@@ -123,7 +123,8 @@ def get_functional_test_packages(
 
 def _read_config(config_file: Path) -> TestFileOptions:
     config = configparser.ConfigParser()
-    config.read(str(config_file))
+    with config_file.open(encoding="utf-8") as file:
+        config.read_file(file)
     source_roots = config.get("testoptions", "source_roots", fallback=None)
     marker = config.get("testoptions", "marker", fallback="").strip()
     reason = config.get("testoptions", "reason", fallback="").strip()

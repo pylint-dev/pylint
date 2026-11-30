@@ -136,9 +136,10 @@ Tests under ``tests/pyreverse/functional`` use two input layouts:
 Nested directories belong to their parent test; ``__init__.py`` is optional.
 Test case names starting with ``_`` are ignored, excluding ``__pycache__``.
 
-Put expected output and optional ``.rc`` configuration beside the input file or
+Put expected output and required ``.rc`` configuration beside the input file or
 inside the input directory, using the input's name: ``example.mmd`` or
 ``example/example.mmd``, and ``example.rc`` or ``example/example.rc``.
+Use only a ``[testoptions]`` header when the default options are sufficient.
 
 All layouts use the same options in the ``.rc`` file's ``[testoptions]`` section:
 

@@ -78,6 +78,7 @@ def test_directories_with_python_suffix_are_not_test_files(tmp_path: Path) -> No
     directory.mkdir()
     source = directory / "nested.py"
     source.touch()
+    source.with_suffix(".rc").write_text("[testoptions]\n", encoding="utf8")
 
     testfiles = pyreverse.get_functional_test_files(tmp_path)
 
@@ -107,6 +108,8 @@ def test_package_discovery(tmp_path: Path, with_config: bool) -> None:
             "reason=Temporarily disabled package test\n",
             encoding="utf8",
         )
+    else:
+        (package / "package.rc").write_text("[testoptions]\n", encoding="utf8")
 
     testfiles = pyreverse.get_functional_test_packages(tmp_path)
 
