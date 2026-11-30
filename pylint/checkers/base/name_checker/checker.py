@@ -440,6 +440,7 @@ class NameChecker(_BasicChecker):
         args = node.args.args
         if args is not None:
             self._recursive_check_names(args)
+        self._recursive_check_names(node.args.posonlyargs)
 
     visit_asyncfunctiondef = visit_functiondef
 
