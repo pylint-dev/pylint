@@ -110,7 +110,7 @@ class DocstringParameterChecker(BaseChecker):
         "W9018": (
             '"%s" differing in parameter type documentation',
             "differing-type-doc",
-            "Please check parameter names in type declarations.",
+            "Please check parameter names and types in type declarations.",
         ),
         "W9019": (
             '"%s" useless ignored parameter documentation',
@@ -459,9 +459,11 @@ class DocstringParameterChecker(BaseChecker):
         not_needed_names: set[str],
         expected_argument_names: set[str],
         warning_node: nodes.NodeNG,
+        *,
+        type_mismatches: set[str] | None = None,
     ) -> None:
         """Compare the found argument names with the expected ones and
-        generate a message if there are extra arguments found.
+        generate a message for extra names or mismatched types.
 
         :param found_argument_names: argument names found in the docstring
 
@@ -472,6 +474,8 @@ class DocstringParameterChecker(BaseChecker):
         :param expected_argument_names: Expected argument names
 
         :param warning_node: The node to be analyzed
+
+        :param type_mismatches: Parameter names with mismatched documented types
         """
         # Handle variadic and keyword args without asterisks
         modified_expected_argument_names: set[str] = set()
@@ -482,10 +486,10 @@ class DocstringParameterChecker(BaseChecker):
                 modified_expected_argument_names.add(name)
 
         differing_argument_names = (
-            (modified_expected_argument_names ^ found_argument_names)
-            - not_needed_names
-            - expected_argument_names
-        )
+            modified_expected_argument_names ^ found_argument_names
+        ) - expected_argument_names
+        differing_argument_names.update(type_mismatches or ())
+        differing_argument_names.difference_update(not_needed_names)
 
         if differing_argument_names:
             self.add_message(
@@ -645,12 +649,22 @@ class DocstringParameterChecker(BaseChecker):
             expected_argument_names,
             warning_node,
         )
+        type_mismatches = set()
+        if (
+            isinstance(doc, utils.SphinxDocstring)
+            and not isinstance(doc, utils.EpytextDocstring)
+            and self.linter.is_message_enabled(
+                "differing-type-doc", warning_node.lineno
+            )
+        ):
+            type_mismatches = _sphinx_type_mismatches(doc, arguments_node)
         self._compare_different_args(
             params_with_type,
             "differing-type-doc",
             not_needed_type_in_docstring,
             expected_argument_names,
             warning_node,
+            type_mismatches=type_mismatches - expected_but_ignored_argument_names,
         )
         self._compare_ignored_args(
             params_with_doc,
@@ -707,6 +721,35 @@ class DocstringParameterChecker(BaseChecker):
             result, bool
         ), "Result of int comparison should have been a boolean"
         return result
+
+
+def _sphinx_type_mismatches(
+    doc: utils.SphinxDocstring, arguments: nodes.Arguments
+) -> set[str]:
+    documented_types = doc.documented_param_types()
+    parameters = arguments.posonlyargs + arguments.args + arguments.kwonlyargs
+    annotations = (
+        arguments.posonlyargs_annotations
+        + arguments.annotations
+        + arguments.kwonlyargs_annotations
+    )
+    mismatches = set()
+    for parameter, annotation in zip(parameters, annotations):
+        documented = documented_types.get(parameter.name, "")
+        if not documented.isidentifier() or not isinstance(annotation, nodes.Name):
+            continue
+        if documented == annotation.name:
+            continue
+
+        # Resolve both plain names in the annotation's lexical scope.
+        _, documented_types_found = annotation.lookup(documented)
+        _, annotated_types_found = annotation.lookup(annotation.name)
+        if len(documented_types_found) == len(annotated_types_found) == 1 and all(
+            isinstance(found, nodes.ClassDef) and checker_utils.is_builtin_object(found)
+            for found in (documented_types_found[0], annotated_types_found[0])
+        ):
+            mismatches.add(parameter.name)
+    return mismatches
 
 
 def register(linter: PyLinter) -> None:
