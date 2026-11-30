@@ -1,0 +1,5 @@
+Fix a false negative for ``import-private-name`` when a checkout directory
+has the same name as the imported package. Internal imports are now
+identified by matching top-level package names.
+
+Refs #10739
