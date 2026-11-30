@@ -37,8 +37,8 @@ unexpected-keyword-arg:203:23:203:56:namedtuple_replace_issue_1036:Unexpected ke
 no-value-for-parameter:216:0:216:24::No value for argument 'third' in function call:UNDEFINED
 no-value-for-parameter:217:0:217:30::No value for argument 'second' in function call:UNDEFINED
 unexpected-keyword-arg:218:0:218:43::Unexpected keyword argument 'fourth' in function call:UNDEFINED
-redundant-keyword-arg:308:0:308:79::Argument 'banana' passed by position and keyword in function call:UNDEFINED
-no-value-for-parameter:318:0:318:16::No value for argument 'param1' in function call:UNDEFINED
-no-value-for-parameter:335:0:335:13::No value for argument '__class_or_tuple' in function call:HIGH
-too-many-function-args:354:0:354:19::Too many positional arguments for class call:UNDEFINED
-no-value-for-parameter:355:0:355:13::No value for argument 'c' in class call:UNDEFINED
+redundant-keyword-arg:323:0:323:79::Argument 'banana' passed by position and keyword in function call:UNDEFINED
+no-value-for-parameter:333:0:333:16::No value for argument 'param1' in function call:UNDEFINED
+no-value-for-parameter:350:0:350:13::No value for argument '__class_or_tuple' in function call:HIGH
+too-many-function-args:369:0:369:19::Too many positional arguments for class call:UNDEFINED
+no-value-for-parameter:370:0:370:13::No value for argument 'c' in class call:UNDEFINED

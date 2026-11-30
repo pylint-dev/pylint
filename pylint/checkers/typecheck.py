@@ -1657,6 +1657,15 @@ accessed. Python regular expressions are accepted.",
         # These are coming from the functools.partial implementation in astroid
         already_filled_positionals = getattr(called, "filled_positionals", 0)
         already_filled_keywords = getattr(called, "filled_keywords", {})
+        if already_filled_positionals or already_filled_keywords:
+            # ``functools.partial`` objects are not descriptors, so storing one
+            # as a class attribute and accessing it through an instance does not
+            # bind ``self``. Astroid nevertheless infers the call as a
+            # ``BoundMethod``, which would add a spurious implicit ``self``
+            # argument on top of the partial's already-filled arguments. Drop
+            # the implicit argument in that case so we do not emit a false
+            # ``redundant-keyword-arg`` (see #2271).
+            implicit_args = 0
 
         keyword_args += list(already_filled_keywords)
         num_positional_args += implicit_args + already_filled_positionals
