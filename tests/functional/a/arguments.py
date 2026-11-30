@@ -218,6 +218,21 @@ partial(some_func, 1)(third=1)  # [no-value-for-parameter]
 partial(some_func, 1, 2)(third=1, fourth=4)  # [unexpected-keyword-arg]
 
 
+# A ``functools.partial`` stored as a class attribute is not a descriptor, so
+# accessing it through an instance does not bind ``self``. Passing a keyword
+# that was not pre-filled by ``partial`` must not raise a false
+# ``redundant-keyword-arg`` (see #2271).
+class PartialAttribute:
+    def __init__(self):
+        self._partial = partial(some_func, 1)
+
+    def call(self):
+        return self._partial(second=2, third=3)
+
+
+PartialAttribute().call()
+
+
 def mutation_decorator(fun):
     """Decorator that changes a function's signature."""
     def wrapper(*args, do_something=True, **kwargs):
