@@ -1,0 +1,3 @@
+Fixed a false negative for ``unnecessary-lambda`` positional-only arguments.
+
+Closes #11904
