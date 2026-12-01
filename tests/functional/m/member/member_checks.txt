@@ -17,3 +17,6 @@ no-member:135:0:135:18::Class 'str' has no 'portocala' member:INFERENCE
 no-member:170:19:170:32:NoDunderNameInInstance.__init__:Instance of 'NoDunderNameInInstance' has no '__name__' member:INFERENCE
 no-member:176:14:176:23:InvalidAccessBySlots.__init__:Instance of 'InvalidAccessBySlots' has no 'teta' member:INFERENCE
 no-member:208:13:208:20::Class 'Cls' has no 'BAZ' member; maybe 'BAR'?:INFERENCE
+no-member:251:10:251:39:check_mangled_members:Class 'Child' has no '_Parent__instance_value' member:INFERENCE
+no-member:252:10:252:40:check_mangled_members:Instance of 'Child' has no '_Child__instance_value' member:INFERENCE
+no-member:255:10:255:35:check_mangled_members:Instance of 'Child' has no '_Parent__external' member:INFERENCE

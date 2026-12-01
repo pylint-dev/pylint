@@ -456,6 +456,23 @@ def _is_enum_owner(owner: astroid.Instance | nodes.ClassDef) -> bool:
     }
 
 
+def _has_mangled_attribute(owner: astroid.Instance | nodes.ClassDef, name: str) -> bool:
+    """Look up a private name on the class whose body mangled it."""
+    if not name.startswith("_") or "__" not in name[1:] or name.endswith("__"):
+        return False
+    cls = owner._proxied if isinstance(owner, astroid.Instance) else owner
+    for base in itertools.chain((cls,), cls.ancestors()):
+        class_name = base.name.lstrip("_")
+        if class_name and name.startswith(f"_{class_name}__"):
+            private_name = name[len(class_name) + 1 :]
+            definitions = base.locals.get(private_name, [])
+            if isinstance(owner, astroid.Instance):
+                definitions = definitions + base.instance_attrs.get(private_name, [])
+            if any(utils.node_frame_class(node.parent) is base for node in definitions):
+                return True
+    return False
+
+
 def _emit_no_member(
     node: nodes.Attribute | nodes.AssignAttr | nodes.DelAttr,
     owner: InferenceResult,
@@ -503,6 +520,8 @@ def _emit_no_member(
         # at some point during the runtime of the program.
         if utils.is_attribute_typed_annotation(owner, node.attrname):
             return False
+        if _has_mangled_attribute(owner, node.attrname):
+            return False
     if isinstance(owner, objects.Super):
         # Verify if we are dealing with an invalid Super object.
         # If it is invalid, then there's no point in checking that
@@ -520,14 +539,6 @@ def _emit_no_member(
             return False
         except astroid.NotFoundError:
             pass
-    if owner_name and node.attrname.startswith("_" + owner_name):
-        # Test if an attribute has been mangled ('private' attribute)
-        unmangled_name = node.attrname.split("_" + owner_name)[-1]
-        try:
-            if owner.getattr(unmangled_name, context=None) is not None:
-                return False
-        except astroid.NotFoundError:
-            return True
 
     # Don't emit no-member if guarded behind `IF` or `IFExp`
     #   * Walk up recursively until if statement is found.
