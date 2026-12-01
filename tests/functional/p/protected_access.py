@@ -3,6 +3,7 @@
 # pylint: disable=missing-function-docstring, invalid-metaclass, no-member
 # pylint: disable=no-self-argument, undefined-variable, unused-variable
 
+import argparse
 import os
 from typing import Generic, TypeVar
 
@@ -70,3 +71,9 @@ class Enclosing:
 class QualifiedChild(Enclosing.Parent):
     def _foo(self) -> None:
         Enclosing.Parent._foo(self)
+
+
+# A base class written with its module is accepted like the bare name (#11884).
+class ModuleQualifiedChild(argparse.ArgumentParser):
+    def _get_formatter(self):
+        return argparse.ArgumentParser._get_formatter(self)
