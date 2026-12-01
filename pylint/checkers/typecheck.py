@@ -723,7 +723,7 @@ def _has_parent_of_type(
 
 def _returns_first_argument(func: nodes.FunctionDef) -> bool:
     """Return whether every return of ``func`` is its own first parameter."""
-    params = (func.args.posonlyargs or []) + (func.args.args or [])
+    params = func.args.posonlyargs + (func.args.args or [])
     if not params:
         return False
     first_param = params[0]
@@ -1675,7 +1675,7 @@ accessed. Python regular expressions are accepted.",
             num_positional_args -= 1
 
         # Analyze the list of formal parameters.
-        args = list(itertools.chain(called.args.posonlyargs or (), called.args.args))
+        args = list(itertools.chain(called.args.posonlyargs, called.args.args))
         num_mandatory_parameters = len(args) - len(called.args.defaults)
         parameters: list[tuple[tuple[str | None, nodes.NodeNG | None], bool]] = []
         parameter_name_to_index = {}
