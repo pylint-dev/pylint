@@ -62,6 +62,30 @@ def test_expand_modules_with_shadowed_namespace_package(
     }
 
 
+def test_expand_namespace_directory_shadowed_by_module(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    namespace = "pylint_shadowed_namespace_11902"
+    project = tmp_path / "project"
+    local_hooks = Path(namespace) / "hooks"
+    (project / local_hooks).mkdir(parents=True)
+    script = local_hooks / "script.py"
+    (project / script).touch()
+
+    site_packages = tmp_path / "site-packages"
+    installed_package = site_packages / namespace
+    installed_package.mkdir(parents=True)
+    (installed_package / "__init__.py").touch()
+    (installed_package / "hooks.py").touch()
+
+    monkeypatch.chdir(project)
+    monkeypatch.syspath_prepend(str(site_packages))
+    modules, errors = expand_modules([str(local_hooks)], [], [], [], [])
+
+    assert not errors
+    assert list(modules) == [str(script)]
+
+
 def test__is_in_ignore_list_re_match() -> None:
     patterns = [
         re.compile(".*enchilada.*"),
