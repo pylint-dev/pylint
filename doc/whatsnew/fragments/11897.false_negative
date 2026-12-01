@@ -1,0 +1,4 @@
+Positional-only arguments are now checked by ``invalid-name`` and
+``disallowed-name``, like regular arguments.
+
+Refs #11897

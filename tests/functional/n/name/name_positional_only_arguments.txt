@@ -1,0 +1,3 @@
+invalid-name:9:12:9:26:invalid:"Argument name ""NUMBER_OF_MEOW"" doesn't conform to snake_case naming style":HIGH
+disallowed-name:13:15:13:18:disallowed:"Disallowed name ""foo""":HIGH
+invalid-name:21:24:21:37:Example.method:"Argument name ""GOOD_ARGUMENT"" doesn't conform to snake_case naming style":HIGH

@@ -437,8 +437,8 @@ class NameChecker(_BasicChecker):
             confidence,
         )
         # Check argument names
-        args = node.args.args
-        if args is not None:
+        args = [*node.args.posonlyargs, *node.args.args]
+        if args:
             self._recursive_check_names(args)
 
     visit_asyncfunctiondef = visit_functiondef
