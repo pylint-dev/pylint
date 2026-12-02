@@ -1,2 +1,0 @@
-Clarify that ``too-many-statements`` includes statements in nested functions,
-with an example of extracting a module-level helper.
