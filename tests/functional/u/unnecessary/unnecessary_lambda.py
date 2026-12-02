@@ -117,3 +117,15 @@ DEFERRED = Wrapper(lambda: defined_later())
 
 def defined_later():
     return "later"
+
+
+# Positional-only parameters are compared with the call's arguments too (#11904).
+# +1: [unnecessary-lambda]
+_ = lambda x, /: hash(x)  # replaceable with "hash"
+# +1: [unnecessary-lambda]
+_ = lambda x, y, /: min(x, y)  # replaceable with "min"
+# +1: [unnecessary-lambda]
+_ = lambda x, /, y: min(x, y)  # replaceable with "min"
+
+# The call must still pass the positional-only parameters in matching order.
+_ = lambda x, /: min(x, x)
