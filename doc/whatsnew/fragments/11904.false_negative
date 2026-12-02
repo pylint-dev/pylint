@@ -1,0 +1,4 @@
+``unnecessary-lambda`` now also fires when the lambda's parameters are
+positional-only, e.g. ``lambda x, /: hash(x)``.
+
+Closes #11904
