@@ -582,7 +582,7 @@ class BasicChecker(_BasicChecker):
                 # return something else (but we don't check that, yet).
                 return
 
-        ordinary_args = list(node.args.args)
+        ordinary_args = list(node.args.posonlyargs) + list(node.args.args)
         new_call_args = list(self._filter_vararg(node, call.args))
         if node.args.kwarg:
             if self._has_variadic_argument(call.keywords, node.args.kwarg):
