@@ -1,2 +1,4 @@
 ``differing-type-doc`` reports disagreements between simple built-in parameter
 annotations and Sphinx-style parameter type declarations.
+
+Closes #6478
