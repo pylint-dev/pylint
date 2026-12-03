@@ -102,7 +102,12 @@ class MagicValueChecker(BaseChecker):
 
     @staticmethod
     def _parse_rcfile_magic_numbers(parsed_val: str) -> float | str:
-        parsed_val = parsed_val.encode().decode("unicode_escape")
+        try:
+            parsed_val = parsed_val.encode().decode("unicode_escape")
+        except UnicodeDecodeError:
+            # A malformed escape (e.g. a trailing backslash or a truncated
+            # \x / \u escape) is kept literally instead of crashing pylint.
+            pass
 
         if parsed_val.startswith("'") and parsed_val.endswith("'"):
             return parsed_val[1:-1]
