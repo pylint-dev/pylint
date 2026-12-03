@@ -32,7 +32,7 @@ def _lint_module(directory: Path, filename: str) -> LintModuleTest:
 def test_run_test_golden_master(
     directory_path: Path, tmp_path: Path, remaster: bool
 ) -> None:
-    """The messages are checked first, then the output is a golden master."""
+    """The output is a golden master, remastered even when the messages are wrong."""
     new_path = tmp_path / directory_path.name
     shutil.copytree(directory_path, new_path)
     expected_file = new_path / "exec_used.txt"
@@ -40,12 +40,15 @@ def test_run_test_golden_master(
     golden_master = GoldenMaster(remaster=remaster)
     lint_module = _lint_module(new_path, "exec_used.py")
     if directory_path.name.endswith("wrong_test"):
-        # pytest-remaster cannot fix the annotations, the .txt is not touched
+        # pytest-remaster cannot fix the annotations, but it fixes the .txt
         with pytest.raises(AssertionError, match=r"Wrong message\(s\) raised"):
             lint_module.runTest(golden_master)
-        assert (
-            expected_file.read_text("utf8") if expected_file.exists() else None
-        ) == before
+        if remaster:
+            assert expected_file.read_text("utf8") == EXPECTED_OUTPUT
+        else:
+            assert (
+                expected_file.read_text("utf8") if expected_file.exists() else None
+            ) == before
         return
     if directory_path.name.startswith("ok_output"):
         lint_module.runTest(golden_master)
@@ -96,3 +99,12 @@ def test_run_test_golden_master_absolute_filename(tmp_path: Path) -> None:
     with pytest.raises(pytest.fail.Exception, match="deleted"):
         golden_master.assert_remastered()
     assert not expected_file.exists()
+
+
+def test_run_test_without_golden_master() -> None:
+    """Without the fixture, the output is compared and never rewritten."""
+    _lint_module(FIXTURE_DIRECTORY / "ok_output_ok_test", "exec_used.py").runTest()
+    with pytest.raises(AssertionError, match="Wrong output"):
+        _lint_module(
+            FIXTURE_DIRECTORY / "wrong_output_ok_test", "exec_used.py"
+        ).runTest()
