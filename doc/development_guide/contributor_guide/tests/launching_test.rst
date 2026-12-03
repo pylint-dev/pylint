@@ -24,6 +24,12 @@ Only the functional test "missing_kwoa_py3"::
 
     python3 -m pytest "tests/test_functional.py::test_functional[missing_kwoa_py3]"
 
+The tests are run in a random order thanks to ``pytest-random-order``, which
+helps detect test isolation problems. The seed used to shuffle the tests is
+displayed at the beginning of a run; you can reproduce a failing order by
+passing it back, e.g. ``python3 -m pytest --random-order-seed=<seed> tests/``.
+You can disable the shuffling by running pytest with ``-p no:random-order``.
+
 tox
 ---
 
