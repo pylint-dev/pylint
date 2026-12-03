@@ -1,0 +1,4 @@
+Fixed a false positive for ``no-member`` when accessing a base class's
+name-mangled attribute through a subclass.
+
+Closes #3879

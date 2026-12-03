@@ -231,3 +231,25 @@ for keyy in Animal.__members__.keys():  # pylint: disable=consider-iterating-dic
     print(keyy)
 for vall in Animal.__members__.values():
     print(vall)
+
+
+class _Parent:
+    __class_value = 1
+
+    def __init__(self):
+        self.__instance_value = 2
+
+
+class Child(_Parent):
+    __class_value = 3
+
+
+def check_mangled_members():
+    # pylint: disable=protected-access
+    print(Child._Parent__class_value, Child._Child__class_value)
+    print(Child()._Parent__instance_value)
+    print(Child._Parent__instance_value)  # [no-member]
+    print(Child()._Child__instance_value)  # [no-member]
+    parent = _Parent()
+    parent.__external = 0  # pylint: disable=attribute-defined-outside-init
+    print(Child()._Parent__external)  # [no-member]
