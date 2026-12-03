@@ -77,6 +77,18 @@ def test_prepare_crash_report_does_not_follow_a_planted_symlink(
     assert not capsys.readouterr().err
 
 
+@pytest.mark.skipif(sys.platform == "win32", reason="No POSIX permissions")
+def test_prepare_crash_report_creates_a_private_cache_dir(tmp_path: Path) -> None:
+    """A cache directory created for the crash report is private to the user."""
+    python_file = tmp_path / "myfile.py"
+    python_file.write_text("x = 1\n", encoding="utf8")
+    cache_dir = tmp_path / "cache"
+    prepare_crash_report(
+        ValueError("Exmessage"), str(python_file), "pylint-crash-%Y.txt", cache_dir
+    )
+    assert cache_dir.stat().st_mode & 0o777 == 0o700
+
+
 def test_get_fatal_error_message() -> None:
     python_path = "mypath.py"
     crash_path = "crash.txt"

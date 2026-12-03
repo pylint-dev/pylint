@@ -100,7 +100,7 @@ your dependencies in the example.
  -->
 """
     try:
-        issue_template_path.parent.mkdir(parents=True, exist_ok=True)
+        issue_template_path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
         with open(issue_template_path, "x", encoding="utf8") as f:
             f.write(template)
     except Exception as exc:  # pylint: disable=broad-except
