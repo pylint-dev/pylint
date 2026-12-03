@@ -562,6 +562,37 @@ def test__canonical_case_path_uses_file_system_spelling(
     assert Path(_canonical_case_path(f"{spelling}/")) == Path("package")
 
 
+def test_expand_modules_lists_each_directory_once(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Directories shared by several inputs are only listed once."""
+    _pretend_case_insensitive_host(monkeypatch)
+    package = tmp_path / "package"
+    package.mkdir()
+    files = [str(package / f"module_{i}.py") for i in range(3)]
+    for file in files:
+        Path(file).write_text("", encoding="utf-8")
+    list_directory = expand_modules_module._list_directory
+    listed: list[str] = []
+
+    def counting_list_directory(directory: str) -> list[str]:
+        listed.append(directory)
+        return list_directory(directory)
+
+    monkeypatch.setattr(
+        expand_modules_module, "_list_directory", counting_list_directory
+    )
+    modules, errors = expand_modules(files, [str(tmp_path)], [], [], [])
+
+    assert not errors
+    assert [modules[file]["name"] for file in files] == [
+        "package.module_0",
+        "package.module_1",
+        "package.module_2",
+    ]
+    assert len(listed) == len(set(listed))
+
+
 @pytest.mark.parametrize("spelling", ["straße.py", "STRAßE.py"])
 def test_canonical_case_path_preserves_distinct_unicode_files(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, spelling: str
