@@ -1,0 +1,6 @@
+Fixed false positives ``no-member`` and ``unsubscriptable-object`` on a
+``typing.NamedTuple`` with PEP 695 type parameters.
+
+Fixed by upgrading astroid to 4.4.0.
+
+Refs #11758

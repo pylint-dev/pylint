@@ -167,3 +167,47 @@ def test_cache_dir_from_toml_config(
     monkeypatch.chdir(tmp_path)
     Run([str(source)], exit=False)
     assert (tmp_path / "var" / "cache" / "pylint" / "mod_1.stats").exists()
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="No POSIX permissions")
+def test_save_results_creates_a_private_directory(
+    tmp_path: Path, linter_stats: LinterStats
+) -> None:
+    pylint_home = tmp_path / "pylint_home"
+    save_results(linter_stats, "apple", pylint_home)
+    assert pylint_home.stat().st_mode & 0o777 == 0o700
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="Symlinks need extra rights")
+def test_save_results_does_not_follow_a_planted_symlink(
+    tmp_path: Path, linter_stats: LinterStats
+) -> None:
+    """Another user sharing PYLINT_HOME must not make us overwrite our own files."""
+    target = tmp_path / "banana.txt"
+    target.write_text("banana", encoding="utf-8")
+    data_file = _get_pdata_path(Path("apple"), 1, tmp_path)
+    data_file.symlink_to(target)
+    save_results(linter_stats, "apple", tmp_path)
+    assert target.read_text(encoding="utf-8") == "banana"
+    assert not data_file.is_symlink()
+    assert load_results("apple", tmp_path) is not None
+
+
+def test_save_results_does_not_write_through_a_planted_hard_link(
+    tmp_path: Path, linter_stats: LinterStats
+) -> None:
+    target = tmp_path / "banana.txt"
+    target.write_text("banana", encoding="utf-8")
+    data_file = _get_pdata_path(Path("apple"), 1, tmp_path)
+    data_file.hardlink_to(target)
+    save_results(linter_stats, "apple", tmp_path)
+    assert target.read_text(encoding="utf-8") == "banana"
+    assert load_results("apple", tmp_path) is not None
+
+
+def test_save_results_reports_a_cache_it_cannot_write(
+    tmp_path: Path, linter_stats: LinterStats, capsys: pytest.CaptureFixture[str]
+) -> None:
+    _get_pdata_path(Path("apple"), 1, tmp_path).mkdir()
+    save_results(linter_stats, "apple", tmp_path)
+    assert "Unable to create file" in capsys.readouterr().err

@@ -86,12 +86,14 @@ def save_results(
     base = Path(base)
     pylint_home = get_pylint_home(pylint_home)
     try:
-        pylint_home.mkdir(parents=True, exist_ok=True)
+        pylint_home.mkdir(mode=0o700, parents=True, exist_ok=True)
     except OSError:  # pragma: no cover
         print(f"Unable to create directory {pylint_home}", file=sys.stderr)
     data_file = _get_pdata_path(base, 1, pylint_home)
     try:
-        with open(data_file, "w", encoding="utf-8") as stream:
+        # Remove the old entry (maybe a planted link), then never open an existing path
+        data_file.unlink(missing_ok=True)
+        with open(data_file, "x", encoding="utf-8") as stream:
             json.dump(_stats_to_dict(results), stream)
-    except OSError as ex:  # pragma: no cover
+    except OSError as ex:
         print(f"Unable to create file {data_file}: {ex}", file=sys.stderr)

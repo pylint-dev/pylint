@@ -1,0 +1,6 @@
+Fixed a false positive ``redundant-keyword-arg`` when calling a
+``functools.partial`` stored as a class attribute through ``self``.
+
+Fixed by upgrading astroid to 4.4.0.
+
+Closes #2271
