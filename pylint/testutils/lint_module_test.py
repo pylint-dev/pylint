@@ -154,16 +154,23 @@ class LintModuleTest:
             pytest.skip("Test excluded from --minimal-messages-config")
 
     def runTest(self, golden_master: GoldenMaster | None = None) -> None:
-        """Check the expected messages, then the output in the .txt file.
+        """Check the expected messages and the output in the .txt file.
 
         Pass the ``golden_master`` fixture of pytest-remaster (installed with
         ``pylint[testutils]``) to check the output as a golden master:
-        ``pytest --remaster`` then rewrites the .txt files that are outdated.
+        ``pytest --remaster`` then rewrites the .txt files that are outdated,
+        even when the expected messages are wrong too.
         """
         if golden_master is None:
             self._runTest()
-        else:
-            self._check_golden_master(self.check_messages(), golden_master)
+            return
+        actual_messages, actual_output = self._lint()
+        try:
+            # The output is checked first so that ``--remaster`` rewrites it even
+            # when the messages are wrong, then both are fixed in a single run.
+            self._check_golden_master(actual_output, golden_master)
+        finally:
+            self._check_expected_messages(actual_messages, actual_output)
 
     def _should_be_skipped_due_to_version(self) -> bool:
         return (  # type: ignore[no-any-return]
@@ -341,17 +348,25 @@ class LintModuleTest:
     def check_messages(self) -> list[OutputLine]:
         """Run linter, verify message counts, return actual output lines."""
         __tracebackhide__ = True  # pylint: disable=unused-variable
-        modules_to_check = [self._test_file.source]
-        self._linter.check(modules_to_check)
+        actual_messages, actual_output = self._lint()
+        self._check_expected_messages(actual_messages, actual_output)
+        return actual_output
+
+    def _lint(self) -> tuple[MessageCounter, list[OutputLine]]:
+        self._linter.check([self._test_file.source])
+        return self._get_actual()
+
+    def _check_expected_messages(
+        self, actual_messages: MessageCounter, actual_output: list[OutputLine]
+    ) -> None:
+        __tracebackhide__ = True  # pylint: disable=unused-variable
         with self._open_source_file() as f:
             expected_messages = self.get_expected_messages(f)
-        actual_messages, actual_output = self._get_actual()
         assert (
             expected_messages == actual_messages
         ), self.error_msg_for_unequal_messages(
             actual_messages, expected_messages, actual_output
         )
-        return actual_output
 
     def serialize_output(self, output: list[OutputLine]) -> str:
         """Serialize OutputLine list to CSV string."""
