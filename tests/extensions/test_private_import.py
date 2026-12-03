@@ -2,11 +2,10 @@
 # For details: https://github.com/pylint-dev/pylint/blob/main/LICENSE
 # Copyright (c) https://github.com/pylint-dev/pylint/blob/main/CONTRIBUTORS.txt
 
-"""Tests the local module directory comparison logic which requires mocking file directories."""
-
-from unittest.mock import MagicMock, patch
+"""Tests the package comparison logic for private imports."""
 
 import astroid
+import pytest
 
 from pylint.extensions import private_import
 from pylint.interfaces import HIGH
@@ -14,50 +13,31 @@ from pylint.testutils import CheckerTestCase, MessageTest
 
 
 class TestPrivateImport(CheckerTestCase):
-    """The mocked dirname is the directory of the file being linted, the node is code inside that file."""
+    """Private imports are internal only within the same top-level package."""
 
     CHECKER_CLASS = private_import.PrivateImportChecker
 
-    @patch("pathlib.Path.parent")
-    def test_internal_module(self, parent: MagicMock) -> None:
-        parent.parts = ("", "dir", "module")
-        import_from = astroid.extract_node("""from module import _file""")
+    @pytest.mark.parametrize(
+        "module_name, imported_module",
+        [
+            ("module", "module"),
+            ("module.module_files.util", "module"),
+            ("outer.inner.module_files.util", "outer.inner"),
+            ("outer.extensions", "outer.inner"),
+        ],
+    )
+    def test_internal_module(self, module_name: str, imported_module: str) -> None:
+        import_from = astroid.extract_node(
+            f"from {imported_module} import _file", module_name=module_name
+        )
 
         with self.assertNoMessages():
             self.checker.visit_importfrom(import_from)
 
-    @patch("pathlib.Path.parent")
-    def test_external_module_nested(self, parent: MagicMock) -> None:
-        parent.parts = ("", "dir", "module", "module_files", "util")
-
-        import_from = astroid.extract_node("""from module import _file""")
-
-        with self.assertNoMessages():
-            self.checker.visit_importfrom(import_from)
-
-    @patch("pathlib.Path.parent")
-    def test_external_module_dot_import(self, parent: MagicMock) -> None:
-        parent.parts = ("", "dir", "outer", "inner", "module_files", "util")
-
-        import_from = astroid.extract_node("""from outer.inner import _file""")
-
-        with self.assertNoMessages():
-            self.checker.visit_importfrom(import_from)
-
-    @patch("pathlib.Path.parent")
-    def test_external_module_dot_import_outer_only(self, parent: MagicMock) -> None:
-        parent.parts = ("", "dir", "outer", "extensions")
-
-        import_from = astroid.extract_node("""from outer.inner import _file""")
-
-        with self.assertNoMessages():
-            self.checker.visit_importfrom(import_from)
-
-    @patch("pathlib.Path.parent")
-    def test_external_module(self, parent: MagicMock) -> None:
-        parent.parts = ("", "dir", "other")
-
-        import_from = astroid.extract_node("""from module import _file""")
+    def test_external_module(self) -> None:
+        import_from = astroid.extract_node(
+            "from module import _file", module_name="other"
+        )
 
         msg = MessageTest(
             msg_id="import-private-name",
