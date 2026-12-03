@@ -4,7 +4,7 @@
 
 from collections.abc import Generator
 from contextlib import redirect_stdout
-from io import BytesIO, StringIO
+from io import BytesIO, StringIO, TextIOWrapper
 from pathlib import Path
 
 import astroid
@@ -663,3 +663,32 @@ def test_ignore_comments_strings_differing_after_hash_do_not_match(
         symilar.Run(["--ignore-comments", str(file_1), str(file_2)])
     assert ex.value.code == 0
     assert "similar lines" not in output.getvalue()
+
+
+@pytest.mark.parametrize(
+    ("encoding", "expected_line"),
+    [
+        ("cp1252", "   print('caf\xe9 ?')"),
+        ("utf-8", "   print('caf\xe9 \U0001f680')"),
+    ],
+)
+def test_report_with_characters_the_output_cannot_encode(
+    tmp_path: Path, encoding: str, expected_line: str
+) -> None:
+    """The report is printed even when stdout cannot encode a duplicated line.
+
+    For example when stdout is redirected on Windows with a code page such as cp1252.
+    """
+    source = "".join(f"print('caf\xe9 \U0001f680')\nx{i} = {i}\n" for i in range(3))
+    first, second = tmp_path / "first.py", tmp_path / "second.py"
+    first.write_text(source, encoding="utf-8")
+    second.write_text(source, encoding="utf-8")
+    buffer = BytesIO()
+    output = TextIOWrapper(buffer, encoding=encoding)
+    with redirect_stdout(output), pytest.raises(SystemExit) as ex:
+        symilar.Run([str(first), str(second)])
+    assert ex.value.code == 0
+    output.flush()
+    report = buffer.getvalue().decode(encoding).splitlines()
+    assert "6 similar lines in 2 files" in report
+    assert expected_line in report
