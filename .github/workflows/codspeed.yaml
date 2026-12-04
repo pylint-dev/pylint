@@ -25,7 +25,7 @@ permissions:
 
 jobs:
   benchmarks:
-    name: ${{ matrix.mode }}
+    name: ${{ matrix.name }}
     runs-on: ubuntu-latest
     # Simulation mode runs 10 to 50 times slower than normal to record the
     # call graph, and a regression in a pull request can double that.
@@ -35,12 +35,22 @@ jobs:
       matrix:
         include:
           # Counts the instructions of the test process: stable on any runner.
-          - mode: simulation
+          - name: simulation
+            mode: simulation
             markers: not wall_clock
+            track-subprocess: "false"
           # Workers and new interpreters are other processes, that simulation
           # cannot see.
-          - mode: walltime
+          - name: walltime
+            mode: walltime
             markers: wall_clock
+            track-subprocess: "false"
+          # Experiment: measure the wall time benchmarks in simulation too,
+          # with the instructions of the processes they start.
+          - name: simulation-subprocess
+            mode: simulation
+            markers: wall_clock
+            track-subprocess: "true"
     steps:
       - name: Check out code from GitHub
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -59,6 +69,8 @@ jobs:
           python -m pip install --upgrade pip
           pip install --requirement requirements_test_min.txt
       - name: Run benchmarks
+        env:
+          CODSPEED_SIMULATION_TRACK_SUBPROCESS: ${{ matrix.track-subprocess }}
         uses: CodSpeedHQ/action@b1f28b5eccf7cb5bfe6a2a89cb3053eb67f1150c # v5.8.0
         with:
           mode: ${{ matrix.mode }}
