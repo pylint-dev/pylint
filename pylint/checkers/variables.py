@@ -1891,7 +1891,9 @@ class VariablesChecker(BaseChecker):
 
     @staticmethod
     def _is_comprehension_name_used_before_assignment(node: nodes.Name) -> bool:
-        """Check target bindings in evaluation order, independently of AST visit order."""
+        """Check target bindings in evaluation order, independently of AST visit
+        order.
+        """
         scope = node.scope()
         if not isinstance(scope, nodes.ComprehensionScope):
             return False
