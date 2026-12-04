@@ -75,3 +75,7 @@ VAR = """A very very long, maybe too much, constant. Just here to trigger messag
 # +1: [line-too-long]
 VAR_BIS = """A very very long, maybe too much, constant. Just here to trigger message emission and check everything is fine and nice"""
 """But it is however too long, isn't it? I don't know what to say more here. I got a lack of imagination, just listening to music..."""#pylint: disable=line-too-long
+
+# pylint: enable=line-too-long
+# A long URL in angle brackets is exempt from the line length check.
+# <https://example.org/this-is-a-very-long-url-that-must-remain-exempt-from-the-line-length-check-even-with-angle-brackets>
