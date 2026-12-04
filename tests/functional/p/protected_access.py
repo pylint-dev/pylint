@@ -75,5 +75,5 @@ class QualifiedChild(Enclosing.Parent):
 
 # A base class written with its module is accepted like the bare name (#11884).
 class ModuleQualifiedChild(argparse.ArgumentParser):
-    def _get_formatter(self):
-        return argparse.ArgumentParser._get_formatter(self)
+    def _get_formatter(self, *args, **kwargs):
+        return argparse.ArgumentParser._get_formatter(self, *args, **kwargs)
