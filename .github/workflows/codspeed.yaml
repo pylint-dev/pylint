@@ -34,23 +34,16 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          # Counts the instructions of the test process: stable on any runner.
+          # Counts the instructions of the test process and of the processes
+          # it starts, such as --jobs workers: stable on any runner.
           - name: simulation
             mode: simulation
             markers: not wall_clock
-            track-subprocess: "false"
-          # Workers and new interpreters are other processes, that simulation
-          # cannot see.
-          - name: walltime
+          # Startup in a new interpreter, with the system calls that
+          # simulation leaves out. Varies with the runner.
+          - name: walltime (startup only, noisy)
             mode: walltime
             markers: wall_clock
-            track-subprocess: "false"
-          # Experiment: measure the wall time benchmarks in simulation too,
-          # with the instructions of the processes they start.
-          - name: simulation-subprocess
-            mode: simulation
-            markers: wall_clock
-            track-subprocess: "true"
     steps:
       - name: Check out code from GitHub
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -68,10 +61,15 @@ jobs:
         run: |
           python -m pip install --upgrade pip
           pip install --requirement requirements_test_min.txt
+      - name: Explain the startup benchmark
+        if: matrix.mode == 'walltime'
+        run: >-
+          echo "::notice title=Startup benchmark is noisy::test_bench_cold_start
+          measures wall time, which changes by 20 to 30% between GitHub runners. Unless
+          this change touches imports or startup, ignore what CodSpeed reports for it."
       - name: Run benchmarks
-        env:
-          CODSPEED_SIMULATION_TRACK_SUBPROCESS: ${{ matrix.track-subprocess }}
         uses: CodSpeedHQ/action@b1f28b5eccf7cb5bfe6a2a89cb3053eb67f1150c # v5.8.0
         with:
           mode: ${{ matrix.mode }}
+          simulation-track-subprocess: ${{ matrix.mode == 'simulation' }}
           run: pytest tests/benchmark --codspeed -m "${{ matrix.markers }}"
