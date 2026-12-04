@@ -1878,8 +1878,38 @@ class VariablesChecker(BaseChecker):
             assert not stmt.root().file.endswith(".py")
             return
 
+        if self._is_comprehension_name_used_before_assignment(
+            node
+        ) and not utils.node_ignores_exception(node, NameError):
+            self.add_message(
+                "used-before-assignment", args=node.name, node=node, confidence=HIGH
+            )
+            return
+
         self._undefined_and_used_before_checker(node, stmt)
         self._loopvar_name(node)
+
+    @staticmethod
+    def _is_comprehension_name_used_before_assignment(node: nodes.Name) -> bool:
+        """Check target bindings in evaluation order, independently of AST visit order."""
+        scope = node.scope()
+        if not isinstance(scope, nodes.ComprehensionScope):
+            return False
+        if node.name not in scope.locals:
+            return False
+
+        bound_names: set[str] = set()
+        for index, generator in enumerate(scope.generators):
+            if generator.iter is node or generator.iter.parent_of(node):
+                # The first iterable is evaluated in the enclosing scope.
+                return index > 0 and node.name not in bound_names
+            bound_names.update(utils.find_assigned_names_recursive(generator.target))
+            if any(
+                condition is node or condition.parent_of(node)
+                for condition in generator.ifs
+            ):
+                return node.name not in bound_names
+        return False
 
     @utils.only_required_for_messages("redefined-outer-name")
     def visit_excepthandler(self, node: nodes.ExceptHandler) -> None:

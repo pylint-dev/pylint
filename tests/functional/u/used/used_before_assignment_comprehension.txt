@@ -1,0 +1,11 @@
+used-before-assignment:5:31:5:32:invalid_list:Using variable 'y' before assignment:HIGH
+used-before-assignment:9:31:9:32:invalid_set:Using variable 'y' before assignment:HIGH
+used-before-assignment:13:34:13:35:invalid_dict:Using variable 'y' before assignment:HIGH
+used-before-assignment:17:31:17:32:invalid_generator:Using variable 'y' before assignment:HIGH
+used-before-assignment:21:43:21:44:invalid_iterable:Using variable 'z' before assignment:HIGH
+used-before-assignment:25:37:25:38:invalid_iterable_name:Using variable 'z' before assignment:HIGH
+used-before-assignment:29:43:29:44:invalid_own_iterable:Using variable 'y' before assignment:HIGH
+used-before-assignment:33:31:33:32:invalid_unpacking:Using variable 'y' before assignment:HIGH
+used-before-assignment:37:31:37:32:invalid_after_element_visit:Using variable 'y' before assignment:HIGH
+used-before-assignment:41:31:41:32:invalid_despite_outer_binding:Using variable 'y' before assignment:HIGH
+used-before-assignment:45:37:45:38:invalid_async:Using variable 'y' before assignment:HIGH
