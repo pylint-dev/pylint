@@ -1,24 +1,26 @@
-"""Count the fruit sold at a market stand, like a short data analysis script."""
+"""Summarize daily sensor readings, like a short data analysis script."""
 
 import numpy as np
 import pandas as pd
 
-sales = pd.DataFrame(
+readings = pd.DataFrame(
     {
-        "fruit": ["apple", "banana", "cherry", "apple", "banana"],
-        "baskets": [3, 5, 2, 4, 1],
-        "price": np.array([1.5, 0.5, 3.0, 1.5, 0.5]),
+        "sensor": ["north", "south", "east", "north", "south"],
+        "samples": [3, 5, 2, 4, 1],
+        "value": np.array([1.5, 0.5, 3.0, 1.5, 0.5]),
     }
 )
-sales["total"] = sales["baskets"] * sales["price"]
-by_fruit = sales.groupby("fruit").agg(
-    baskets=("baskets", "sum"), total=("total", "sum")
+readings["weighted"] = readings["samples"] * readings["value"]
+by_sensor = readings.groupby("sensor").agg(
+    samples=("samples", "sum"), weighted=("weighted", "sum")
 )
-best = by_fruit.sort_values("total", ascending=False).head(2)
-weights = np.random.default_rng(seed=7).normal(loc=150, scale=20, size=len(sales))
-sales = sales.assign(weight=weights).merge(by_fruit, on="fruit", suffixes=("", "_all"))
-sales.loc[sales["weight"] > 150, "heavy"] = True
-print(best.to_string())
-print(sales.describe())
-print(np.mean(weights))
-print(sales.pivot_table(index="fruit", values="total"))
+top = by_sensor.sort_values("weighted", ascending=False).head(2)
+noise = np.random.default_rng(seed=7).normal(loc=0, scale=0.1, size=len(readings))
+readings = readings.assign(noise=noise).merge(
+    by_sensor, on="sensor", suffixes=("", "_total")
+)
+readings.loc[readings["noise"] > 0, "outlier"] = True
+print(top.to_string())
+print(readings.describe())
+print(np.mean(noise))
+print(readings.pivot_table(index="sensor", values="weighted"))
