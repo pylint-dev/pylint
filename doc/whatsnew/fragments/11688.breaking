@@ -1,9 +1,8 @@
-``py-version`` now defaults to the lower bound of ``requires-python`` in the
-``pyproject.toml`` closest to the current working directory, or in the configuration
-file given with ``--rcfile``, instead of to the interpreter running pylint. Projects that support
-an older Python than the one they develop on will see the version dependent checks fire
-where they used to stay silent, for instance ``using-generic-type-syntax-in-unsupported-version``.
-Set ``py-version`` explicitly to keep the old behaviour. Only ``>=`` and ``~=`` lower
-bounds are read; anything else still falls back to the running interpreter.
+``py-version`` now defaults to the lower bound of ``requires-python`` in
+``pyproject.toml`` instead of to the interpreter running pylint, see
+:ref:`its default value <py-version-option>`. Projects that support an older Python
+than the one they develop on will see the version dependent checks fire where they
+used to stay silent, for instance ``using-generic-type-syntax-in-unsupported-version``.
+Set ``py-version`` explicitly to keep the old behaviour.
 
 Closes #11688
