@@ -133,3 +133,7 @@ class MyTypedDict(TypedDict):
 
 MY_TYPED_DICT = MyTypedDict(some_field="value")
 myTypedDict = MyTypedDict(some_field="value")  # [invalid-name]
+
+
+def meow(NUMBER_OF_MEOW, /):  # [invalid-name]
+    NUMBER_OF_MEOW += 1
