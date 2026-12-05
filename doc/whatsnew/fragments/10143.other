@@ -1,4 +1,5 @@
-Document how to run checks that combine information across multiple modules,
-including ``cyclic-import`` and ``duplicate-code``.
+List the checks that combine information across multiple checked modules,
+``cyclic-import`` and ``duplicate-code``, and explain how they differ from
+checks that inspect imported modules through inference.
 
 Refs #10143

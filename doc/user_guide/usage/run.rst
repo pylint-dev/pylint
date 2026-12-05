@@ -181,7 +181,8 @@ are important to you.
 Checks across multiple files
 ----------------------------
 
-Some checks combine information from the modules passed to a single Pylint run:
+The following is the complete list of checks bundled with Pylint that combine
+information from the modules passed to a single run:
 
 .. list-table::
    :header-rows: 1
@@ -193,6 +194,9 @@ Some checks combine information from the modules passed to a single Pylint run:
    * - :ref:`duplicate-code`
      - Source lines, to find similar code in different files.
 
+Third-party plugins may provide additional checks that combine information
+across checked modules.
+
 For example, a cycle between two modules or duplicated code in two files can be
 missed if the files are checked in separate Pylint invocations. Run these checks
 on the whole package together::
@@ -203,11 +207,14 @@ For quicker feedback on changed files, you can disable these checks in that run:
 
    pylint --disable=cyclic-import,duplicate-code changed.py
 
+Other checks use inference to inspect imported modules, even if those modules
+are not passed to Pylint on the command line. For example, :ref:`no-member` can
+inspect an object defined in an imported module. Changing that object's
+attributes can affect diagnostics in an unchanged module that uses it.
+
 Keep a normal whole-project run as well, for example in continuous integration.
-The two messages above are not an exhaustive list of checks affected by other
-files: other checks use inference to inspect imported modules, and a change in
-one module can affect diagnostics in an unchanged module. Running only the two
-messages on the whole project does not replace running all enabled checks on it.
+Running only the two messages above on the whole project does not replace
+running all enabled checks on it.
 
 Exit codes
 ----------
