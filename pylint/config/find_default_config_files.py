@@ -145,9 +145,9 @@ def find_default_py_version(pyproject: Path | None = None) -> tuple[int, ...] | 
     """Return the oldest Python version the project being linted supports.
 
     It comes from ``requires-python`` in the given ``pyproject.toml``, or in the
-    closest one, which is a better guess than the interpreter running pylint.
-    ``None`` means there is nothing to read it from, or that it is not a plain
-    lower bound.
+    one closest to the current working directory, which is a better guess than
+    the interpreter running pylint. ``None`` means there is nothing to read it
+    from, or that it is not a plain lower bound.
     """
     try:
         pyproject = pyproject or _find_pyproject()

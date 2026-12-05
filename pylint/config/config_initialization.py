@@ -24,6 +24,21 @@ if TYPE_CHECKING:
     from pylint.lint import PyLinter
 
 
+def _py_version_from_requires_python(
+    config_file: Path | None, config_file_is_explicit: bool
+) -> tuple[int, ...] | None:
+    """Return the lower bound of the 'requires-python' that applies, if any.
+
+    A configuration file the user chose is the only one read, even when it is not a
+    pyproject.toml and so cannot have a 'requires-python'.
+    """
+    if config_file is None or not config_file_is_explicit:
+        return find_default_py_version()
+    if config_file.suffix == ".toml":
+        return find_default_py_version(config_file)
+    return None
+
+
 def _config_initialization(  # pylint: disable=too-many-statements
     linter: PyLinter,
     args_list: list[str],
@@ -31,12 +46,15 @@ def _config_initialization(  # pylint: disable=too-many-statements
     config_file: str | Path | None = None,
     verbose_mode: bool = False,
     py_version_from_requires_python: bool = True,
+    config_file_is_explicit: bool = True,
 ) -> None:
     """Parse all available options, read config files and command line arguments and
     set options accordingly.
 
     Unless ``py_version_from_requires_python`` is False, a 'py-version' the user did
-    not set comes from the 'requires-python' of the closest pyproject.toml.
+    not set comes from 'requires-python': in ``config_file`` when the user chose it,
+    see ``config_file_is_explicit``, otherwise in the pyproject.toml closest to the
+    current working directory.
     """
     linter.verbose = verbose_mode
     config_file = Path(config_file) if config_file else None
@@ -71,7 +89,9 @@ def _config_initialization(  # pylint: disable=too-many-statements
     # Set it before parsing, so that the configuration file and the command line
     # still override it, and so that a generated configuration already has it.
     requires_python = (
-        find_default_py_version() if py_version_from_requires_python else None
+        _py_version_from_requires_python(config_file, config_file_is_explicit)
+        if py_version_from_requires_python
+        else None
     )
     if requires_python is not None:
         linter.config.py_version = requires_python
