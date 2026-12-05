@@ -2216,9 +2216,8 @@ a metaclass class method.",
         # Check if we are inside the scope of a class or nested inner class
         inside_klass = True
         outer_klass = klass
-        callee = node.expr.as_string()
-        parents_callee = callee.split(".")
-        for callee in reversed(parents_callee):
+        full_callee = node.expr.as_string()
+        for callee in reversed(full_callee.split(".")):
             if not (outer_klass and callee == outer_klass.name):
                 inside_klass = False
                 break
@@ -2234,12 +2233,8 @@ a metaclass class method.",
             for base in klass.bases
             if isinstance(base, nodes.Subscript)
         }.union(klass.basenames)
-        # A base can be written with its module or outer class
-        # (``mod.Parent``, ``Outer.Parent``): compare the whole expression,
-        # not only its last component, so the qualified form is accepted
-        # like the bare one (#11884).
-        callee_expr = node.expr.as_string()
-        if not (inside_klass or callee in base_names or callee_expr in base_names):
+        # Also compare the whole expression, for a qualified base like mod.Parent.
+        if not (inside_klass or callee in base_names or full_callee in base_names):
             # Detect property assignments in the body of the class.
             # This is acceptable:
             #
