@@ -418,30 +418,49 @@ class NameChecker(_BasicChecker):
 
     @utils.only_required_for_messages("disallowed-name", "invalid-name")
     def visit_functiondef(self, node: nodes.FunctionDef) -> None:
-        # Do not emit any warnings if the method is just an implementation
-        # of a base class method.
+        # Do not emit any warnings for the name of the method if it is just an
+        # implementation of a base class method: the name is dictated by the
+        # base class. The names of the arguments are checked in any case, as
+        # they are the subclass's own choice, except for the ones that are
+        # inherited from the overridden method.
         confidence = interfaces.HIGH
+        overrides_base_method = node.is_method() and utils.overrides_a_method(
+            node.parent.frame(), node.name
+        )
         if node.is_method():
-            if utils.overrides_a_method(node.parent.frame(), node.name):
-                return
             confidence = (
                 interfaces.INFERENCE
                 if utils.has_known_bases(node.parent.frame())
                 else interfaces.INFERENCE_FAILURE
             )
 
-        self._check_name(
-            _determine_function_name_type(node, config=self.linter.config),
-            node.name,
-            node,
-            confidence,
-        )
+        if not overrides_base_method:
+            self._check_name(
+                _determine_function_name_type(node, config=self.linter.config),
+                node.name,
+                node,
+                confidence,
+            )
         # Check argument names
-        args = node.args.args
-        if args is not None:
-            self._recursive_check_names(args)
+        args = node.args.args or []
+        inherited = (
+            self._inherited_argument_names(node) if overrides_base_method else ()
+        )
+        self._recursive_check_names([arg for arg in args if arg.name not in inherited])
 
     visit_asyncfunctiondef = visit_functiondef
+
+    @staticmethod
+    def _inherited_argument_names(node: nodes.FunctionDef) -> set[str]:
+        """Return the argument names that the overridden method dictates.
+
+        An argument that keeps the name of an argument of the overridden
+        method is dictated by the base class and must not be reported.
+        """
+        overridden = utils.overridden_method(node.parent.frame(), node.name)
+        if overridden is None:
+            return set()
+        return set(overridden.argnames())
 
     @utils.only_required_for_messages(
         "disallowed-name",

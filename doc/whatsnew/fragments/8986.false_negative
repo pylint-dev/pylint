@@ -1,0 +1,6 @@
+``invalid-name`` and ``disallowed-name`` are now emitted for the arguments of a
+method that overrides a base class method. The name of the overridden method
+is still dictated by the base class and is not checked, and the argument names
+that are inherited from the base class are still exempt.
+
+Refs #8986
