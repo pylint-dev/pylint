@@ -116,6 +116,7 @@ def test_bench_default_config_black(
     assert runner.linter.stats.statement > 0
 
 
+@pytest.mark.numpy_pandas
 @pytest.mark.usefixtures("numpy_and_pandas")
 def test_bench_default_config_pandas_script(
     benchmark: BenchmarkFixture, pandas_script: Path
@@ -130,6 +131,7 @@ def test_bench_default_config_pandas_script(
     assert "pandas.core.frame" in MANAGER.astroid_cache
 
 
+@pytest.mark.numpy_pandas
 @pytest.mark.usefixtures("numpy_and_pandas")
 def test_bench_default_config_astropy_quantity_tests(
     benchmark: BenchmarkFixture, astropy: PackageToLint
@@ -195,6 +197,7 @@ def test_bench_cold_start(benchmark: BenchmarkFixture, minimal_file: Path) -> No
     benchmark(_lint_in_new_interpreter, minimal_file)
 
 
+@pytest.mark.workers
 @pytest.mark.needs_two_cores
 def test_bench_framework_only_many_files_j2(
     benchmark: BenchmarkFixture, many_files: list[str]
@@ -209,6 +212,7 @@ def test_bench_framework_only_many_files_j2(
     assert len(linter.stats.by_module) == len(many_files)
 
 
+@pytest.mark.workers
 @pytest.mark.needs_two_cores
 def test_bench_default_config_flask_j2(
     benchmark: BenchmarkFixture, flask: PackageToLint

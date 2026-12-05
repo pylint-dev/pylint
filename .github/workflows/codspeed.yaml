@@ -34,16 +34,29 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          # Counts the instructions of the test process and of the processes
-          # it starts, such as --jobs workers: stable on any runner.
+          # Counts the instructions of the test process: stable on any runner.
           - name: simulation
             mode: simulation
-            markers: not wall_clock
+            markers: not wall_clock and not workers and not numpy_pandas
+            track-subprocess: false
+          # The slowest benchmarks in simulation, in their own job to stay far
+          # from the timeout.
+          - name: simulation (numpy and pandas)
+            mode: simulation
+            markers: numpy_pandas
+            track-subprocess: false
+          # Also counts the instructions of the --jobs workers. Only here:
+          # with it on for every benchmark, the job failed after they passed.
+          - name: simulation (workers)
+            mode: simulation
+            markers: workers
+            track-subprocess: true
           # Startup in a new interpreter, with the system calls that
           # simulation leaves out. Varies with the runner.
           - name: walltime (startup only, noisy)
             mode: walltime
             markers: wall_clock
+            track-subprocess: false
     steps:
       - name: Check out code from GitHub
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -71,5 +84,5 @@ jobs:
         uses: CodSpeedHQ/action@b1f28b5eccf7cb5bfe6a2a89cb3053eb67f1150c # v5.8.0
         with:
           mode: ${{ matrix.mode }}
-          simulation-track-subprocess: ${{ matrix.mode == 'simulation' }}
+          simulation-track-subprocess: ${{ matrix.track-subprocess }}
           run: pytest tests/benchmark --codspeed -m "${{ matrix.markers }}"
