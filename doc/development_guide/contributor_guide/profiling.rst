@@ -12,14 +12,21 @@ Benchmarks
 pull request that changes ``pylint``, and comments when a benchmark gets slower or
 faster than on ``main``. Most benchmarks count CPU instructions, so their results do
 not depend on the machine, and the CodSpeed dashboard shows which function changed.
-Benchmarks marked ``wall_clock`` measure time instead, because their work happens in
-other processes.
+
+``test_bench_cold_start`` is the exception: it measures the time to lint one file in a
+new interpreter, to catch a slower startup. That time depends on the machine GitHub
+gives the job, and it often changes by 20 to 30% between two runs of the same code.
+Unless your change touches imports or startup, ignore what CodSpeed reports for it.
 
 To run the benchmarks on your machine, measuring time:
 
 .. sourcecode:: bash
 
+    pip install -r requirements_test_benchmark.txt
     pytest tests/benchmark --codspeed
+
+``requirements_test_benchmark.txt`` pins numpy and pandas, for the benchmarks linting
+code that uses them.
 
 Without ``--codspeed``, each benchmark runs once as a normal test, and the ones linting
 a primer project are skipped.

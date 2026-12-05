@@ -5,14 +5,15 @@
 """Benchmarks measured by CodSpeed, see ``.github/workflows/codspeed.yaml``.
 
 CodSpeed measures most benchmarks in simulation mode: it counts the CPU
-instructions of the test process instead of time, so results do not depend on
-the runner, and it records a call graph to show which function got slower.
+instructions of the test process and of the processes it starts, such as
+``--jobs`` workers, instead of time. Results do not depend on the runner, and
+CodSpeed records a call graph to show which function got slower.
 
-Simulation cannot see work done in other processes: benchmarks using
-``--jobs`` or a new interpreter are marked ``wall_clock`` and measured in
-``walltime`` mode instead. Wall time on a shared runner is noisier: raise a
-benchmark's threshold on the CodSpeed dashboard if it reports false
-regressions.
+Simulation leaves out system calls, such as reading files from disk. Only
+``test_bench_cold_start`` is marked ``wall_clock`` and measured in ``walltime``
+mode, to see a slower startup that comes from them. Its time depends on the
+GitHub runner the job got and varies by about 30% between two runs: unless a
+change touches imports or startup, a change it reports is noise.
 """
 
 from __future__ import annotations
@@ -115,6 +116,37 @@ def test_bench_default_config_black(
     assert runner.linter.stats.statement > 0
 
 
+@pytest.mark.numpy_pandas
+@pytest.mark.usefixtures("numpy_and_pandas")
+def test_bench_default_config_pandas_script(
+    benchmark: BenchmarkFixture, pandas_script: Path
+) -> None:
+    """Lint a short script using numpy and pandas, both installed.
+
+    Most of the time goes to inferring calls into the source of pandas and
+    numpy, like when linting a data analysis project.
+    """
+    runner = benchmark(_lint, [str(pandas_script)])
+    assert runner.linter.stats.statement > 0
+    assert "pandas.core.frame" in MANAGER.astroid_cache
+
+
+@pytest.mark.numpy_pandas
+@pytest.mark.usefixtures("numpy_and_pandas")
+def test_bench_default_config_astropy_quantity_tests(
+    benchmark: BenchmarkFixture, astropy: PackageToLint
+) -> None:
+    """Lint the tests of astropy's ``Quantity``, a subclass of numpy's ``ndarray``.
+
+    Inference goes through the numpy brain on most nodes. astroid 4.3 made
+    linting this file about 9 times slower, without any of the other
+    benchmarks noticing.
+    """
+    path = astropy.clone_directory / "astropy" / "units" / "tests" / "test_quantity.py"
+    runner = benchmark(_lint, [str(path)])
+    assert runner.linter.stats.statement > 0
+
+
 def _forget(modules: list[str]) -> None:
     for name in modules:
         sys.modules.pop(name, None)
@@ -159,12 +191,15 @@ def test_bench_cold_start(benchmark: BenchmarkFixture, minimal_file: Path) -> No
     """Lint one small file in a new interpreter.
 
     Catches what in-process benchmarks cannot see: slower imports and startup.
+    Measured in wall time, so it varies with the runner: unless a change
+    touches imports or startup, a change it reports is noise.
     """
     benchmark(_lint_in_new_interpreter, minimal_file)
 
 
-@pytest.mark.wall_clock
+@pytest.mark.workers
 @pytest.mark.needs_two_cores
+@pytest.mark.usefixtures("spawned_workers")
 def test_bench_framework_only_many_files_j2(
     benchmark: BenchmarkFixture, many_files: list[str]
 ) -> None:
@@ -178,14 +213,16 @@ def test_bench_framework_only_many_files_j2(
     assert len(linter.stats.by_module) == len(many_files)
 
 
-@pytest.mark.wall_clock
+@pytest.mark.workers
 @pytest.mark.needs_two_cores
+@pytest.mark.usefixtures("spawned_workers")
 def test_bench_default_config_flask_j2(
     benchmark: BenchmarkFixture, flask: PackageToLint
 ) -> None:
     """Lint flask with two worker processes.
 
-    Shows if parallel linting stops being faster than ``--jobs=1``.
+    Counts the work of all processes added up: starting the workers, sending
+    them the linter and gathering their results comes on top of the linting.
     """
     runner = benchmark(_lint, [*flask.paths_to_lint, "--jobs=2"])
     assert runner.linter.stats.statement > 0
