@@ -14,9 +14,11 @@ from __future__ import annotations
 
 import importlib.util
 import json
+import multiprocessing
 import os
 import subprocess
 import sys
+from collections.abc import Iterator
 from pathlib import Path
 
 import pytest
@@ -78,6 +80,23 @@ def numpy_and_pandas(request: pytest.FixtureRequest) -> None:
             if _codspeed_enabled(request.config):
                 pytest.fail(message)
             pytest.skip(message)
+
+
+@pytest.fixture
+def spawned_workers() -> Iterator[None]:
+    """Start the ``--jobs`` workers with ``spawn``, inside the measured call.
+
+    Since Python 3.14 workers are forked from a server process that starts the
+    first time a pool needs it. pytest-codspeed calls the benchmark once before
+    measuring: the server would start then, unmeasured, and so would every
+    worker forked from it. ``spawn`` starts each worker from the measured call,
+    and costs about what a ``pylint --jobs`` command pays to start its server
+    and workers.
+    """
+    previous = multiprocessing.get_start_method(allow_none=True)
+    multiprocessing.set_start_method("spawn", force=True)
+    yield
+    multiprocessing.set_start_method(previous, force=True)
 
 
 @pytest.fixture(scope="session")

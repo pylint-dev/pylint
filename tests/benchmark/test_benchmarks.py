@@ -199,6 +199,7 @@ def test_bench_cold_start(benchmark: BenchmarkFixture, minimal_file: Path) -> No
 
 @pytest.mark.workers
 @pytest.mark.needs_two_cores
+@pytest.mark.usefixtures("spawned_workers")
 def test_bench_framework_only_many_files_j2(
     benchmark: BenchmarkFixture, many_files: list[str]
 ) -> None:
@@ -214,6 +215,7 @@ def test_bench_framework_only_many_files_j2(
 
 @pytest.mark.workers
 @pytest.mark.needs_two_cores
+@pytest.mark.usefixtures("spawned_workers")
 def test_bench_default_config_flask_j2(
     benchmark: BenchmarkFixture, flask: PackageToLint
 ) -> None:
