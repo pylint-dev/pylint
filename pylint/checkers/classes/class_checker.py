@@ -2234,7 +2234,12 @@ a metaclass class method.",
             for base in klass.bases
             if isinstance(base, nodes.Subscript)
         }.union(klass.basenames)
-        if not (inside_klass or callee in base_names):
+        # A base can be written with its module or outer class
+        # (``mod.Parent``, ``Outer.Parent``): compare the whole expression,
+        # not only its last component, so the qualified form is accepted
+        # like the bare one (#11884).
+        callee_expr = node.expr.as_string()
+        if not (inside_klass or callee in base_names or callee_expr in base_names):
             # Detect property assignments in the body of the class.
             # This is acceptable:
             #
