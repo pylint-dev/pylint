@@ -12,11 +12,14 @@ Sometimes the lint environment intentionally uses a newer interpreter. For examp
 a pre-commit configuration might standardize all development tools on Python 3.13
 while the project still supports Python 3.11. ``py-version`` gives that oldest
 supported version to the version-aware checks. When it is not set, Pylint reads it
-from the lower bound of ``requires-python`` in the closest ``pyproject.toml``::
+from the lower bound of ``requires-python`` in the ``pyproject.toml`` closest to the
+current working directory::
 
     [project]
     requires-python = ">=3.11"
 
+When a configuration file is given with ``--rcfile``, Pylint reads
+``requires-python`` from that file only, and looks for no other ``pyproject.toml``.
 Only ``>=`` and ``~=`` lower bounds are read. Without one, ``py-version`` defaults
 to the version of Python that runs Pylint. Set ``py-version`` yourself when
 ``requires-python`` is missing, or when some of the code runs on an older Python

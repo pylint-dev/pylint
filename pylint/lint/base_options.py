@@ -363,8 +363,10 @@ def _make_linter_options(linter: PyLinter) -> Options:
                 "help": (
                     "Minimum Python version to use for version dependent checks. "
                     "Will default to the lower bound of 'requires-python' in the "
-                    "closest pyproject.toml, or to the version used to run pylint "
-                    "when there is no such lower bound to read."
+                    "configuration file given with --rcfile, or without --rcfile in "
+                    "the pyproject.toml closest to the current working directory. "
+                    "When there is no such lower bound to read, it defaults to the "
+                    "version used to run pylint."
                 ),
             },
         ),

@@ -39,8 +39,8 @@ configuration overrides. For all other options, Pylint will use its default valu
     The internals that create the configuration files fall back to the default values if
     no other value was given. This means that some values depend on the interpreter that
     was used to generate the file. Most notably ``py-version`` which defaults to the
-    lower bound of ``requires-python`` in the closest ``pyproject.toml``, or to the
-    current interpreter when there is none.
+    lower bound of ``requires-python`` in the ``pyproject.toml`` closest to the current
+    working directory, or to the current interpreter when there is none.
 
 .. toctree::
    :maxdepth: 2

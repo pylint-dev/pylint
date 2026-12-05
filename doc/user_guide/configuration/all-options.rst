@@ -398,7 +398,7 @@ Standard Checkers
 
 --py-version
 """"""""""""
-*Minimum Python version to use for version dependent checks. Will default to the lower bound of 'requires-python' in the closest pyproject.toml, or to the version used to run pylint when there is no such lower bound to read.*
+*Minimum Python version to use for version dependent checks. Will default to the lower bound of 'requires-python' in the configuration file given with --rcfile, or without --rcfile in the pyproject.toml closest to the current working directory. When there is no such lower bound to read, it defaults to the version used to run pylint.*
 
 **Default:**  ``sys.version_info[:2]``
 
