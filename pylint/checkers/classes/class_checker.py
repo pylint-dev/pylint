@@ -2216,7 +2216,7 @@ a metaclass class method.",
         # Check if we are inside the scope of a class or nested inner class
         inside_klass = True
         outer_klass = klass
-        full_callee = node.expr.as_string()
+        callee = full_callee = node.expr.as_string()
         for callee in reversed(full_callee.split(".")):
             if not (outer_klass and callee == outer_klass.name):
                 inside_klass = False
