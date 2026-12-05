@@ -1,0 +1,8 @@
+invalid-name:12:13:12:24:function:"Argument name ""BadArgument"" doesn't conform to snake_case naming style":HIGH
+invalid-name:32:23:32:29:Overridden.__init__:"Argument name ""Config"" doesn't conform to snake_case naming style":HIGH
+arguments-renamed:36:4:36:14:Overridden.method:Parameter 'verbose' has been renamed to 'Verbose' in overriding 'Overridden.method' method:UNDEFINED
+invalid-name:36:21:36:28:Overridden.method:"Argument name ""Verbose"" doesn't conform to snake_case naming style":HIGH
+arguments-renamed:56:4:56:14:Disallowed.method:Parameter 'verbose' has been renamed to 'foo' in overriding 'Disallowed.method' method:UNDEFINED
+disallowed-name:56:21:56:24:Disallowed.method:"Disallowed name ""foo""":HIGH
+arguments-renamed:70:4:70:14:Shadowing.method:Parameter 'verbose' has been renamed to 'BadName' in overriding 'Shadowing.method' method:UNDEFINED
+invalid-name:70:21:70:28:Shadowing.method:"Argument name ""BadName"" doesn't conform to snake_case naming style":HIGH
