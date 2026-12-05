@@ -1,0 +1,5 @@
+``protected-access`` no longer flags a protected member accessed through a base
+class written with its module or outer class (``mod.Parent._foo(self)``), matching
+the bare form (``Parent._foo(self)``).
+
+Closes #11884
