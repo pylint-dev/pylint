@@ -81,7 +81,8 @@ def _query_cpu_cgroupsv1() -> int | None:
         with open("/sys/fs/cgroup/cpu/cpu.shares", encoding="utf-8") as file:
             cpu_shares = int(file.read().rstrip())
         # For AWS, gives correct value * 1024.
-        avail_cpu = int(cpu_shares / 1024)
+        if cpu_shares != 1024:  # the default
+            avail_cpu = int(cpu_shares / 1024)
     return avail_cpu
 
 
