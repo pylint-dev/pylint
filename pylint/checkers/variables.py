@@ -777,6 +777,10 @@ scope_type : {self.scope_type}
             uncertain_nodes_set = set(uncertain_nodes)
             found_nodes = [n for n in found_nodes if n not in uncertain_nodes_set]
 
+        # Filter out assignments in short-circuited named expressions
+        if found_nodes:
+            found_nodes = self._filter_short_circuited_named_exprs(found_nodes, node)
+
         # Filter out assignments in an Except clause that the node is not
         # contained in, assuming they may fail
         if found_nodes:
@@ -1409,6 +1413,107 @@ scope_type : {self.scope_type}
             # Passed all tests for uncertain execution
             uncertain_nodes.append(other_node)
         return uncertain_nodes
+
+    def _filter_short_circuited_named_exprs(
+        self,
+        found_nodes: list[nodes.NodeNG],
+        node: nodes.Name,
+    ) -> list[nodes.NodeNG]:
+        """Filter out NamedExpr targets in ``found_nodes`` that may be skipped
+        by short-circuit evaluation before ``node`` is reached.
+        """
+        uncertain_nodes = [
+            other_node
+            for other_node in found_nodes
+            if isinstance(other_node, nodes.AssignName)
+            and isinstance(other_node.parent, nodes.NamedExpr)
+            and NamesConsumer._is_short_circuited_named_expr(other_node.parent, node)
+        ]
+        if not uncertain_nodes:
+            return found_nodes
+        self.consumed_uncertain[node.name] += uncertain_nodes
+        self.names_defined_under_one_branch_only.add(node.name)
+        uncertain_nodes_set = set(uncertain_nodes)
+        return [n for n in found_nodes if n not in uncertain_nodes_set]
+
+    @staticmethod
+    def _is_short_circuited_named_expr(
+        defnode: nodes.NamedExpr,
+        node: nodes.Name,
+    ) -> bool:
+        """Return True if ``defnode`` lies in a non-leading branch of a BoolOp
+        that can short-circuit and leave ``defnode`` unevaluated when ``node`` runs.
+        """
+        defstmt = defnode.statement()
+        chain: list[nodes.NodeNG] = []
+        cur: nodes.NodeNG = defnode
+        while cur is not defstmt:
+            chain.append(cur)
+            cur = cur.parent
+        chain.reverse()
+
+        if not any(isinstance(n, nodes.BoolOp) for n in chain):
+            return False
+
+        needed: bool | None = None
+        if isinstance(defstmt, (nodes.If, nodes.While)) and chain[0] is defstmt.test:
+            if any(s is node or s.parent_of(node) for s in defstmt.body):
+                needed = True
+            elif any(s is node or s.parent_of(node) for s in defstmt.orelse):
+                needed = False
+            elif (
+                isinstance(defstmt, nodes.If)
+                and not (defstmt.test is node or defstmt.test.parent_of(node))
+                and any(
+                    isinstance(
+                        s,
+                        (nodes.Return, nodes.Raise, nodes.Break, nodes.Continue),
+                    )
+                    for s in defstmt.body
+                )
+            ):
+                needed = False
+        elif (
+            isinstance(defstmt, nodes.Assert)
+            and chain[0] is defstmt.test
+            and not (defstmt is node or defstmt.parent_of(node))
+        ):
+            needed = True
+
+        for idx in range(len(chain) - 1):
+            parent = chain[idx]
+            child = chain[idx + 1]
+            if isinstance(parent, nodes.BoolOp):
+                pos = parent.values.index(child)
+                if parent.parent_of(node):
+                    use_pos = next(
+                        i
+                        for i, val in enumerate(parent.values)
+                        if val is node or val.parent_of(node)
+                    )
+                    needed = (parent.op == "and") if use_pos > pos else None
+                else:
+                    is_guaranteed = (parent.op == "and" and needed is True) or (
+                        parent.op == "or" and needed is False
+                    )
+                    if pos > 0 and not is_guaranteed:
+                        return True
+                    if not is_guaranteed:
+                        needed = None
+            elif isinstance(parent, nodes.UnaryOp) and parent.op == "not":
+                if needed is not None:
+                    needed = not needed
+            elif isinstance(parent, nodes.IfExp) and child is parent.test:
+                if parent.body is node or parent.body.parent_of(node):
+                    needed = True
+                elif parent.orelse is node or parent.orelse.parent_of(node):
+                    needed = False
+                else:
+                    needed = None
+            else:
+                needed = None
+
+        return False
 
 
 # pylint: disable=too-many-public-methods
