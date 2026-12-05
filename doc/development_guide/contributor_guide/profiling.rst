@@ -22,7 +22,11 @@ To run the benchmarks on your machine, measuring time:
 
 .. sourcecode:: bash
 
+    pip install -r requirements_test_benchmark.txt
     pytest tests/benchmark --codspeed
+
+``requirements_test_benchmark.txt`` pins numpy and pandas, for the benchmarks linting
+code that uses them.
 
 Without ``--codspeed``, each benchmark runs once as a normal test, and the ones linting
 a primer project are skipped.
