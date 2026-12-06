@@ -1,0 +1,5 @@
+Fixed a false positive ``too-few-public-methods`` (R0903) for classes inheriting
+from a base class that cannot be inferred, such as a subscripted generic Pydantic model.
+The public methods of such a class are unknown, so they are no longer counted.
+
+Closes #10602
