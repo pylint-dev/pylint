@@ -101,3 +101,12 @@ def ternary_ifexp_cases(a, b):
     if a:
         d = 456
     _ = 0 if a and b else d  # [possibly-used-before-assignment]
+
+
+def walrus_reassignment_on_later_line_of_guard_warns(b, get_flag):
+    if a := get_flag():
+        c = 123
+    if (b and
+            (a := get_flag()) and
+            a):
+        print(c)  # [possibly-used-before-assignment]

@@ -1016,7 +1016,7 @@ scope_type : {self.scope_type}
         if isinstance(expr, nodes.AssignName):
             names.add(expr.name)
         return any(
-            other_if.lineno < assign_node.lineno <= ancestor.lineno
+            other_if.lineno < assign_node.lineno <= ancestor.test.end_lineno
             for name in names
             for assign_node in frame.locals.get(name, ())
         )

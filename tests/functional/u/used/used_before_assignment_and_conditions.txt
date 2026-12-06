@@ -7,3 +7,4 @@ possibly-used-before-assignment:77:14:77:15:walrus_guard_without_and_with_reassi
 possibly-used-before-assignment:86:14:86:15:else_branch_cases:Possibly using variable 'c' before assignment:CONTROL_FLOW
 possibly-used-before-assignment:93:14:93:15:else_branch_cases:Possibly using variable 'd' before assignment:CONTROL_FLOW
 possibly-used-before-assignment:103:26:103:27:ternary_ifexp_cases:Possibly using variable 'd' before assignment:CONTROL_FLOW
+possibly-used-before-assignment:112:14:112:15:walrus_reassignment_on_later_line_of_guard_warns:Possibly using variable 'c' before assignment:CONTROL_FLOW
