@@ -489,6 +489,8 @@ def _emit_no_member(
         * the owner is an instance and it has __getattr__, __getattribute__ implemented
         * the module is explicitly ignored from no-member checks
         * the owner is a class and the name can be found in its metaclass.
+        * the name is a private name mangled by the class that declares it,
+          accessed through that class or a subclass.
         * The access node is protected by an except handler, which handles
           AttributeError, Exception or bare except.
         * The node is guarded behind and `IF` or `IFExp` node

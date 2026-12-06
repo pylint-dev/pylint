@@ -20,3 +20,5 @@ no-member:208:13:208:20::Class 'Cls' has no 'BAZ' member; maybe 'BAR'?:INFERENCE
 no-member:251:10:251:39:check_mangled_members:Class 'Child' has no '_Parent__instance_value' member:INFERENCE
 no-member:252:10:252:40:check_mangled_members:Instance of 'Child' has no '_Child__instance_value' member:INFERENCE
 no-member:255:10:255:35:check_mangled_members:Instance of 'Child' has no '_Parent__external' member:INFERENCE
+no-member:269:10:269:22:check_unmangled_members:Class '___' has no '___value' member; maybe '__value'?:INFERENCE
+no-member:284:10:284:44:check_mangled_slots:Class 'SlotHolder' has no '_SlotHolder__slot_value' member:INFERENCE

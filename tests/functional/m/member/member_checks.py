@@ -253,3 +253,32 @@ def check_mangled_members():
     parent = _Parent()
     parent.__external = 0  # pylint: disable=attribute-defined-outside-init
     print(Child()._Parent__external)  # [no-member]
+    if hasattr(Child(), "_Childish"):
+        print(Child()._Childish)
+
+
+class ___:  # pylint: disable=invalid-name
+    """Python does not mangle private names in a class named only with underscores."""
+
+    __value = 1
+
+
+def check_unmangled_members():
+    # pylint: disable=protected-access
+    print(___.__value)
+    print(___.___value)  # [no-member]
+
+
+class SlotHolder:
+    __slots__ = ("__slot_value",)
+
+    def __init__(self):
+        self.__slot_value = 1
+
+
+def check_mangled_slots():
+    # pylint: disable=protected-access
+    print(SlotHolder()._SlotHolder__slot_value)
+    # Slots are member descriptors on the class: false positive, also for
+    # slots that are not private.
+    print(SlotHolder._SlotHolder__slot_value)  # [no-member]

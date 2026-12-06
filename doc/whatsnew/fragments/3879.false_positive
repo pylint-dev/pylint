@@ -1,4 +1,7 @@
 Fixed a false positive for ``no-member`` when accessing a base class's
-name-mangled attribute through a subclass.
+name-mangled attribute through a subclass. Accessing a base class's private
+attribute with the subclass's name (``Child()._Child__value``) is now flagged,
+and a ``hasattr`` or ``if`` guard now suppresses ``no-member`` for names starting
+with ``_<ClassName>``, like for any other name.
 
 Closes #3879
