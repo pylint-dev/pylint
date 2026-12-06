@@ -2843,8 +2843,7 @@ class VariablesChecker(BaseChecker):
     def _loopvar_name(self, node: nodes.Name) -> None:
         scope = node.scope()
         # Annotations and defaults in the signature of a function are evaluated
-        # when the function is defined, so they cannot use a loop variable of
-        # its body.
+        # outside of its body, so they cannot use a loop variable.
         if self._defined_in_function_definition(node, scope):
             return
         # filter variables according to node's scope
