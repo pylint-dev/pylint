@@ -2638,7 +2638,7 @@ a metaclass class method.",
             return
         # Ignore methods decorated with one of the ``signature-mutators``, on
         # either side: their definition does not show the signature they end up with.
-        if any(
+        if self.linter.config.signature_mutators and any(
             decorated_with(method, self.linter.config.signature_mutators)
             for method in (method1, refmethod)
         ):
