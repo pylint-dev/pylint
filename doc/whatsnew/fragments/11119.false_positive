@@ -1,6 +1,0 @@
-Fixed a false positive ``no-member`` on the result of a classmethod constructor
-that a subclass overrides through ``super()``.
-
-Fixed by upgrading astroid to 4.1.0 or later.
-
-Closes #11119
