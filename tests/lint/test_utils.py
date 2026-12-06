@@ -41,6 +41,24 @@ def test_prepare_crash_report(tmp_path: PosixPath) -> None:
     assert full_version in template_content
 
 
+def test_prepare_crash_report_in_cache_dir(tmp_path: Path) -> None:
+    """The crash report template is written to the given cache directory."""
+    python_file = tmp_path / "myfile.py"
+    python_file.write_text("x = 1\n", encoding="utf8")
+    cache_dir = tmp_path / "cache"
+    template_path = None
+    try:
+        raise ValueError("Exmessage")
+    except ValueError as ex:
+        template_path = prepare_crash_report(
+            ex, str(python_file), "pylint-crash-%Y.txt", cache_dir
+        )
+    assert template_path is not None
+    assert template_path.parent == cache_dir
+    assert template_path.exists()
+    assert "Exmessage" in template_path.read_text(encoding="utf8")
+
+
 @pytest.mark.skipif(sys.platform == "win32", reason="Symlinks need extra rights")
 def test_prepare_crash_report_does_not_follow_a_planted_symlink(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
@@ -57,6 +75,18 @@ def test_prepare_crash_report_does_not_follow_a_planted_symlink(
     assert target.read_text(encoding="utf8") == "banana"
     assert template_path == tmp_path / "pylint-crash.txt"
     assert not capsys.readouterr().err
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="No POSIX permissions")
+def test_prepare_crash_report_creates_a_private_cache_dir(tmp_path: Path) -> None:
+    """A cache directory created for the crash report is private to the user."""
+    python_file = tmp_path / "myfile.py"
+    python_file.write_text("x = 1\n", encoding="utf8")
+    cache_dir = tmp_path / "cache"
+    prepare_crash_report(
+        ValueError("Exmessage"), str(python_file), "pylint-crash-%Y.txt", cache_dir
+    )
+    assert cache_dir.stat().st_mode & 0o777 == 0o700
 
 
 def test_get_fatal_error_message() -> None:
