@@ -125,9 +125,7 @@ def assign_and_unary_not(flag):
         print(val3)
 
 
-# The cases below are false positives: the variable is always defined when it
-# is used. The same code with a plain assignment instead of a walrus emits
-# nothing. They document the current behavior until they are fixed.
+# In the cases below the variable is always defined when it is used.
 
 
 def else_branch_raises(flag):
@@ -135,8 +133,8 @@ def else_branch_raises(flag):
         pass
     else:
         raise ValueError
-    # False positive: the else branch always raises.
-    print(val)  # [possibly-used-before-assignment]
+    # The else branch always raises.
+    print(val)
 
 
 def body_calls_noreturn_function(flag):
@@ -144,8 +142,8 @@ def body_calls_noreturn_function(flag):
 
     if flag or not (val := get_val()):
         sys.exit(1)
-    # False positive: sys.exit() never returns.
-    print(val)  # [possibly-used-before-assignment]
+    # sys.exit() never returns.
+    print(val)
 
 
 def for_else_break(items):
@@ -154,30 +152,46 @@ def for_else_break(items):
             break
     else:
         return
-    # False positive: only reachable through the break.
-    print(val)  # [possibly-used-before-assignment]
+    # Only reachable through the break.
+    print(val)
 
 
 def use_after_while(flag):
     while flag or (val := get_val()):
         flag = False
-    # False positive: the loop only exits when the whole test is false,
+    # The loop only exits when the whole test is false,
     # so the walrus was evaluated.
-    print(val)  # [possibly-used-before-assignment]
+    print(val)
 
 
 def match_guard(subject, flag):
     match subject:
         case 1 if flag and (val := get_val()):
-            # False positive: the guard is true here, so val is set.
-            print(val)  # [possibly-used-before-assignment]
+            # The guard is true here, so val is set.
+            print(val)
         case 2 if flag or (val2 := get_val()):
+            # The guard is true when flag is, without evaluating the walrus.
             print(val2)  # [possibly-used-before-assignment]
 
 
 def boolean_stored_in_variable(flag):
     ok = flag and (val := get_val())
     if ok:
-        # False positive: ok is only truthy when val is set, but the value
-        # of ok is not followed through the variable.
-        print(val)  # [possibly-used-before-assignment]
+        # ok is only truthy when val is set.
+        print(val)
+    ok2 = flag and (val2 := get_val())
+    _ = ok2 and val2
+    first, _ = flag and (val3 := get_val()), 0
+    if first:
+        print(val3)  # [possibly-used-before-assignment]
+    ok4 = flag and (val4 := get_val())
+    if val4 and ok4:  # [possibly-used-before-assignment]
+        pass
+
+
+def use_after_while_and(api, retries):
+    while retries and (group := api.get()) is None:
+        retries -= 1
+    # How the loop was left decides whether group is set, so nothing is
+    # reported, as for a plain assignment in the loop body.
+    return group is None

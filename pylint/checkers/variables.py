@@ -647,6 +647,10 @@ MSGS: dict[str, MessageDefinitionTuple] = {
 }
 
 
+def _contains(container: nodes.NodeNG, node: nodes.NodeNG) -> bool:
+    return container is node or container.parent_of(node)
+
+
 class NamesConsumer:
     """A simple class to handle consumed, to consume and scope type info of node locals."""
 
@@ -1455,30 +1459,13 @@ scope_type : {self.scope_type}
         if not any(isinstance(n, nodes.BoolOp) for n in chain):
             return False
 
-        needed: bool | None = None
-        if isinstance(defstmt, (nodes.If, nodes.While)) and chain[0] is defstmt.test:
-            if any(s is node or s.parent_of(node) for s in defstmt.body):
-                needed = True
-            elif any(s is node or s.parent_of(node) for s in defstmt.orelse):
-                needed = False
-            elif (
-                isinstance(defstmt, nodes.If)
-                and not (defstmt.test is node or defstmt.test.parent_of(node))
-                and any(
-                    isinstance(
-                        s,
-                        (nodes.Return, nodes.Raise, nodes.Break, nodes.Continue),
-                    )
-                    for s in defstmt.body
-                )
-            ):
-                needed = False
-        elif (
-            isinstance(defstmt, nodes.Assert)
-            and chain[0] is defstmt.test
-            and not (defstmt is node or defstmt.parent_of(node))
-        ):
-            needed = True
+        if not _contains(defstmt, node):
+            if NamesConsumer._defined_in_loop_left_before_use(defstmt, node):
+                return False
+            if NamesConsumer._stored_result_tested_before_use(defstmt, node):
+                return False
+
+        needed = NamesConsumer._truthiness_known_at_use(defstmt, chain[0], node)
 
         for idx in range(len(chain) - 1):
             parent = chain[idx]
@@ -1487,9 +1474,7 @@ scope_type : {self.scope_type}
                 pos = parent.values.index(child)
                 if parent.parent_of(node):
                     use_pos = next(
-                        i
-                        for i, val in enumerate(parent.values)
-                        if val is node or val.parent_of(node)
+                        i for i, val in enumerate(parent.values) if _contains(val, node)
                     )
                     needed = (parent.op == "and") if use_pos > pos else None
                 else:
@@ -1504,15 +1489,113 @@ scope_type : {self.scope_type}
                 if needed is not None:
                     needed = not needed
             elif isinstance(parent, nodes.IfExp) and child is parent.test:
-                if parent.body is node or parent.body.parent_of(node):
+                if _contains(parent.body, node):
                     needed = True
-                elif parent.orelse is node or parent.orelse.parent_of(node):
+                elif _contains(parent.orelse, node):
                     needed = False
                 else:
                     needed = None
+            elif isinstance(parent, nodes.MatchCase) and child is parent.guard:
+                needed = True if any(_contains(s, node) for s in parent.body) else None
             else:
                 needed = None
 
+        return False
+
+    @staticmethod
+    def _truthiness_known_at_use(
+        defstmt: nodes.Statement, test: nodes.NodeNG, node: nodes.Name
+    ) -> bool | None:
+        """Return the truth value ``test`` of ``defstmt`` must have had for
+        ``node`` to be reached, or None if it can have either.
+        """
+        if isinstance(defstmt, (nodes.If, nodes.While)) and test is defstmt.test:
+            if any(_contains(s, node) for s in defstmt.body):
+                return True
+            if any(_contains(s, node) for s in defstmt.orelse):
+                return False
+            if isinstance(defstmt, nodes.If) and not _contains(test, node):
+                # The name is used after the ``if`` statement: it is only
+                # reached through a branch that does not exit.
+                if NamesConsumer._branch_exits(defstmt.body):
+                    return False
+                if NamesConsumer._branch_exits(defstmt.orelse):
+                    return True
+        elif (
+            isinstance(defstmt, nodes.Assert)
+            and test is defstmt.test
+            and not _contains(defstmt, node)
+        ):
+            return True
+        return None
+
+    @staticmethod
+    def _branch_exits(statements: list[nodes.NodeNG]) -> bool:
+        """Return True if one of ``statements`` always leaves the branch."""
+        return any(
+            isinstance(s, (nodes.Return, nodes.Raise, nodes.Break, nodes.Continue))
+            or (
+                isinstance(s, nodes.Expr)
+                and isinstance(s.value, nodes.Call)
+                and utils.is_terminating_func(s.value)
+            )
+            for s in statements
+        )
+
+    @staticmethod
+    def _defined_in_loop_left_before_use(
+        defstmt: nodes.NodeNG, node: nodes.Name
+    ) -> bool:
+        """Return True if ``defstmt`` is in a loop that ``node`` comes after.
+
+        How the loop was left (``break``, an exhausted ``else``, a false test)
+        decides whether the walrus ran, so do not guess.
+        """
+        frame = defstmt.frame()
+        for ancestor in (defstmt, *defstmt.node_ancestors()):
+            if ancestor is frame:
+                break
+            if isinstance(ancestor, (nodes.For, nodes.While)) and not _contains(
+                ancestor, node
+            ):
+                return True
+        return False
+
+    @staticmethod
+    def _stored_result_tested_before_use(
+        defstmt: nodes.NodeNG, node: nodes.Name
+    ) -> bool:
+        """Return True if ``defstmt`` stores the boolean expression in a variable
+        that is tested by a condition guarding ``node``.
+        """
+        if not isinstance(defstmt, (nodes.Assign, nodes.AnnAssign)):
+            return False
+        targets = (
+            defstmt.targets if isinstance(defstmt, nodes.Assign) else [defstmt.target]
+        )
+        names = {
+            target.name for target in targets if isinstance(target, nodes.AssignName)
+        }
+        if not names:
+            return False
+        frame = defstmt.frame()
+        child: nodes.NodeNG = node
+        for ancestor in node.node_ancestors():
+            if ancestor is frame:
+                break
+            tests: list[nodes.NodeNG] = []
+            if isinstance(ancestor, (nodes.If, nodes.While, nodes.IfExp)):
+                if child is not ancestor.test:
+                    tests = [ancestor.test]
+            elif isinstance(ancestor, nodes.BoolOp):
+                tests = list(ancestor.values[: ancestor.values.index(child)])
+            if any(
+                name_node.name in names
+                for test in tests
+                for name_node in test.nodes_of_class(nodes.Name)
+            ):
+                return True
+            child = ancestor
         return False
 
 
