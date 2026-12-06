@@ -6,13 +6,15 @@
 
 from __future__ import annotations
 
+import argparse
 import configparser
 import os
 import sys
 import tomllib
 from pathlib import Path
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
+from pylint.config.argument import _yn_transformer
 from pylint.config.utils import _parse_rich_type_value
 
 if TYPE_CHECKING:
@@ -25,7 +27,34 @@ class _RawConfParser:
     """Class to parse various formats of configuration files."""
 
     @staticmethod
-    def parse_ini_file(file_path: Path) -> PylintConfigFileData:
+    def _store_true_arguments(
+        config: str, value: Any, store_true_options: set[str] | None
+    ) -> list[str] | None:
+        """Return the command line arguments for a boolean config value.
+
+        ``store_true`` options take no value on the command line, so a
+        false value means the flag is left out entirely while a true
+        value means the flag is passed on its own. Return None when the
+        option is not a ``store_true`` option or the value cannot be
+        read as a boolean, so the caller keeps the default handling.
+        """
+        if not store_true_options or config not in store_true_options:
+            return None
+        if isinstance(value, bool):
+            enabled = value
+        else:
+            try:
+                enabled = _yn_transformer(str(value))
+            except argparse.ArgumentTypeError:
+                return None
+        if enabled:
+            return [f"--{config}"]
+        return []
+
+    @staticmethod
+    def parse_ini_file(
+        file_path: Path, store_true_options: set[str] | None = None
+    ) -> PylintConfigFileData:
         """Parse and handle errors of an ini configuration file.
 
         Raises ``configparser.Error``.
@@ -43,7 +72,13 @@ class _RawConfParser:
                 continue
             for option, value in parser[section].items():
                 config_content[option] = value
-                options += [f"--{option}", value]
+                arguments = _RawConfParser._store_true_arguments(
+                    option, value, store_true_options
+                )
+                if arguments is None:
+                    options += [f"--{option}", value]
+                else:
+                    options += arguments
         return config_content, options
 
     @staticmethod
@@ -56,7 +91,9 @@ class _RawConfParser:
         return False
 
     @staticmethod
-    def parse_toml_file(file_path: Path) -> PylintConfigFileData:
+    def parse_toml_file(
+        file_path: Path, store_true_options: set[str] | None = None
+    ) -> PylintConfigFileData:
         """Parse and handle errors of a toml configuration file.
 
         Raises ``tomllib.TOMLDecodeError``.
@@ -73,18 +110,34 @@ class _RawConfParser:
         for opt, values in sections_values.items():
             if isinstance(values, dict):
                 for config, value in values.items():
-                    value = _parse_rich_type_value(value)
-                    config_content[config] = value
-                    options += [f"--{config}", value]
+                    arguments = _RawConfParser._store_true_arguments(
+                        config, value, store_true_options
+                    )
+                    if arguments is None:
+                        value = _parse_rich_type_value(value)
+                        config_content[config] = value
+                        options += [f"--{config}", value]
+                    else:
+                        config_content[config] = str(value)
+                        options += arguments
             else:
-                values = _parse_rich_type_value(values)
-                config_content[opt] = values
-                options += [f"--{opt}", values]
+                arguments = _RawConfParser._store_true_arguments(
+                    opt, values, store_true_options
+                )
+                if arguments is None:
+                    values = _parse_rich_type_value(values)
+                    config_content[opt] = values
+                    options += [f"--{opt}", values]
+                else:
+                    config_content[opt] = str(values)
+                    options += arguments
         return config_content, options
 
     @staticmethod
     def parse_config_file(
-        file_path: Path | None, verbose: bool
+        file_path: Path | None,
+        verbose: bool,
+        store_true_options: set[str] | None = None,
     ) -> PylintConfigFileData:
         """Parse a config file and return str-str pairs.
 
@@ -105,8 +158,8 @@ class _RawConfParser:
             print(f"Using config file {file_path}", file=sys.stderr)
 
         if file_path.suffix == ".toml":
-            return _RawConfParser.parse_toml_file(file_path)
-        return _RawConfParser.parse_ini_file(file_path)
+            return _RawConfParser.parse_toml_file(file_path, store_true_options)
+        return _RawConfParser.parse_ini_file(file_path, store_true_options)
 
 
 class _ConfigurationFileParser:
@@ -118,8 +171,20 @@ class _ConfigurationFileParser:
 
     def parse_config_file(self, file_path: Path | None) -> PylintConfigFileData:
         """Parse a config file and return str-str pairs."""
+        # Collect the store_true options so the config file parser can
+        # handle boolean values for them. A store_true option takes no
+        # value on the command line, so a false value in a config file
+        # must leave the flag out instead of passing the value along.
+        store_true_options = {
+            opt_string.lstrip("-")
+            for action in self.linter._arg_parser._actions
+            if isinstance(action, argparse._StoreTrueAction)
+            for opt_string in action.option_strings
+        }
         try:
-            return _RawConfParser.parse_config_file(file_path, self.verbose_mode)
+            return _RawConfParser.parse_config_file(
+                file_path, self.verbose_mode, store_true_options
+            )
         except (configparser.Error, tomllib.TOMLDecodeError) as e:
             self.linter.add_message("config-parse-error", line=0, args=str(e))
             return {}, []
