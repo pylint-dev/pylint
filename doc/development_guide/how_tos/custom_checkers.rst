@@ -253,8 +253,9 @@ ignore the configuration of the current directory::
 
   $ pylint --rcfile=/dev/null crash.py
 
-A crash is reported as ``astroid-error`` (``F0002``). The exit code alone does not prove
-a crash, since every message category sets a bit in it.
+A crash is reported as ``astroid-error`` (``F0002``). The
+:ref:`exit code <exit-codes>` alone does not prove a crash, since every message
+category sets a bit in it.
 
 When a checker raises an exception, pylint stops walking the module: no other ``visit_``
 or ``leave_`` method runs for it, not even ``leave_module``. Pylint reports the crash and
