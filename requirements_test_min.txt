@@ -8,7 +8,7 @@ py~=1.11.0
 pytest>=8.4,<10.0
 pytest-codspeed>=5.0.4,<6
 pytest-timeout~=2.4
-pytest-remaster~=0.1.0
+pytest-remaster~=0.2.0
 towncrier>=24.8,<27.0
 requests
 # Voluntary for test purpose, not actually used in prod, see #8904
