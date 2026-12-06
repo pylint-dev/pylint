@@ -123,3 +123,61 @@ def assign_and_unary_not(flag):
     print(val2)  # [possibly-used-before-assignment]
     if (val3 := get_val()) == 1:
         print(val3)
+
+
+# The cases below are false positives: the variable is always defined when it
+# is used. The same code with a plain assignment instead of a walrus emits
+# nothing. They document the current behavior until they are fixed.
+
+
+def else_branch_raises(flag):
+    if flag and (val := get_val()):
+        pass
+    else:
+        raise ValueError
+    # False positive: the else branch always raises.
+    print(val)  # [possibly-used-before-assignment]
+
+
+def body_calls_noreturn_function(flag):
+    import sys  # pylint: disable=import-outside-toplevel
+
+    if flag or not (val := get_val()):
+        sys.exit(1)
+    # False positive: sys.exit() never returns.
+    print(val)  # [possibly-used-before-assignment]
+
+
+def for_else_break(items):
+    for item in items:
+        if not item and (val := get_val()):
+            break
+    else:
+        return
+    # False positive: only reachable through the break.
+    print(val)  # [possibly-used-before-assignment]
+
+
+def use_after_while(flag):
+    while flag or (val := get_val()):
+        flag = False
+    # False positive: the loop only exits when the whole test is false,
+    # so the walrus was evaluated.
+    print(val)  # [possibly-used-before-assignment]
+
+
+def match_guard(subject, flag):
+    match subject:
+        case 1 if flag and (val := get_val()):
+            # False positive: the guard is true here, so val is set.
+            print(val)  # [possibly-used-before-assignment]
+        case 2 if flag or (val2 := get_val()):
+            print(val2)  # [possibly-used-before-assignment]
+
+
+def boolean_stored_in_variable(flag):
+    ok = flag and (val := get_val())
+    if ok:
+        # False positive: ok is only truthy when val is set, but the value
+        # of ok is not followed through the variable.
+        print(val)  # [possibly-used-before-assignment]
