@@ -1381,6 +1381,7 @@ a metaclass class method.",
             instance_attrs = merged
         else:
             instance_attrs = cnode.instance_attrs
+        bases_checked = False
         for attr, nodes_lst in instance_attrs.items():
             # Exclude `__dict__` as it is already defined.
             if attr == "__dict__":
