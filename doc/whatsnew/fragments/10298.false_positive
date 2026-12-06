@@ -1,0 +1,6 @@
+Fixed a false positive ``not-an-iterable`` on a class attribute assigned through
+the class to ``None`` in one classmethod and to a list in another.
+
+Fixed by upgrading astroid to 4.4.0.
+
+Closes #10298
