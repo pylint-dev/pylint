@@ -14,5 +14,12 @@ def func():
     import re
 
 
+# pylint: disable=missing-function-docstring
+def func_without_docstring():
+    value = 1
+    # pylint: disable=missing-function-docstring
+    return value
+
+
 # pylint: disable=unused-import
 import sys
