@@ -981,7 +981,7 @@ scope_type : {self.scope_type}
                 continue
 
             outer_if = all_if[-1]
-            if NamesConsumer._node_guarded_by_same_test(node, outer_if):
+            if NamesConsumer._node_guarded_by_same_test(node, outer_if, other_node):
                 continue
 
             # Name defined in the if/else control flow
@@ -993,12 +993,99 @@ scope_type : {self.scope_type}
         return uncertain_nodes
 
     @staticmethod
-    def _node_guarded_by_same_test(node: nodes.NodeNG, other_if: nodes.If) -> bool:
+    def _flatten_and_conjuncts(expr: nodes.NodeNG) -> list[nodes.NodeNG]:
+        """Flatten nested ``and`` BoolOp expressions into individual conjuncts."""
+        if isinstance(expr, nodes.BoolOp) and expr.op == "and":
+            conjuncts: list[nodes.NodeNG] = []
+            for value in expr.values:
+                conjuncts.extend(NamesConsumer._flatten_and_conjuncts(value))
+            return conjuncts
+        return [expr]
+
+    @staticmethod
+    def _has_intervening_reassignment(
+        expr: nodes.NodeNG,
+        other_if: nodes.If,
+        ancestor: nodes.If | nodes.IfExp,
+    ) -> bool:
+        """Return True if any name in ``expr`` is reassigned or deleted between
+        ``other_if`` and ``ancestor`` in the same frame.
+        """
+        frame = other_if.frame()
+        names = {n.name for n in expr.nodes_of_class(nodes.Name)}
+        if isinstance(expr, nodes.AssignName):
+            names.add(expr.name)
+        return any(
+            other_if.lineno < assign_node.lineno <= ancestor.test.end_lineno
+            for name in names
+            for assign_node in frame.locals.get(name, ())
+        )
+
+    @staticmethod
+    def _guarded_by_and_condition(
+        node: nodes.NodeNG,
+        other_if: nodes.If,
+        other_if_test: nodes.NodeNG,
+        other_node: nodes.NodeNG,
+        ancestor: nodes.If | nodes.IfExp,
+    ) -> bool:
+        """Return True if ``ancestor`` guards ``node`` with an ``and`` condition
+        that implies ``other_if_test`` with no intervening reassignments.
+        """
+        if not (
+            isinstance(ancestor.test, nodes.BoolOp)
+            and ancestor.test.op == "and"
+            and other_if.frame() is ancestor.frame()
+            and other_if.lineno < ancestor.lineno
+            and any(
+                stmt is other_node or stmt.parent_of(other_node)
+                for stmt in other_if.body
+            )
+        ):
+            return False
+
+        in_body = (
+            any(stmt is node or stmt.parent_of(node) for stmt in ancestor.body)
+            if isinstance(ancestor, nodes.If)
+            else ancestor.body is node or ancestor.body.parent_of(node)
+        )
+        all_conjuncts = NamesConsumer._flatten_and_conjuncts(ancestor.test)
+        if in_body:
+            guard_conjuncts = all_conjuncts
+        elif ancestor.test.parent_of(node):
+            use_idx = next(
+                idx
+                for idx, conjunct in enumerate(all_conjuncts)
+                if conjunct is node or conjunct.parent_of(node)
+            )
+            guard_conjuncts = all_conjuncts[:use_idx]
+        else:
+            return False
+
+        required = {
+            c.as_string() for c in NamesConsumer._flatten_and_conjuncts(other_if_test)
+        }
+        available = {c.as_string() for c in guard_conjuncts}
+        if not required.issubset(available):
+            return False
+
+        return not NamesConsumer._has_intervening_reassignment(
+            other_if_test, other_if, ancestor
+        )
+
+    @staticmethod
+    def _node_guarded_by_same_test(
+        node: nodes.NodeNG,
+        other_if: nodes.If,
+        other_node: nodes.NodeNG,
+    ) -> bool:
         """Identify if `node` is guarded by an equivalent test as `other_if`.
 
-        Two tests are equivalent if their string representations are identical
-        or if their inferred values consist only of constants and those constants
-        are identical, and the if test guarding `node` is not a Name.
+        Two tests are equivalent if their string representations are identical,
+        if `node` is guarded by an `and`-ed condition implying `other_if`'s test
+        with no intervening reassignments, or if their inferred values consist
+        only of constants and those constants are identical, and the if test
+        guarding `node` is not a Name.
         """
         if isinstance(other_if.test, nodes.NamedExpr):
             other_if_test = other_if.test.target
@@ -1010,6 +1097,10 @@ scope_type : {self.scope_type}
             if not isinstance(ancestor, (nodes.If, nodes.IfExp)):
                 continue
             if ancestor.test.as_string() == other_if_test_as_string:
+                return True
+            if NamesConsumer._guarded_by_and_condition(
+                node, other_if, other_if_test, other_node, ancestor
+            ):
                 return True
             if isinstance(ancestor.test, nodes.Name):
                 continue

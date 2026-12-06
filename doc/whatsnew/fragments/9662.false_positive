@@ -1,0 +1,5 @@
+Fix a false positive for ``possibly-used-before-assignment`` when a variable
+defined under an ``if`` guard is later used under an ``and``-ed condition
+implying that guard with no intervening reassignments.
+
+Closes #9662

@@ -1,0 +1,10 @@
+possibly-used-before-assignment:30:14:30:15:missing_conjunct_still_warns:Possibly using variable 'c' before assignment:CONTROL_FLOW
+possibly-used-before-assignment:37:14:37:15:or_condition_still_warns:Possibly using variable 'c' before assignment:CONTROL_FLOW
+possibly-used-before-assignment:48:7:48:8:test_operand_order:Possibly using variable 'd' before assignment:CONTROL_FLOW
+possibly-used-before-assignment:57:14:57:15:intervening_reassignment_warns:Possibly using variable 'c' before assignment:CONTROL_FLOW
+possibly-used-before-assignment:64:14:64:15:walrus_reassignment_in_guard_warns:Possibly using variable 'c' before assignment:CONTROL_FLOW
+possibly-used-before-assignment:77:14:77:15:walrus_guard_without_and_with_reassignment:Possibly using variable 'd' before assignment:CONTROL_FLOW
+possibly-used-before-assignment:86:14:86:15:else_branch_cases:Possibly using variable 'c' before assignment:CONTROL_FLOW
+possibly-used-before-assignment:93:14:93:15:else_branch_cases:Possibly using variable 'd' before assignment:CONTROL_FLOW
+possibly-used-before-assignment:103:26:103:27:ternary_ifexp_cases:Possibly using variable 'd' before assignment:CONTROL_FLOW
+possibly-used-before-assignment:112:14:112:15:walrus_reassignment_on_later_line_of_guard_warns:Possibly using variable 'c' before assignment:CONTROL_FLOW
