@@ -81,8 +81,9 @@ is, the slower pylint will be.
 
 If you want to make pylint faster for this type of use case, you can use the ``--errors-only``
 option, which will remove all the refactor, convention, and warning checks. You can also disable
-checks with inherently high complexity that need to analyse the full code base like
-``duplicate-code`` or ``cyclic-import`` (this list is not exhaustive).
+checks that combine information across checked files: ``duplicate-code`` and
+``cyclic-import``. See :ref:`checks-across-modules` for the complete list of these
+checks bundled with Pylint and how to run them together.
 
 .. _`Microsoft plugin for VS Code`: https://github.com/microsoft/vscode-pylint#readme
 
