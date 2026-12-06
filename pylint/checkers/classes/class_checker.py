@@ -1861,12 +1861,18 @@ a metaclass class method.",
                 values = slots.itered()
             if isinstance(values, util.UninferableBase):
                 continue
+            defined_in_class = node.parent_of(slots)
+            slots_name = node.locals["__slots__"][-1]
             for elt in values:
                 try:
-                    self._check_slots_elt(elt, node)
+                    self._check_slots_elt(
+                        elt, node, report_node=elt if defined_in_class else slots_name
+                    )
                 except astroid.InferenceError:
                     continue
-            self._check_redefined_slots(node, slots, values)
+            self._check_redefined_slots(
+                node, slots if defined_in_class else slots_name, values
+            )
 
     def _get_classdef_slots_names(self, node: nodes.ClassDef) -> list[str]:
 
@@ -1923,7 +1929,10 @@ a metaclass class method.",
             )
 
     def _check_slots_elt(
-        self, elt: SuccessfulInferenceResult, node: nodes.ClassDef
+        self,
+        elt: SuccessfulInferenceResult,
+        node: nodes.ClassDef,
+        report_node: nodes.NodeNG,
     ) -> None:
         for inferred in elt.infer():
             match inferred:
@@ -1935,7 +1944,7 @@ a metaclass class method.",
                     self.add_message(
                         "invalid-slots-object",
                         args=elt.as_string(),
-                        node=elt,
+                        node=report_node,
                         confidence=INFERENCE,
                     )
                     continue
@@ -1949,7 +1958,7 @@ a metaclass class method.",
                     self.add_message(
                         "class-variable-slots-conflict",
                         args=(inferred.value,),
-                        node=elt,
+                        node=report_node,
                     )
 
     def leave_functiondef(self, node: nodes.FunctionDef) -> None:
