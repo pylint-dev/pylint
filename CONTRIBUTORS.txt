@@ -129,6 +129,7 @@ contributors:
 - Pedro Algarvio <pedro@algarvio.me> (s0undt3ch)
 - Julien Palard <julien@palard.fr>
 - Hugo van Kemenade <hugovk@users.noreply.github.com>
+- Hibi <hibin.m@gmail.com>
 - David Liu <david@cs.toronto.edu> (david-yz-liu)
 - Dan Goldsmith <djgoldsmith@googlemail.com>: support for msg-template in HTML reporter.
 - Buck Evan <buck.2019@gmail.com>
@@ -136,14 +137,14 @@ contributors:
   * Added new check `logging-fstring-interpolation`
   * Documentation typo fixes
 - Jakub Wilk <jwilk@jwilk.net>
-- Hibi <hibin.m@gmail.com>
 - Eli Fine <ejfine@gmail.com> (eli88fine): Fixed false positive duplicate code warning for lines with symbols only
 - Émile Crater <emile@crater.logilab.fr>
 - udsy19 <71968569+udsy19@users.noreply.github.com>
+- kdelay <90545043+kdelay@users.noreply.github.com>
 - Pavel Roskin <proski@gnu.org>
 - David Gilman <davidgilman1@gmail.com>
 - へーさん <hira9603859504@gmail.com>
-- kdelay <90545043+kdelay@users.noreply.github.com>
+- agustin18 <agustinsaiz02@gmail.com>
 - Thomas Hisch <t.hisch@gmail.com>
 - Stavros Ntentos <133706+stdedos@users.noreply.github.com>
 - Marianna Polatoglou <mpolatoglou@bloomberg.net>: minor contribution for wildcard import check
@@ -168,7 +169,6 @@ contributors:
   * Added new useless-return checker,
   * Added new try-except-raise checker
 - theirix <theirix@gmail.com>
-- agustin18 <agustinsaiz02@gmail.com>
 - Téo Bouvard <teobouvard@gmail.com>
 - Sviatoslav Sydorenko <sviat@redhat.com>
 - Nicolas Boulenguez <nicolas@debian.org>
@@ -230,6 +230,7 @@ contributors:
 - Akshay Choudhary <153769403+Akshay9715@users.noreply.github.com>
 - Adetunji Oludele Adebayo <cyber.adetunji@gmail.com>
 - wtracy <afishionado@gmail.com>
+- nightcityblade <nightcityblade@gmail.com>
 - jessebrennan <jesse@jesse.computer>
 - chohner <mail@chohner.com>
 - aatle <168398276+aatle@users.noreply.github.com>
@@ -237,6 +238,7 @@ contributors:
 - Tankou <117810219+KoseiTanno@users.noreply.github.com>
 - Steven M. Vascellaro <svascellaro@gmail.com>
 - Sparsh :) <76697238+SparshGarg999@users.noreply.github.com>
+- Shantanu Pradhan <sp758462@gmail.com>
 - Samarth D N <dnsam550@gmail.com>
 - Roger Sheu <78449574+rogersheu@users.noreply.github.com>
 - Robin Tweedie <70587124+robin-wayve@users.noreply.github.com>
@@ -278,12 +280,12 @@ contributors:
 - Akhil Kamat <akhil.kamat@gmail.com>
 - Adam Williamson <awilliam@redhat.com>
 - Aaron Liu <aaronliu0130@gmail.com>
-- nightcityblade <nightcityblade@gmail.com>
 - xmo-odoo <xmo-odoo@users.noreply.github.com>
 - tbennett0 <tbennett0@users.noreply.github.com>
 - purajit <7026198+purajit@users.noreply.github.com>
 - omarandlorraine <64254276+omarandlorraine@users.noreply.github.com>
 - h1whelan <h1whelan@users.noreply.github.com>
+- grayjk <2437532+grayjk@users.noreply.github.com>
 - gaurav <721466+soodoku@users.noreply.github.com>
 - fly1d <zhanghui121383@gmail.com>
 - craig-sh <craig-sh@users.noreply.github.com>
@@ -291,6 +293,7 @@ contributors:
 - azinneck0485 <123660683+azinneck0485@users.noreply.github.com>
 - Zachary Wilkins-Olson <102660451+CodePapayas@users.noreply.github.com>
 - Yusuf Efe <120668197+yuefdev@users.noreply.github.com>
+- Yash Goyal <24110399@iitgn.ac.in>
 - Xia Jiang <83163060+summeriver13@users.noreply.github.com>
 - Wing Lian <wing.lian@gmail.com>
 - Wes Turner <westurner@google.com> (Google): added new check 'inconsistent-quotes'
@@ -300,7 +303,6 @@ contributors:
 - Tobias Hernstig <30827238+thernstig@users.noreply.github.com>
 - Smixi <sismixx@hotmail.fr>
 - Simu Toni <simutoni@gmail.com>
-- Shantanu Pradhan <sp758462@gmail.com>
 - Sergei Lebedev <185856+superbobry@users.noreply.github.com>
 - Semih702 <semih702do@gmail.com>
 - Scott Worley <scottworley@scottworley.com>
@@ -343,6 +345,7 @@ contributors:
 - Jérome Perrin <perrinjerome@gmail.com>
 - Justin Li <justinnhli@gmail.com>
 - Julfried <julian.grimm8@gmail.com>
+- João V. Fonseca <92131222+fonsecajohn@users.noreply.github.com>
 - John Kirkham <jakirkham@gmail.com>
 - Jens H. Nielsen <Jens.Nielsen@microsoft.com>
 - Jake Lishman <jake.lishman@ibm.com>
@@ -434,12 +437,14 @@ contributors:
 - cordis-dev <darius@adroiti.com>
 - chuenchen309 <48723787+chuenchen309@users.noreply.github.com>
 - cherryblossom <31467609+cherryblossom000@users.noreply.github.com>
+- canblmz1 <116688414+canblmz1@users.noreply.github.com>
 - bluesheeptoken <louis.fruleux1@gmail.com>
 - ayyan-bhatti <147022373+ayyan-bhatti@users.noreply.github.com>
 - anchor <codeanqiang@gmail.com>
 - anatoly techtonik <techtonik@gmail.com>
 - amelenty <ada.melentyeva@gmail.com>
 - alp <falpercetin@gmail.com>
+- akoroderdeniteenfeld-sudo <akoroderdeniteenfeld@gmail.com>
 - akirchhoff-modular <github-work@kirchhoff.digital>
 - akashchamp <116457960+akashchamp@users.noreply.github.com>
 - agutole <toldo_carp@hotmail.com>
@@ -456,7 +461,7 @@ contributors:
 - Yory <39745367+yory8@users.noreply.github.com>
 - Yoichi Nakayama <yoichi.nakayama@gmail.com>
 - Yeting Li <liyt@ios.ac.cn> (yetingli)
-- Yash Goyal <24110399@iitgn.ac.in>
+- Yashas Gunderia <68075205+ychampion@users.noreply.github.com>
 - Yannack <yannack@users.noreply.github.com>
 - Yann Dirson <ydirson@free.fr>
 - Yang Yang <y4n9squared@gmail.com>
@@ -465,6 +470,7 @@ contributors:
 - WolfGanG <169568318+wolfgang-aura@users.noreply.github.com>
 - Winston H <56998716+winstxnhdw@users.noreply.github.com>
 - Will Shanks <wsha@posteo.net>
+- W <184799977+waw666waw666@users.noreply.github.com>
 - Viorel Știrbu <viorels@gmail.com>: intern-builtin warning.
 - ViktorBystrov72 <anatema@bk.ru>
 - Vijay Biradar <72202814+iam-kira@users.noreply.github.com>
@@ -600,6 +606,7 @@ contributors:
 - Louis Sautier <sautier.louis@gmail.com>
 - Lorena Buciu <46202743+lorena-b@users.noreply.github.com>
 - Logan Miller <14319179+komodo472@users.noreply.github.com>
+- LiShuochen <117750239+LiShuochen@users.noreply.github.com>
 - Lancy <297596661+lancy69@users.noreply.github.com>
 - Kári Tristan Helgason <kthelgason@gmail.com>
 - Kurian Benoy <70306694+kurianbenoy-aot@users.noreply.github.com>
@@ -629,6 +636,7 @@ contributors:
 - Joeseph Grey <212606152+StressTestor@users.noreply.github.com>
 - Jochen Preusche <iilei@users.noreply.github.com>
 - Joao Faria <joaovitorfaria.dev@gmail.com>
+- Joakim Plate <elupus@ecce.se>
 - Jeroen Seegers <jeroenseegers@users.noreply.github.com>:
   * Fixed `toml` dependency issue
 - Jeremy Fleischman <jeremyfleischman@gmail.com>
@@ -644,6 +652,7 @@ contributors:
 - James Broadhead <jamesbroadhead@gmail.com>
 - Jakub Kulík <Kulikjak@gmail.com>
 - Jakob Normark <jakobnormark@gmail.com>
+- Jake (SnakeO) <jakechapa@gmail.com>
 - Jacques Kvam <jwkvam@gmail.com>
 - Jace Browning <jacebrowning@gmail.com>: updated default report format with clickable paths
 - JZ <jzohrab@gmail.com>
@@ -683,6 +692,7 @@ contributors:
 - Dmytro Kyrychuk <dmytro.kyrychuck@gmail.com>
 - Dionisio E Alonso <baco@users.noreply.github.com>
 - Didenko Vadim <81862107+mccalpink@users.noreply.github.com>
+- Devansh Ranjan <222669609+devanshranjan10@users.noreply.github.com>
 - DetachHead <57028336+DetachHead@users.noreply.github.com>
 - Dennis Keck <26092524+fellhorn@users.noreply.github.com>
 - Denis Laxalde <denis.laxalde@logilab.fr>
@@ -738,11 +748,14 @@ contributors:
 - Avram Lubkin <avylove@rockhopper.net>
 - Avinesh Kumar <avinesh.kumar@suse.com>
 - Athos Ribeiro <athoscr@fedoraproject.org>: Fixed dict-keys-not-iterating false positive for inverse containment checks
+- Asım Mirza Çiftler <113895866+Asimmirzac@users.noreply.github.com>
 - Aryan Singh K. <70511529+aryansk@users.noreply.github.com>
 - Aryan <aryancollege53@gmail.com>
 - Arun Persaud <arun@nubati.net>
 - Arthur Lutz <arthur.lutz@logilab.fr>
+- Arthur Araujo da Silva <arthuraviacao55@gmail.com>
 - Arpit Jain <3242828+arpitjain099@users.noreply.github.com>
+- Arjun <m.arjun2209@gmail.com>
 - Antonio Ossa <aaossa@uc.cl>
 - Antonio Gámiz Delgado <73933988+antoniogamizbadger@users.noreply.github.com>
 - Anthony VEREZ <anthony.verez.external@cassidian.com>
@@ -772,6 +785,7 @@ contributors:
 - Alan Chan <achan961117@gmail.com>
 - Aivar Annamaa <aivarannamaa@users.noreply.github.com>
 - Aidan Haase <44787650+haasea@users.noreply.github.com>
+- Ahmed Semih Özmekik <ahmed-semih@outlook.com>
 - Ahmed Hassan <ahmedabclr35@gmail.com>
 - Ahirnish Pareek <ahirnish@gmail.com>: 'keyword-arg-before-var-arg' check
 - Agustin Marquez <agusdmb@gmail.com>
