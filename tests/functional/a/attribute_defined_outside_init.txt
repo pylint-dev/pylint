@@ -8,3 +8,5 @@ attribute-defined-outside-init:179:8:179:35:TwoArgumentSetattr.later:Attribute '
 attribute-defined-outside-init:269:8:269:18:ClassicPropertySetter.unrelated:Attribute 'stray' defined outside __init__:UNDEFINED
 attribute-defined-outside-init:317:12:317:22:NestedAttributeAssignment.build._apply:Attribute 'extra' defined outside __init__:UNDEFINED
 attribute-defined-outside-init:349:8:349:23:EnumChild.later:Attribute 'later_attr' defined outside __init__:UNDEFINED
+attribute-defined-outside-init:354:8:354:18:TwoAttributesOutsideInit.later:Attribute 'first' defined outside __init__:UNDEFINED
+attribute-defined-outside-init:355:8:355:19:TwoAttributesOutsideInit.later:Attribute 'second' defined outside __init__:UNDEFINED

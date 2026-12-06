@@ -1436,8 +1436,10 @@ a metaclass class method.",
 
             # A base we cannot infer may define the attribute in its own
             # __init__. We cannot tell, so nothing is reported for this class.
-            if _has_uninferable_base(cnode):
-                return
+            if not bases_checked:
+                if _has_uninferable_base(cnode):
+                    return
+                bases_checked = True
 
             for node in filtered_nodes:
                 self.add_message("attribute-defined-outside-init", args=attr, node=node)
