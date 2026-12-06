@@ -22,12 +22,12 @@ from __future__ import print_function
 from __future__ import __print_function__
 
 # Ignore local modules
-# The check for local modules compares directory names in the path of the file being linted to
-# the name of the module we are importing from. The use of `__init__.py` to indicate Python modules
-# is deprecated so this is a heuristic solution.
-# If we were importing from `pylint`, it would be counted as a valid internal private import
-# and not emit a message as long as this file has a parent directory called `pylint`, even though
-# we are not importing from that directory. (We would be importing from `pylint/pylint`.)
+# Absolute imports are internal when their top-level package matches the module being linted.
+# This file belongs to the private_import module, so imports from private_import and its
+# submodules are accepted. Relative imports are also internal.
+# The checkout directory name does not determine whether an import is internal.
+# Sibling packages remain external even when an ancestor directory has the same name
+# as the imported package.
 from private_import import _private  # pylint: disable=import-self
 from private_import.other_file import _private
 from . import _private
