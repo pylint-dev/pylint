@@ -6,7 +6,6 @@
 
 from __future__ import annotations
 
-import itertools
 import re
 from collections import defaultdict
 from collections.abc import Iterator
@@ -17,10 +16,10 @@ from astroid.brain.brain_attrs import ATTRS_NAMES
 
 from pylint.checkers import BaseChecker
 from pylint.checkers.utils import (
+    has_known_bases,
     is_enum,
     is_module_member,
     only_required_for_messages,
-    safe_infer,
 )
 from pylint.interfaces import HIGH
 from pylint.typing import MessageDefinitionTuple
@@ -210,43 +209,10 @@ STDLIB_CLASSES_IGNORE_ANCESTOR = frozenset(
 )
 
 
-def _get_subscript_classes(base: nodes.NodeNG) -> Iterator[nodes.ClassDef]:
-    """Infer the underlying class of a subscripted base node."""
-    if isinstance(base, nodes.Subscript):
-        inferred = safe_infer(base.value)
-        if isinstance(inferred, nodes.ClassDef):
-            yield inferred
-
-
-def _iter_all_ancestors(node: nodes.ClassDef) -> Iterator[nodes.ClassDef]:
-    """Iterate over all ancestors of node, including subscripted generic classes.
-
-    In astroid, ``ClassDef.ancestors()`` skips subscripted bases (e.g. GenericModel[int])
-    when their ``__class_getitem__`` inference yields Uninferable. This fallback
-    inspects the subscript value to ensure generic parent classes and their
-    ancestors are properly accounted for.
-    """
-    yielded: set[nodes.ClassDef] = {node}
-    for ancestor in node.ancestors():
-        yielded.add(ancestor)
-        yield ancestor
-
-    queue = [node]
-    while queue:
-        current = queue.pop(0)
-        for base in current.bases:
-            for cls in _get_subscript_classes(base):
-                for candidate in (cls, *cls.ancestors()):
-                    if candidate not in yielded:
-                        yielded.add(candidate)
-                        yield candidate
-                        queue.append(candidate)
-
-
 def _is_exempt_from_public_methods(node: nodes.ClassDef) -> bool:
     """Check if a class is exempt from too-few-public-methods."""
     # If it's a typing.Namedtuple, typing.TypedDict or an Enum
-    for ancestor in _iter_all_ancestors(node):
+    for ancestor in node.ancestors():
         if is_enum(ancestor):
             return True
         if ancestor.qname() in (
@@ -298,14 +264,7 @@ def _count_boolean_expressions(bool_op: nodes.BoolOp) -> int:
 
 
 def _count_methods_in_class(node: nodes.ClassDef) -> int:
-    methods: dict[str, nodes.FunctionDef] = {}
-    for cls in itertools.chain(iter((node,)), _iter_all_ancestors(node)):
-        for meth in cls.mymethods():
-            if meth.name not in methods:
-                methods[meth.name] = meth
-    all_methods = sum(
-        1 for method in methods.values() if not method.name.startswith("_")
-    )
+    all_methods = sum(1 for method in node.methods() if not method.name.startswith("_"))
     # Special methods count towards the number of public methods,
     # but don't count towards there being too many methods.
     for method in node.mymethods():
@@ -574,7 +533,7 @@ class MisdesignChecker(BaseChecker):
 
         # Stop here if the class is excluded via configuration.
         if node.type == "class" and self._exclude_too_few_public_methods:
-            for ancestor in _iter_all_ancestors(node):
+            for ancestor in node.ancestors():
                 if any(
                     pattern.match(ancestor.qname())
                     for pattern in self._exclude_too_few_public_methods
@@ -584,6 +543,11 @@ class MisdesignChecker(BaseChecker):
         # Stop here for exception, metaclass, interface classes and other
         # classes for which we don't need to count the methods.
         if node.type != "class" or _is_exempt_from_public_methods(node):
+            return
+
+        # Methods inherited from a base that cannot be inferred are unknown,
+        # for example a generic pydantic model subscripted as a base.
+        if not has_known_bases(node):
             return
 
         # Does the class contain more than n public methods ?

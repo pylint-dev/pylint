@@ -154,6 +154,7 @@ class TestDesignChecker(CheckerTestCase):
 
 def test_function_counters_are_popped_with_one_message_enabled() -> None:
     """``leave_functiondef`` must run whenever ``visit_functiondef`` ran.
+
     Otherwise the counters pushed for each function are never popped, and every
     statement of the run increments all of them.
     """

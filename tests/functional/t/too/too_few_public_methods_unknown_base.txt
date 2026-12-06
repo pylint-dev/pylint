@@ -1,0 +1,2 @@
+too-few-public-methods:49:0:49:22:InferableGeneric:Too few public methods (0/2):UNDEFINED
+too-few-public-methods:53:0:53:31:InferableSubscriptedChild:Too few public methods (0/2):UNDEFINED
