@@ -2659,6 +2659,13 @@ a metaclass class method.",
         # Ignore overload stubs, only the implementation overrides the method.
         if is_overload_stub(method1):
             return
+        # Ignore methods decorated with one of the ``signature-mutators``, on
+        # either side: their definition does not show the signature they end up with.
+        if self.linter.config.signature_mutators and any(
+            decorated_with(method, self.linter.config.signature_mutators)
+            for method in (method1, refmethod)
+        ):
+            return
 
         arg_differ_output = _different_parameters(
             refmethod, method1, dummy_parameter_regex=self._dummy_rgx

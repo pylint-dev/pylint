@@ -1,0 +1,4 @@
+Fix false positives for ``arguments-differ``, ``arguments-renamed`` and ``signature-differs``
+when the overriding or the overridden method is decorated with one of the ``signature-mutators``.
+
+Closes #5285
