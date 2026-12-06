@@ -176,6 +176,8 @@ It can also be unexpectedly different when the file set changes because the new
 slicing can change the inference. So, don't do this if correctness and determinism
 are important to you.
 
+.. _exit-codes:
+
 Exit codes
 ----------
 
