@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import os
 import re
+import sys
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from typing import Any
@@ -147,6 +148,95 @@ def test_unknown_py_version(capsys: CaptureFixture) -> None:
         Run([str(EMPTY_MODULE), "--py-version=the-newest"], exit=False)
     output = capsys.readouterr()
     assert "the-newest has an invalid format, should be a version string." in output.err
+
+
+def _write_project(directory: Path, requires_python: str) -> Path:
+    directory.mkdir(parents=True, exist_ok=True)
+    pyproject = directory / "pyproject.toml"
+    pyproject.write_text(
+        f'[project]\nrequires-python = "{requires_python}"\n', encoding="utf-8"
+    )
+    return pyproject
+
+
+def test_py_version_from_requires_python(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Check that 'py-version' defaults to the project's oldest supported version."""
+    _write_project(tmp_path, ">=3.8")
+    # A configuration file pylint finds by itself does not stop the search
+    (tmp_path / ".pylintrc").write_text("[MAIN]\n", encoding="utf-8")
+    module = tmp_path / "empty.py"
+    module.write_text("", encoding="utf-8")
+    monkeypatch.chdir(tmp_path)
+    run = LintRun([str(module)], exit=False)
+    assert run.linter.config.py_version == (3, 8)
+
+    # An explicit value always wins over the project metadata
+    run = LintRun([str(module), "--py-version=3.12"], exit=False)
+    assert run.linter.config.py_version == (3, 12)
+
+
+def test_py_version_from_configuration_file(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Check that 'py-version' set next to 'requires-python' is the one used."""
+    pyproject = tmp_path / "pyproject.toml"
+    pyproject.write_text(
+        '[project]\nrequires-python = ">=3.8"\n\n'
+        '[tool.pylint.main]\npy-version = "3.11"\n',
+        encoding="utf-8",
+    )
+    module = tmp_path / "empty.py"
+    module.write_text("", encoding="utf-8")
+    monkeypatch.chdir(tmp_path)
+    run = Run([str(module), f"--rcfile={pyproject}"], exit=False)
+    assert run.linter.config.py_version == (3, 11)
+
+
+def test_py_version_from_explicit_configuration_file(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: CaptureFixture
+) -> None:
+    """Check that only the configuration file given with --rcfile is read."""
+    _write_project(tmp_path, ">=3.8")
+    apple = _write_project(tmp_path / "apple", ">=3.9")
+    module = tmp_path / "apple" / "empty.py"
+    module.write_text("", encoding="utf-8")
+    monkeypatch.chdir(tmp_path)
+    run = Run([str(module), f"--rcfile={apple}", "--verbose"], exit=False)
+    assert run.linter.config.py_version == (3, 9)
+    assert "Using py-version 3.9 from 'requires-python'" in capsys.readouterr().err
+
+    # The testing pylintrc given with --rcfile cannot have a 'requires-python'
+    run = Run([str(module)], exit=False)
+    assert run.linter.config.py_version == sys.version_info[:2]
+
+
+def test_generated_configuration_has_requires_python(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: CaptureFixture
+) -> None:
+    """Check that a generated configuration does not pin the running interpreter.
+
+    Once written in the configuration file, the value is explicit and would
+    override 'requires-python' from then on.
+    """
+    pyproject = _write_project(tmp_path, ">=3.8")
+    monkeypatch.chdir(tmp_path)
+    with pytest.raises(SystemExit):
+        Run([f"--rcfile={pyproject}", "--generate-toml-config"])
+    assert 'py-version = "3.8"' in capsys.readouterr().out
+
+
+def test_py_version_without_requires_python(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Check that we fall back to the running interpreter."""
+    (tmp_path / ".pylintrc").write_text("[MAIN]\n", encoding="utf-8")
+    module = tmp_path / "empty.py"
+    module.write_text("", encoding="utf-8")
+    monkeypatch.chdir(tmp_path)
+    run = LintRun([str(module)], exit=False)
+    assert run.linter.config.py_version == sys.version_info[:2]
 
 
 CSV_REGEX_COMMA_CASES = [
