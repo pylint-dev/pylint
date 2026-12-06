@@ -1364,8 +1364,12 @@ a metaclass class method.",
         accessed = self._accessed.accessed(cnode)
         if cnode.type != "metaclass":
             self._check_accessed_members(cnode, accessed)
-        # checks attributes are defined in an allowed method such as __init__
-        if not self.linter.is_message_enabled("attribute-defined-outside-init"):
+        # checks attributes are defined in an allowed method such as __init__.
+        # A base we cannot infer may define any attribute in its own __init__:
+        # we cannot tell, so nothing is reported for that class.
+        if not self.linter.is_message_enabled(
+            "attribute-defined-outside-init"
+        ) or _has_uninferable_base(cnode):
             return
         defining_methods = self.linter.config.defining_attr_methods
         current_module = cnode.root()
@@ -1381,7 +1385,6 @@ a metaclass class method.",
             instance_attrs = merged
         else:
             instance_attrs = cnode.instance_attrs
-        bases_checked = False
         for attr, nodes_lst in instance_attrs.items():
             # Exclude `__dict__` as it is already defined.
             if attr == "__dict__":
@@ -1434,13 +1437,6 @@ a metaclass class method.",
                 for node in filtered_nodes
             ):
                 continue
-
-            # A base we cannot infer may define the attribute in its own
-            # __init__. We cannot tell, so nothing is reported for this class.
-            if not bases_checked:
-                if _has_uninferable_base(cnode):
-                    return
-                bases_checked = True
 
             for node in filtered_nodes:
                 self.add_message("attribute-defined-outside-init", args=attr, node=node)

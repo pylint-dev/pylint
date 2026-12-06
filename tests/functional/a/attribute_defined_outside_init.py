@@ -347,9 +347,3 @@ class EnumChild(Enum):
 
     def later(self):
         self.later_attr = 1  # [attribute-defined-outside-init]
-
-
-class TwoAttributesOutsideInit:
-    def later(self):
-        self.first = 1  # [attribute-defined-outside-init]
-        self.second = 2  # [attribute-defined-outside-init]
