@@ -546,7 +546,7 @@ class MisdesignChecker(BaseChecker):
             return
 
         # Methods inherited from a base that cannot be inferred are unknown,
-        # for example a generic pydantic model subscripted as a base.
+        # for example a generic ``pydantic`` model subscripted as a base.
         if not has_known_bases(node):
             return
 
