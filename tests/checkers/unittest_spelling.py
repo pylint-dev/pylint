@@ -13,7 +13,7 @@ from pylint.testutils import CheckerTestCase, MessageTest, _tokenize_str, set_co
 
 # try to create enchant dictionary
 try:
-    import enchant
+    import enchant.tokenize
 except ImportError:
     enchant = None
 
@@ -671,12 +671,11 @@ class TestSpellingChecker(CheckerTestCase):  # pylint:disable=too-many-public-me
 )
 def test_any_word_filter_matches_individual_filters(text: str) -> None:
     """One combined filter yields exactly the words the separate filters did."""
-    get_tokenizer = pytest.importorskip("enchant.tokenize").get_tokenizer
     chunkers = [spelling.ForwardSlashChunker]
-    separate = get_tokenizer(
-        spell_dict, chunkers=chunkers, filters=list(spelling.WORD_FILTERS)
+    separate = enchant.tokenize.get_tokenizer(
+        spell_dict, chunkers=chunkers, filters=list(spelling._WORD_FILTERS)
     )
-    combined = get_tokenizer(
+    combined = enchant.tokenize.get_tokenizer(
         spell_dict, chunkers=chunkers, filters=[spelling._AnyWordFilter]
     )
     assert list(combined(text)) == list(separate(text))

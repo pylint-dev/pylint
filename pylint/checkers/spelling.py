@@ -196,7 +196,7 @@ class ForwardSlashChunker(Chunker):  # type: ignore[misc]
 
 
 # Words matching any of these filters are not spell checked.
-WORD_FILTERS: tuple[type[Filter], ...] = (
+_WORD_FILTERS: tuple[type[Filter], ...] = (
     EmailFilter,
     URLFilter,
     WikiWordFilter,
@@ -208,7 +208,7 @@ WORD_FILTERS: tuple[type[Filter], ...] = (
 
 
 class _AnyWordFilter(Filter):  # type: ignore[misc]
-    """Skip a word if any of ``WORD_FILTERS`` would skip it.
+    """Skip a word if any of ``_WORD_FILTERS`` would skip it.
 
     Each ``Filter`` given to ``get_tokenizer`` wraps the tokenizer in another
     layer that runs for every word. The filters above only skip words and never
@@ -218,7 +218,7 @@ class _AnyWordFilter(Filter):  # type: ignore[misc]
 
     def __init__(self, tokenizer: Any) -> None:
         super().__init__(tokenizer)
-        self._skips = tuple(filter_(tokenizer)._skip for filter_ in WORD_FILTERS)
+        self._skips = tuple(filter_(tokenizer)._skip for filter_ in _WORD_FILTERS)
 
     def _skip(self, word: str) -> bool:
         return any(skip(word) for skip in self._skips)
