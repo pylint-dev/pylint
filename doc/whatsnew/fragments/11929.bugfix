@@ -1,0 +1,5 @@
+``unnecessary-dict-index-lookup`` (R1733) no longer crashes when the first element
+of an ``items()`` loop or comprehension target is not a plain name, as in
+``[a[a] for x.x, y in d.items()]``.
+
+Closes #11929
