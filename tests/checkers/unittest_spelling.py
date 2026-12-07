@@ -641,6 +641,22 @@ class TestSpellingChecker(CheckerTestCase):  # pylint:disable=too-many-public-me
         ):
             self.checker.process_tokens(_tokenize_str("# bad coment\n# coment again"))
 
+    @skip_on_missing_package_or_dict
+    @set_config(spelling_dict=spell_dict)
+    def test_word_known_only_when_capitalized(self) -> None:
+        # "unicode" is not in the dictionary but "Unicode" is, so both case
+        # forms have to be looked up (and cached) separately.
+        with self.assertNoMessages():
+            self.checker.process_tokens(
+                _tokenize_str("# Unicode text\n# Unicode again")
+            )
+
+    @skip_on_missing_package_or_dict
+    @set_config(spelling_dict=spell_dict, spelling_ignore_words="coment,mispelt")
+    def test_spelling_ignore_words(self) -> None:
+        with self.assertNoMessages():
+            self.checker.process_tokens(_tokenize_str("# bad coment\n# Mispelt"))
+
 
 @pytest.mark.skipif(spell_dict is None, reason="missing python-enchant or dictionary")
 @pytest.mark.parametrize(
