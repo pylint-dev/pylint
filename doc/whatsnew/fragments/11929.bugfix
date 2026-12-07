@@ -1,2 +1,4 @@
 Fix a crash in ``unnecessary-dict-index-lookup`` when a dictionary item key is
-unpacked into an attribute instead of a local variable.
+unpacked into an attribute or a starred target instead of a local variable.
+
+Closes #11929

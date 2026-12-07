@@ -131,7 +131,12 @@ for key, val in d.items():
     while d[key] > 0:
         d[key] -= 1
 
-# The key can be stored as an attribute instead of a local name.
+# Regression test for https://github.com/pylint-dev/pylint/issues/11929
+# The key is not a plain name: an attribute or a starred target.
 f = Foo()
 k = "a"
 keys = [d[k] for f.input_output, _ in d.items()]  # pylint: disable=attribute-defined-outside-init
+for f.input_output, val in d.items():  # pylint: disable=attribute-defined-outside-init
+    print(d[k])
+for *key, val in d.items():
+    print(d[val])
