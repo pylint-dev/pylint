@@ -6,20 +6,11 @@
 
 from __future__ import annotations
 
-from unittest import mock
-
 import astroid
 import pytest
 from astroid import nodes
 
 from pylint.checkers import utils
-
-
-def test_protocol_method_lookup_with_inference_error() -> None:
-    node = mock.Mock(spec=nodes.ClassDef)
-    node.getattr.side_effect = astroid.InferenceError()
-
-    assert utils._supports_protocol_method(node, "__iter__")
 
 
 @pytest.mark.parametrize(

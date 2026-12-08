@@ -1,1 +1,3 @@
 Avoid crashing when Astroid cannot infer an attribute during a protocol check.
+
+Closes #11932
