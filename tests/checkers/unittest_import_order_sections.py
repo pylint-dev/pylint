@@ -362,10 +362,14 @@ class TestIsortConfigWithoutFile(CheckerTestCase):
         parsed_config = self.checker._isort_config_for_module(module)
         module.file = None
         missing_config = self.checker._isort_config_for_module(module)
-        assert tuple(parsed_config.sections) == tuple(missing_config.sections) == (
-            "FUTURE",
-            "STDLIB",
-            "THIRDPARTY",
-            "FIRSTPARTY",
-            "LOCALFOLDER",
+        assert (
+            tuple(parsed_config.sections)
+            == tuple(missing_config.sections)
+            == (
+                "FUTURE",
+                "STDLIB",
+                "THIRDPARTY",
+                "FIRSTPARTY",
+                "LOCALFOLDER",
+            )
         )

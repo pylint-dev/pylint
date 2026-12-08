@@ -646,9 +646,7 @@ class ImportsChecker(DeprecatedMixin, BaseChecker):
         std_imports, ext_imports, loc_imports = self._check_imports_order(node)
         self._check_ungrouped_imports(std_imports + ext_imports + loc_imports)
 
-    def _check_ungrouped_imports(
-        self, imports: list[tuple[ImportNode, str]]
-    ) -> None:
+    def _check_ungrouped_imports(self, imports: list[tuple[ImportNode, str]]) -> None:
         """Flag a package that is split by another package in the same section."""
         met_import: set[str] = set()  # set for 'import x' style
         met_from: set[str] = set()  # set for 'from x import y' style
