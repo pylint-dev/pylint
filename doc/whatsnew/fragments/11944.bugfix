@@ -1,0 +1,3 @@
+Fix a crash in ``no-member`` when ``super()`` is called with a name bound by a ``type`` statement (a TypeVar).
+
+Closes #11944
