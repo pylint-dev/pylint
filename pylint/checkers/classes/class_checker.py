@@ -616,6 +616,10 @@ def _is_attribute_property(name: str, klass: nodes.ClassDef) -> bool:
         attributes = klass.getattr(name)
     except astroid.NotFoundError:
         return False
+    except astroid.InferenceError:
+        # Like an attribute that cannot be inferred below, this is not
+        # known to be a property.
+        return False
     property_name = "builtins.property"
     for attr in attributes:
         if isinstance(attr, util.UninferableBase):
