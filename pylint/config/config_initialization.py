@@ -101,12 +101,6 @@ def _config_initialization(  # pylint: disable=too-many-statements
     args_list = _order_all_first(args_list, joined=True)
     parsed_args_list = linter._parse_command_line_configuration(args_list)
 
-    # Remove the positional arguments separator from the list of arguments if it exists
-    try:
-        parsed_args_list.remove("--")
-    except ValueError:
-        pass
-
     # Check if there are any options that we do not recognize
     unrecognized_options: list[str] = []
     for opt in parsed_args_list:
