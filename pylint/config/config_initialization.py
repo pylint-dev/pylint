@@ -192,7 +192,7 @@ def _order_all_first(config_args: list[str], *, joined: bool) -> list[str]:
     for i, arg in enumerate(config_args):
         if joined and arg.startswith(("--enable=", "--disable=")):
             value = arg.split("=")[1]
-        elif arg in {"--enable", "--disable"}:
+        elif arg in {"--enable", "--disable"} and i + 1 < len(config_args):
             value = config_args[i + 1]
         else:
             continue

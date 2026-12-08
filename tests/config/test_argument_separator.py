@@ -176,3 +176,19 @@ def test_pylint_config_subcommand(
             _PylintConfigRun(args)
     assert exc.value.code == 32
     assert "--interactive" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("option", ["--enable", "--disable"])
+@pytest.mark.parametrize("separator", [False, True])
+def test_missing_value_before_separator(
+    working_directory: Path,
+    option: str,
+    separator: bool,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    (working_directory / "example.py").write_text("", encoding="utf-8")
+    args = [option, "--", "example.py"] if separator else ["example.py", option]
+    with pytest.raises(SystemExit) as exc:
+        _run(*args)
+    assert exc.value.code == 2
+    assert "expected 1 argument" in capsys.readouterr().err
