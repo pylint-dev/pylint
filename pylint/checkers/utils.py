@@ -1194,6 +1194,9 @@ def _supports_protocol_method(value: nodes.NodeNG, attr: str) -> bool:
         attributes = value.getattr(attr)
     except astroid.NotFoundError:
         return False
+    except astroid.InferenceError:
+        # A failed lookup cannot establish that the protocol method is absent.
+        return True
 
     first = attributes[0]
 
