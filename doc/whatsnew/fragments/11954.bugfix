@@ -1,0 +1,5 @@
+``cyclic-import`` now reports the same cycles, in the same order, on every run.
+Before, the cycles found depended on the hash seed, so two runs on the same code
+could report different ``cyclic-import`` messages and give a different score.
+
+Refs #11954
