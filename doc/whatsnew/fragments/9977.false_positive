@@ -4,7 +4,7 @@ a namespace can belong to different sections, so a third-party import between
 them is no longer reported when that order matches isort.
 
 The default five sections still use only Pylint's own import-order options.
-A sections list that leaves out a section isort still returns, such as
-``THIRDPARTY``, does not crash and does not give that import a guessed rank.
+A sections list that omits the third-party section still checks the order of
+imports in the configured sections. Pylint skips imports in the omitted section.
 
 Closes #9977

@@ -11,14 +11,15 @@ from pathlib import Path
 
 import astroid
 import pytest
+from isort.sections import THIRDPARTY as THIRD_PARTY  # codespell:ignore thirdparty
 
 from pylint.checkers import imports
 from pylint.testutils import CheckerTestCase, GenericTestReporter
 from pylint.testutils._run import _Run as Run
 
-CUSTOM_SECTIONS = """\
+CUSTOM_SECTIONS = f"""\
 [settings]
-sections = FUTURE,STDLIB,PLATFORMS,THIRDPARTY,FIRSTPARTY,LOCALFOLDER
+sections = FUTURE,STDLIB,PLATFORMS,{THIRD_PARTY},FIRSTPARTY,LOCALFOLDER
 known_platforms = ecosys.interfaces
 known_first_party = ecosys.projectlocal,other_local_thing
 """
@@ -109,7 +110,7 @@ def test_default_section_list_in_isort_cfg_keeps_pylint_behavior(
         SORTED_SOURCE,
         isort_cfg=(
             "[settings]\n"
-            "sections = FUTURE,STDLIB,THIRDPARTY,FIRSTPARTY,LOCALFOLDER\n"
+            f"sections = FUTURE,STDLIB,{THIRD_PARTY},FIRSTPARTY,LOCALFOLDER\n"
             "known_first_party = ecosys.projectlocal\n"
         ),
     )
@@ -217,7 +218,7 @@ def test_same_label_from_future_and_stdlib_is_one_group(
         "from ecosys.interfaces import A\n",
         isort_cfg=(
             "[settings]\n"
-            "sections = PLATFORMS,FUTURE,STDLIB,THIRDPARTY,FIRSTPARTY,LOCALFOLDER\n"
+            f"sections = PLATFORMS,FUTURE,STDLIB,{THIRD_PARTY},FIRSTPARTY,LOCALFOLDER\n"
             "known_platforms = ecosys.interfaces\n"
             "known_first_party = ecosys.projectlocal\n"
         ),
@@ -368,7 +369,7 @@ class TestIsortConfigWithoutFile(CheckerTestCase):
             == (
                 "FUTURE",
                 "STDLIB",
-                "THIRDPARTY",
+                THIRD_PARTY,
                 "FIRSTPARTY",
                 "LOCALFOLDER",
             )
