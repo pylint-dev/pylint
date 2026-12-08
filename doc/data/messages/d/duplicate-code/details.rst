@@ -7,3 +7,7 @@ trying to understand the logic and flow of the code if they come across multiple
 identical or nearly identical blocks of code. The reader can then skim and
 think something is identical when it actually isn't. This is particularly true
 during review.
+
+This check compares files passed to the same Pylint run. Checking each file
+separately can miss duplicated code. See :ref:`checks-across-modules` for how
+to run checks across multiple files together.
