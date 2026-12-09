@@ -12,6 +12,7 @@ they only run when CodSpeed is measuring.
 
 from __future__ import annotations
 
+import importlib.util
 import json
 import multiprocessing
 import os
@@ -28,6 +29,7 @@ from pylint.testutils.lint_module_test import PYLINTRC
 HERE = Path(__file__).parent
 PRIMER_PACKAGES = HERE.parent / "primer" / "packages_to_prime.json"
 MINIMAL_FILE = HERE.parent / "input" / "benchmark_minimal_file.py"
+PANDAS_SCRIPT = HERE.parent / "input" / "benchmark_pandas_script.py"
 
 
 def _codspeed_enabled(config: pytest.Config) -> bool:
@@ -60,6 +62,26 @@ def black(request: pytest.FixtureRequest) -> PackageToLint:
     return _primer_package("black", request.config)
 
 
+@pytest.fixture(scope="session")
+def astropy(request: pytest.FixtureRequest) -> PackageToLint:
+    return _primer_package("astropy", request.config)
+
+
+@pytest.fixture(scope="session")
+def numpy_and_pandas(request: pytest.FixtureRequest) -> None:
+    """Make sure numpy and pandas are installed, for pylint to infer into them.
+
+    Without them pylint gives up on every call into numpy or pandas and the
+    benchmark measures almost nothing: fail instead when CodSpeed measures.
+    """
+    for name in ("numpy", "pandas"):
+        if importlib.util.find_spec(name) is None:
+            message = f"{name} is not installed, see requirements_test_benchmark.txt"
+            if _codspeed_enabled(request.config):
+                pytest.fail(message)
+            pytest.skip(message)
+
+
 @pytest.fixture
 def spawned_workers() -> Iterator[None]:
     """Start the ``--jobs`` workers with ``spawn``, inside the measured call.
@@ -80,6 +102,11 @@ def spawned_workers() -> Iterator[None]:
 @pytest.fixture(scope="session")
 def minimal_file() -> Path:
     return MINIMAL_FILE
+
+
+@pytest.fixture(scope="session")
+def pandas_script() -> Path:
+    return PANDAS_SCRIPT
 
 
 @pytest.fixture(scope="session")

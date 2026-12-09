@@ -1,0 +1,5 @@
+-r requirements_test_min.txt
+# Pinned: a new version changes how much code pylint infers, and the benchmark
+# baseline with it.
+numpy==2.5.5
+pandas==3.1.2
