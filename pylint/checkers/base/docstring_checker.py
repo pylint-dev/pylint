@@ -79,9 +79,10 @@ class DocStringChecker(_BasicChecker):
                 "default": NO_REQUIRED_DOC_RGX,
                 "type": "regexp",
                 "metavar": "<regexp>",
-                "help": "Regular expression which should only match "
-                "function or class names that do not require a "
-                "docstring.",
+                "help": "Regular expression matching function or class names "
+                "that do not require a docstring. For matching functions, the "
+                "docparams extension also skips checks for missing or mismatched "
+                "parameter documentation, even when a docstring is present.",
             },
         ),
         (

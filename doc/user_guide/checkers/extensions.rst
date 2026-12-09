@@ -544,9 +544,13 @@ You'll be notified of **missing parameter documentation** but also of
 **naming inconsistencies** between the signature and the documentation which
 often arise when parameters are renamed automatically in the code, but not in
 the documentation.
-**Note:** by default docstrings of private and magic methods are not checked.
-To change this behaviour (for example, to also check ``__init__``) add
-``no-docstring-rgx=^(?!__init__$)_`` to the ``BASIC`` section of your ``.pylintrc``.
+
+:ref:`no-docstring-rgx <no-docstring-rgx-option>` also skips checks for
+missing or mismatched parameter documentation on matching functions and methods,
+even when they have a docstring. The default pattern (``^_``) matches names
+that start with an underscore. To check ``__init__`` while leaving other
+underscore-prefixed names exempt, set ``no-docstring-rgx=^(?!__init__$)_``
+in the ``BASIC`` section of your ``.pylintrc``.
 
 Constructor parameters can be documented in either the class docstring or
 the ``__init__`` docstring, but not both::

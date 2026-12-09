@@ -1,0 +1,2 @@
+Clarify how ``no-docstring-rgx`` affects parameter documentation diagnostics
+when the ``docparams`` extension is enabled.
