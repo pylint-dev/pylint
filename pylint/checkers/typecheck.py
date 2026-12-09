@@ -2135,24 +2135,7 @@ accessed. Python regular expressions are accepted.",
                                 if inferred.name[-5:].lower() == "mixin":
                                     continue
 
-                        # Only read ``name`` from nodes known to define it; any
-                        # other inferred result (e.g. a ``Slice`` from
-                        # ``slice(...)``) has no ``name``, so fall back to the
-                        # inferred type's name to keep the message informative
-                        # without risking an ``AttributeError``.
-                        if isinstance(
-                            inferred,
-                            (
-                                nodes.ClassDef,
-                                nodes.FunctionDef,
-                                nodes.Lambda,
-                                nodes.Module,
-                                bases.BaseInstance,
-                            ),
-                        ):
-                            inferred_name = inferred.name
-                        else:
-                            inferred_name = inferred.pytype().rsplit(".", 1)[-1]
+                        inferred_name = utils.inferred_display_name(inferred)
                         self.add_message(
                             "not-context-manager", node=node, args=(inferred_name,)
                         )

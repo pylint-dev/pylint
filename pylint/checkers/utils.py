@@ -1490,6 +1490,30 @@ def has_known_bases(
     return True
 
 
+def inferred_display_name(inferred: SuccessfulInferenceResult) -> str:
+    """Return a name for ``inferred`` that is safe to show in a message.
+
+    Only read ``name`` from nodes known to define it; any other inferred result
+    (e.g. a ``Slice`` from ``slice(...)``) has no ``name``, so fall back to the
+    inferred type's name to keep the message informative without risking an
+    ``AttributeError``.
+    """
+    if isinstance(
+        inferred,
+        (
+            nodes.ClassDef,
+            nodes.FunctionDef,
+            nodes.Lambda,
+            nodes.Module,
+            bases.BaseInstance,
+        ),
+    ):
+        name: str = inferred.name
+    else:
+        name = inferred.pytype().rsplit(".", 1)[-1]
+    return name
+
+
 def safe_mro(node: nodes.ClassDef | bases.Instance) -> list[nodes.ClassDef]:
     """Return the MRO of ``node``, or an empty list if it does not have one.
 
