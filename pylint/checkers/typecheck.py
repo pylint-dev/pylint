@@ -1359,10 +1359,26 @@ accessed. Python regular expressions are accepted.",
         if not isinstance(node.value, nodes.Call):
             return
 
-        function_node = safe_infer(node.value.func)
+        messages = {
+            self._assignment_message_for_function(node, function)
+            for function in utils.infer_all(node.value.func)
+        }
+        if messages == {"assignment-from-no-return"}:
+            self.add_message(
+                "assignment-from-no-return",
+                node=node,
+                args=self._assignment_from_no_return_args(node.value),
+                confidence=INFERENCE,
+            )
+        elif messages == {"assignment-from-none"}:
+            self.add_message("assignment-from-none", node=node)
+
+    def _assignment_message_for_function(
+        self, node: nodes.Assign, function_node: InferenceResult
+    ) -> str | None:
         funcs = (nodes.FunctionDef, astroid.UnboundMethod, astroid.BoundMethod)
         if not isinstance(function_node, funcs):
-            return
+            return None
 
         # Unwrap to get the actual function node object
         match function_node:
@@ -1376,40 +1392,27 @@ accessed. Python regular expressions are accepted.",
             or function_node.decorators
             or self._is_ignored_function(function_node)
         ):
-            return
+            return None
 
         # Handle builtins such as list.sort() or dict.update()
         if self._is_builtin_no_return(node):
-            self.add_message(
-                "assignment-from-no-return",
-                node=node,
-                args=self._assignment_from_no_return_args(node.value),
-                confidence=INFERENCE,
-            )
-            return
+            return "assignment-from-no-return"
 
         if not function_node.root().fully_defined():
-            return
+            return None
 
         return_nodes = list(
             function_node.nodes_of_class(nodes.Return, skip_klass=nodes.FunctionDef)
         )
         if not return_nodes:
-            self.add_message(
-                "assignment-from-no-return",
-                node=node,
-                args=self._assignment_from_no_return_args(node.value),
-                confidence=INFERENCE,
-            )
-        else:
-            for ret_node in return_nodes:
-                match ret_node.value:
-                    case nodes.Const(value=None) | None:
-                        pass
-                    case _:
-                        break
-            else:
-                self.add_message("assignment-from-none", node=node)
+            return "assignment-from-no-return"
+        for ret_node in return_nodes:
+            match ret_node.value:
+                case nodes.Const(value=None) | None:
+                    continue
+                case _:
+                    return None
+        return "assignment-from-none"
 
     @staticmethod
     def _is_ignored_function(
