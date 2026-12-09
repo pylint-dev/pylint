@@ -1,4 +1,0 @@
-Fix linting an explicit namespace package directory when an installed module
-with the same qualified name shadows it.
-
-Closes #11902
