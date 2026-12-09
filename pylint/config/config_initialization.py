@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import sys
 import warnings
+from collections.abc import Sequence
 from glob import glob
 from itertools import chain
 from pathlib import Path
@@ -29,6 +30,8 @@ def _config_initialization(  # pylint: disable=too-many-statements
     reporter: reporters.BaseReporter | reporters.MultiReporter | None = None,
     config_file: str | Path | None = None,
     verbose_mode: bool = False,
+    *,
+    positional_args: Sequence[str] = (),
 ) -> None:
     """Parse all available options, read config files and command line arguments and
     set options accordingly.
@@ -98,12 +101,6 @@ def _config_initialization(  # pylint: disable=too-many-statements
     args_list = _order_all_first(args_list, joined=True)
     parsed_args_list = linter._parse_command_line_configuration(args_list)
 
-    # Remove the positional arguments separator from the list of arguments if it exists
-    try:
-        parsed_args_list.remove("--")
-    except ValueError:
-        pass
-
     # Check if there are any options that we do not recognize
     unrecognized_options: list[str] = []
     for opt in parsed_args_list:
@@ -162,6 +159,8 @@ def _config_initialization(  # pylint: disable=too-many-statements
     # Link the base Namespace object on the current directory
     linter._directory_namespaces[Path.cwd()] = (linter.config, {})
 
+    parsed_args_list.extend(positional_args)
+
     # parsed_args_list should now only be a list of inputs to lint.
     # All other options have been removed from the list. If there are any
     # positional arguments, they override any `files` set in the configuration
@@ -193,7 +192,7 @@ def _order_all_first(config_args: list[str], *, joined: bool) -> list[str]:
     for i, arg in enumerate(config_args):
         if joined and arg.startswith(("--enable=", "--disable=")):
             value = arg.split("=")[1]
-        elif arg in {"--enable", "--disable"}:
+        elif arg in {"--enable", "--disable"} and i + 1 < len(config_args):
             value = config_args[i + 1]
         else:
             continue
