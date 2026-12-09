@@ -30,6 +30,8 @@ HERE = Path(__file__).parent
 PRIMER_PACKAGES = HERE.parent / "primer" / "packages_to_prime.json"
 MINIMAL_FILE = HERE.parent / "input" / "benchmark_minimal_file.py"
 PANDAS_SCRIPT = HERE.parent / "input" / "benchmark_pandas_script.py"
+DUPLICATE_CODE_DATA = HERE.parent / "regrtest_data" / "duplicate_code"
+CYCLIC_IMPORT_PACKAGE = HERE.parent / "input" / "func_w0401_package"
 
 
 def _codspeed_enabled(config: pytest.Config) -> bool:
@@ -107,6 +109,18 @@ def minimal_file() -> Path:
 @pytest.fixture(scope="session")
 def pandas_script() -> Path:
     return PANDAS_SCRIPT
+
+
+@pytest.fixture(scope="session")
+def duplicate_code_data() -> Path:
+    """The test data of the duplicate-code check: many small copied files."""
+    return DUPLICATE_CODE_DATA
+
+
+@pytest.fixture(scope="session")
+def cyclic_import_package() -> Path:
+    """The test data of the cyclic-import check: a package with an import cycle."""
+    return CYCLIC_IMPORT_PACKAGE
 
 
 @pytest.fixture(scope="session")
