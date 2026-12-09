@@ -288,8 +288,8 @@ exceptions.overgeneral-exceptions = [ "builtins.BaseException", "builtins.Except
 imports.known-third-party = [ "enchant" ]
 # Couples of modules and preferred modules, separated by a comma.
 # preferred-modules =
-# The type of string formatting that logging methods do. `old` means using %
-# formatting, `new` is for `{}` formatting.
+# The string formatting style Pylint expects in logging calls. `old` means using
+# % formatting, `new` is for `{}` formatting.
 logging.logging-format-style = "old"
 # Logging modules to check that the string format arguments are in logging
 # function parameter format.

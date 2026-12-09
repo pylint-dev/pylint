@@ -1,3 +1,0 @@
-Fixed false negatives for ``invalid-name`` and ``disallowed-name`` for positional-only arguments.
-
-Closes #11897

@@ -40,6 +40,10 @@
     "mails": ["197932532+inchang-ing@users.noreply.github.com", "291394088@qq.com"],
     "name": "inchang-ing"
   },
+  "274949082+dirtyvanity@users.noreply.github.com": {
+    "mails": ["274949082+dirtyvanity@users.noreply.github.com"],
+    "name": "John (dirtyvanity)"
+  },
   "30130371+cdce8p@users.noreply.github.com": {
     "mails": ["30130371+cdce8p@users.noreply.github.com"],
     "name": "Marc Mueller",
@@ -623,13 +627,13 @@
     "mails": ["jaehoonhwang@users.noreply.github.com"],
     "name": "Jaehoon Hwang"
   },
-  "jakechapa@gmail.com": {
-    "mails": ["jakechapa@gmail.com"],
-    "name": "Jake (SnakeO)"
-  },
   "jake.lishman@ibm.com": {
     "mails": ["jake.lishman@ibm.com", "jake@binhbar.com"],
     "name": "Jake Lishman"
+  },
+  "jakechapa@gmail.com": {
+    "mails": ["jakechapa@gmail.com"],
+    "name": "Jake (SnakeO)"
   },
   "james.morgensen@gmail.com": {
     "comment": ": ignored-modules option applies to import errors.",

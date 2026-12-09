@@ -232,6 +232,7 @@ contributors:
 - wtracy <afishionado@gmail.com>
 - nightcityblade <nightcityblade@gmail.com>
 - jessebrennan <jesse@jesse.computer>
+- fly1d <zhanghui121383@gmail.com>
 - chohner <mail@chohner.com>
 - aatle <168398276+aatle@users.noreply.github.com>
 - Tiago Honorato <61059243+tiagohonorato@users.noreply.github.com>
@@ -287,7 +288,6 @@ contributors:
 - h1whelan <h1whelan@users.noreply.github.com>
 - grayjk <2437532+grayjk@users.noreply.github.com>
 - gaurav <721466+soodoku@users.noreply.github.com>
-- fly1d <zhanghui121383@gmail.com>
 - craig-sh <craig-sh@users.noreply.github.com>
 - bernie gray <bfgray3@users.noreply.github.com>
 - azinneck0485 <123660683+azinneck0485@users.noreply.github.com>
@@ -384,6 +384,7 @@ contributors:
 - Ben Green <benhgreen@icloud.com>
 - Batuhan Taskaya <batuhanosmantaskaya@gmail.com>
 - Aryan Kinha <aryankinha2@gmail.com>
+- Arthur Araujo da Silva <arthuraviacao55@gmail.com>
 - Artem Yurchenko <artemyurchenko@zoho.com>
 - Anslem <owhofasam@gmail.com>
 - Alexander Kapshuna <kapsh@kap.sh>
@@ -393,6 +394,7 @@ contributors:
 - 谭九鼎 <109224573@qq.com>
 - Łukasz Sznuk <ls@rdprojekt.pl>
 - zasca <gorstav@gmail.com>
+- yangpei <youngpei@outlook.com>
 - y2kbugger <y2kbugger@users.noreply.github.com>
 - wlkjyy <wlkjyy@vip.qq.com>
 - vinnyrose <vinnyrose@users.noreply.github.com>
@@ -403,6 +405,7 @@ contributors:
 - sur.la.route <17788706+christopherpickering@users.noreply.github.com>
 - subotac <73706465+subotac@users.noreply.github.com>
 - shifqu <sonny@softllama.net>
+- sen <45842347+qq2514568380@users.noreply.github.com>
 - sdet_liang <liangway@users.noreply.github.com>
 - pavan-msys <149513767+pavan-msys@users.noreply.github.com>
 - paschich <millen@gridium.com>
@@ -432,6 +435,7 @@ contributors:
 - fahhem <fahhem>
 - fadedDexofan <fadedDexofan@gmail.com>
 - epenet <6771947+epenet@users.noreply.github.com>
+- driftwright <361138815+driftwright@users.noreply.github.com>
 - danields <danields761@gmail.com>
 - cosven <cosven@users.noreply.github.com>
 - cordis-dev <darius@adroiti.com>
@@ -512,6 +516,7 @@ contributors:
 - Shiv Venkatasubrahmanyam <shvenkat@users.noreply.github.com>
 - Shehab Sherif <shehabsheriftawfik@gmail.com>
 - Shane Smiskol <shane@smiskol.com>
+- Seth Addo <59029978+seths10@users.noreply.github.com>
 - Sebastian Müller <mueller.seb@posteo.de>
 - SeaStar Deng <37767638+DSeaStar@users.noreply.github.com>
 - Sayyed Faisal Ali <80758388+C0DE-SLAYER@users.noreply.github.com>
@@ -574,6 +579,7 @@ contributors:
 - Mitchell Young <mitchelly@gmail.com>: minor adjustment to docparams
 - Mitar <mitar.github@tnode.com>
 - Ming Lyu <CareF.Lm@gmail.com>
+- MinYi Xie <risky9763@gmail.com>
 - Millefeuille <millefeuille42@proton.me>
 - Mikhail f. Shiryaev <mr.felixoid@gmail.com>
 - Mike Fiedler <miketheman@gmail.com> (miketheman)
@@ -631,6 +637,7 @@ contributors:
 - John McGehee <jmcgehee@altera.com>
 - John Gabriele <jgabriele@fastmail.fm>
 - John Belmonte <john@neggie.net>
+- John (dirtyvanity) <274949082+dirtyvanity@users.noreply.github.com>
 - Johannes Maron <johannes@maron.family>
 - Joffrey Mander <joffrey.mander+pro@gmail.com>
 - Joeseph Grey <212606152+StressTestor@users.noreply.github.com>
@@ -664,6 +671,7 @@ contributors:
   * Fixed "docparams" extension for async functions and methods
 - Harshil <37377066+harshil21@users.noreply.github.com>
 - Harry <harrymcwinters@gmail.com>
+- Gyanu Mayank <gyanumayank0@gmail.com>
 - Gwanbin Park <bgb1028@gmail.com>
 - Guflly <145608489+Guflly@users.noreply.github.com>
 - Grégoire <96051754+gregoire-mullvad@users.noreply.github.com>
@@ -753,7 +761,6 @@ contributors:
 - Aryan <aryancollege53@gmail.com>
 - Arun Persaud <arun@nubati.net>
 - Arthur Lutz <arthur.lutz@logilab.fr>
-- Arthur Araujo da Silva <arthuraviacao55@gmail.com>
 - Arpit Jain <3242828+arpitjain099@users.noreply.github.com>
 - Arjun <m.arjun2209@gmail.com>
 - Antonio Ossa <aaossa@uc.cl>
