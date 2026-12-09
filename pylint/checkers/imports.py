@@ -18,7 +18,6 @@ from typing import TYPE_CHECKING, Any
 if TYPE_CHECKING:
     import isort
 
-import astroid
 import astroid.modutils
 from astroid import nodes
 from astroid.nodes._base_nodes import ImportNode
@@ -327,6 +326,13 @@ MSGS: dict[str, MessageDefinitionTuple] = {
         "shadowed-import",
         "Used when a module is aliased with a name that shadows another import.",
     ),
+    "W0417": (
+        "Import %r is superfluous, %r already binds it",
+        "implicit-reimport",
+        "Used when a package is imported with 'import package' and the same "
+        "statement list also contains 'import package.submodule' (without an "
+        "alias), which already binds the package name.",
+    ),
 }
 
 
@@ -557,6 +563,7 @@ class ImportsChecker(DeprecatedMixin, BaseChecker):
     def visit_import(self, node: nodes.Import) -> None:
         """Triggered when an import statement is seen."""
         self._check_reimport(node)
+        self._check_implicit_reimport(node)
         self._check_import_as_rename(node)
         self._check_toplevel(node)
         self._check_lazy_import(node)
@@ -1225,6 +1232,42 @@ class ImportsChecker(DeprecatedMixin, BaseChecker):
                     node=node,
                     args=(splitted_packages[0], import_name),
                 )
+
+    def _check_implicit_reimport(self, node: nodes.Import) -> None:
+        """Check for ``import a`` next to an unaliased ``import a.b``.
+
+        ``import a.b`` binds ``a`` as well, so ``import a`` adds nothing. Only
+        imports in the same statement list are compared, so an import guarded
+        by ``if``/``try`` (e.g. ``TYPE_CHECKING``) never makes another one
+        superfluous. ``import a.b as c`` does not bind ``a`` and is ignored.
+        """
+        bare_names = [
+            name for name, alias in node.names if alias is None and "." not in name
+        ]
+        if not bare_names:
+            return
+        siblings: list[nodes.NodeNG] = []
+        for attr in ("body", "orelse", "handlers", "finalbody"):
+            statements = getattr(node.parent, attr, None)
+            if statements and any(stmt is node for stmt in statements):
+                siblings = statements
+                break
+        for name in bare_names:
+            for other in siblings:
+                if not isinstance(other, nodes.Import):
+                    continue
+                for other_name, other_alias in other.names:
+                    if other_alias is None and other_name.startswith(f"{name}."):
+                        self.add_message(
+                            "implicit-reimport",
+                            node=node,
+                            args=(name, other_name),
+                            confidence=HIGH,
+                        )
+                        break
+                else:
+                    continue
+                break
 
     def _check_reimport(
         self,

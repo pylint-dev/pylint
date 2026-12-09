@@ -17,7 +17,6 @@ from functools import cached_property, lru_cache, singledispatch
 from re import Pattern
 from typing import TYPE_CHECKING, Any, Literal, TypeAlias
 
-import astroid
 import astroid.context
 import astroid.exceptions
 import astroid.helpers

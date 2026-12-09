@@ -19,7 +19,6 @@ from functools import lru_cache, partial
 from re import Match
 from typing import TYPE_CHECKING, TypeVar
 
-import astroid
 import astroid.exceptions
 import astroid.helpers
 from astroid import TooManyLevelsError, bases, nodes, objects, util
