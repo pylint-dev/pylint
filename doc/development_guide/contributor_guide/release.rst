@@ -23,30 +23,37 @@ patch release first. See ``Releasing a patch version``.**
    ``tbump 2.4.0 --no-push --no-tag``)
 -  Check the commit created with ``git show`` amend the commit if
    required.
--  Move the ``main`` branch up to a dev version with ``tbump``:
+-  Move the ``main`` branch up to a dev version. ``--only-patch`` changes the
+   version in the files and skips the hooks, then ``bump_changelog.py`` creates
+   the next ``whatsnew`` page:
 
 .. code:: bash
 
-   tbump X.Y+1.0-dev0 --no-tag --no-push  # You can interrupt after the first step
+   tbump X.Y+1.0-dev0 --only-patch --non-interactive
+   python3 script/bump_changelog.py X.Y+1.0-dev0
    git commit -am "Upgrade the version to x.y+1.0-dev0 following x.y.0 release"
 
 For example:
 
 .. code:: bash
 
-   tbump 2.5.0-dev0 --no-tag --no-push
+   tbump 2.5.0-dev0 --only-patch --non-interactive
+   python3 script/bump_changelog.py 2.5.0-dev0
    git commit -am "Upgrade the version to 2.5.0-dev0 following 2.4.0 release"
 
 - Push to a release branch
 - Open a merge request with the two commits (no one can push directly
-  on ``main``)
+  on ``main``). Merge it with **rebase**, not squash: the release commit
+  must stay a commit of its own so the tag can point to it.
 -  After the merge, recover the merged commits on ``main`` and tag the
    first one (the version should be ``X.Y.Z``) as ``vX.Y.Z`` (For
    example: ``v2.4.0``)
--  Push the tag.
+-  Push the tag. Push this tag alone (``git push origin vX.Y.Z``), not
+   ``git push --tags``, which also pushes every other local tag.
 -  Release the version on GitHub with the same name as the tag and copy
    and paste ``release_notes.md``, written by ``tbump``, in the description.
-   This triggers the PyPI release.
+   This triggers the PyPI release: publishing the GitHub release starts
+   the upload, pushing the tag does not.
 -  Create a ``maintenance/X.Y.x`` (For example: ``maintenance/2.4.x``
    from the ``v2.4.0`` tag.)
 -  Upgrade the pattern for the protected branches in the settings under
@@ -104,13 +111,34 @@ branch and has been cherry-picked on the maintenance branch.
    Make sure this pinned version is the one installed before running
    ``tbump``: a different ``astroid`` produces different functional test
    output, which then gets committed into the release and breaks the CI.
--  Bump the version and release by using ``tbump X.Y-1.Z --no-push``.
-   (For example: ``tbump 2.3.5 --no-push``)
+-  Check that every commit since the last release has a news fragment.
+   ``towncrier`` silently leaves out a commit without one, for example a
+   security fix merged from the private fork of a GitHub security advisory.
+   Add the missing fragment (use the ``security`` type for a security fix;
+   with no issue number, name it after the pull request that adds it):
+
+   .. code:: bash
+
+      git log --oneline vX.Y-1.Z-1..origin/maintenance/X.Y-1.x
+
+-  Bump the version and release by using
+   ``tbump X.Y-1.Z --no-push --no-tag``.
+   (For example: ``tbump 2.3.5 --no-push --no-tag``)
 -  Check the result visually with ``git show``.
--  Open a merge request of ``release-X.Y-1.Z'`` in ``maintenance/X.Y.x``
-   (For example: ``release-2.3.5-branch`` in ``maintenance/2.3.x``) to
+-  Open a merge request of ``release-branch-X.Y-1.Z`` in ``maintenance/X.Y-1.x``
+   (For example: ``release-branch-2.3.5`` in ``maintenance/2.3.x``) to
    run the CI tests for this branch.
--  Create and push the tag.
+-  The release date in ``doc/whatsnew`` is the day ``tbump`` ran. If the
+   merge request waits a few days, update the date by amending the release
+   commit, not by adding a second commit.
+-  Squash and merge, then create the tag on the merged commit of
+   ``maintenance/X.Y-1.x``, and push this tag alone:
+
+   .. code:: bash
+
+      git fetch origin
+      git tag -a vX.Y-1.Z -m vX.Y-1.Z origin/maintenance/X.Y-1.x
+      git push origin vX.Y-1.Z
 -  Release the version on GitHub with the same name as the tag and copy
    and paste ``release_notes.md``, written by ``tbump``, in the description.
    This triggers the PyPI release.
@@ -129,10 +157,65 @@ branch and has been cherry-picked on the maintenance branch.
           | xargs -r git rm -q --ignore-unmatch
       git commit
 
--  Fix version conflicts properly, or bump the version to ``X.Y.0-devZ``
-   (For example: ``2.4.0-dev6``) before pushing on the main branch
+-  The merge conflicts in the same places every time: ``pylint/__pkginfo__.py``,
+   ``tbump.toml`` and ``towncrier.toml`` (keep the dev version of ``main``),
+   and sometimes a test file that changed on ``main`` only (keep the version
+   of ``main``). Once resolved, the merge should only add the changelog of the
+   patch release and remove the fragments it consumed.
+-  Open the merge request with the milestone of the released version, and
+   merge it with a **merge commit**, never squash: a squash loses the link
+   to the maintenance branch, and the next merge conflicts again on
+   everything.
 -  Close the current milestone and create the new one (For example:
    close ``2.3.5``, create ``2.3.6``)
+
+Releasing a beta version
+------------------------
+
+A beta (``X.Y.0b0``, ``X.Y.0b1``...) is released from ``main`` like a minor
+version, with two differences:
+
+-  The fragments stay: they are consumed by the final ``X.Y.0`` release.
+   Bump the version with ``tbump X.Y.0bN --only-patch --non-interactive``,
+   then update the contributors list with ``python3 script/create_contributor_list.py``.
+-  The next dev version is ``X.Y.0bN+1-dev0`` (For example ``2.4.0b1-dev0``
+   after ``2.4.0b0``), not ``X.Y.0-dev0``: version ordering puts
+   ``2.4.0-dev0`` *before* ``2.4.0b0``.
+-  Publish the GitHub release as a pre-release (``gh release create --prerelease``).
+
+Common problems
+---------------
+
+-  ``tbump`` hooks call ``python3``, ``pylint``, ``towncrier`` and ``tox`` by name:
+   activate the virtual environment that has the release dependencies before
+   running it. The whole run takes several minutes.
+-  If ``tox -e docs`` fails on message pages that do not exist on this branch,
+   they were generated on another branch. Remove the untracked generated
+   files, then run it again: ``git clean -fdX doc/user_guide/messages``.
+-  If ``create_contributor_list.py`` fails, add or fix an alias in
+   ``script/.contributors_aliases.json``. When it says that a contributor
+   already exists in another section of ``CONTRIBUTORS.txt``, reuse the name
+   already written there. Check the diff of ``CONTRIBUTORS.txt``: the same
+   person with two names, or with two emails, needs an alias. Names are
+   matched on their beginning, so a new contributor whose name starts like an
+   existing one can be merged into the wrong line.
+-  To add a fragment after ``tbump`` already ran: restore the consumed
+   fragments and the ``whatsnew`` page from the commit before the release,
+   add the new fragment, and build the changelog again:
+
+   .. code:: bash
+
+      git checkout HEAD~1 -- doc/whatsnew/fragments doc/whatsnew/X/X.Y/index.rst
+      # Add the new fragment, then:
+      towncrier build --yes --version X.Y.Z --date YYYY-MM-DD
+
+-  If a patch release was not merged back into ``main`` before the next
+   minor release, copy its changelog section into the ``whatsnew`` page of
+   ``main`` and delete the fragments it consumed, in a commit of its own,
+   before running ``tbump``.
+-  If the PyPI upload fails, do not move or reuse the tag: fix the problem
+   and release the next patch version. Its GitHub release notes should also
+   contain the changelog of the version that never reached PyPI.
 
 Milestone handling
 ------------------
