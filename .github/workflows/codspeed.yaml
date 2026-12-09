@@ -37,7 +37,13 @@ jobs:
           # Counts the instructions of the test process: stable on any runner.
           - name: simulation
             mode: simulation
-            markers: not wall_clock and not workers
+            markers: not wall_clock and not workers and not numpy_pandas
+            track-subprocess: false
+          # The slowest benchmarks in simulation, in their own job to stay far
+          # from the timeout.
+          - name: simulation (numpy and pandas)
+            mode: simulation
+            markers: numpy_pandas
             track-subprocess: false
           # Also counts the instructions of the --jobs workers. Only here:
           # with it on for every benchmark, the job failed after they passed.
@@ -67,7 +73,7 @@ jobs:
       - name: Install dependencies
         run: |
           python -m pip install --upgrade pip
-          pip install --requirement requirements_test_min.txt
+          pip install --requirement requirements_test_benchmark.txt
       - name: Explain the startup benchmark
         if: matrix.mode == 'walltime'
         run: >-

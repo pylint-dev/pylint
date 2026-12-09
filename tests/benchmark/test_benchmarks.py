@@ -116,6 +116,38 @@ def test_bench_default_config_black(
     assert runner.linter.stats.statement > 0
 
 
+@pytest.mark.numpy_pandas
+@pytest.mark.usefixtures("numpy_and_pandas")
+def test_bench_default_config_pandas_script(
+    benchmark: BenchmarkFixture, pandas_script: Path
+) -> None:
+    """Lint a short script using numpy and pandas, both installed.
+
+    Most of the time goes to inferring calls into the source of pandas and
+    numpy, like when linting a data analysis project.
+    """
+    runner = benchmark(_lint, [str(pandas_script)])
+    assert runner.linter.stats.statement > 0
+    assert "pandas.core.frame" in MANAGER.astroid_cache
+
+
+@pytest.mark.numpy_pandas
+@pytest.mark.usefixtures("numpy_and_pandas")
+def test_bench_default_config_astropy_quantity_tests(
+    benchmark: BenchmarkFixture, astropy: PackageToLint
+) -> None:
+    """Lint ``astropy/units/tests/test_quantity.py``.
+
+    It tests ``Quantity``, a subclass of ``numpy.ndarray``: inference goes
+    through the numpy brain on most nodes. astroid 4.3 made
+    linting this file about 9 times slower, without any of the other
+    benchmarks noticing.
+    """
+    path = astropy.clone_directory / "astropy" / "units" / "tests" / "test_quantity.py"
+    runner = benchmark(_lint, [str(path)])
+    assert runner.linter.stats.statement > 0
+
+
 def _forget(modules: list[str]) -> None:
     for name in modules:
         sys.modules.pop(name, None)
