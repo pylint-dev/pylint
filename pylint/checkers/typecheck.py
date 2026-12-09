@@ -1211,6 +1211,10 @@ accessed. Python regular expressions are accepted.",
             return
         for owner in non_opaque_inference_results:
             name = getattr(owner, "name", None)
+            if not isinstance(name, str):
+                # e.g. a super() call whose first argument is a PEP 695
+                # TypeVar: its name is the TypeVar's AssignName node.
+                name = None
             if _is_owner_ignored(
                 owner,
                 name,
