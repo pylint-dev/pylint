@@ -1,0 +1,6 @@
+Fixed a false positive for ``import-private-name`` when a private import is only
+used to annotate a positional-only, keyword-only, ``*args`` or ``**kwargs``
+parameter. These annotations now count as type annotation usages, like the
+annotations of regular parameters.
+
+Closes #11939

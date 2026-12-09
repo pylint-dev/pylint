@@ -146,3 +146,23 @@ VAR = some_name
 # rooted at a non-Name node (e.g. a constant) must not crash the checker.
 from _private_module9 import PrivateClass9
 my_var9: PrivateClass9 = ""().a # [not-callable]
+
+# Regression test for https://github.com/pylint-dev/pylint/issues/11939:
+# annotations of positional-only, keyword-only, *args and **kwargs parameters
+# count as type annotation usages too.
+from classes import _PrivateClassPosOnly
+from classes import _PrivateClassKwOnly
+from classes import _PrivateClassVarArgs
+from classes import _PrivateClassKwArgs
+
+def posonly_func(class_a: _PrivateClassPosOnly, /):
+    print(class_a)
+
+def kwonly_func(*, class_a: _PrivateClassKwOnly):
+    print(class_a)
+
+def varargs_func(*classes_a: _PrivateClassVarArgs):
+    print(classes_a)
+
+def kwargs_func(**classes_a: _PrivateClassKwArgs):
+    print(classes_a)
