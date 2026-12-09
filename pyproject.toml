@@ -277,7 +277,8 @@ ini_options.markers = [
   "needs_two_cores: Checks that need 2 or more cores to be meaningful",
   "primer_stdlib: Checks for crashes and errors when running pylint on stdlib",
   "timeout: Marks from pytest-timeout.",
-  "wall_clock: Benchmarks with work in other processes, CodSpeed measures their wall time",
+  "wall_clock: Benchmarks CodSpeed measures in wall time instead of counting instructions",
+  "workers: Benchmarks with --jobs workers, CodSpeed also counts the instructions of the workers",
 ]
 ini_options.filterwarnings = [
   "error",
