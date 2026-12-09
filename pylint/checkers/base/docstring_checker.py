@@ -81,8 +81,8 @@ class DocStringChecker(_BasicChecker):
                 "metavar": "<regexp>",
                 "help": "Regular expression matching function or class names "
                 "that do not require a docstring. For matching functions, the "
-                "docparams extension also skips checks for missing or mismatched "
-                "parameter documentation, even when a docstring is present.",
+                "docparams extension also skips all its checks, even when a docstring "
+                "is present.",
             },
         ),
         (

@@ -1,4 +1,4 @@
-Clarify how ``no-docstring-rgx`` affects parameter documentation diagnostics
-when the ``docparams`` extension is enabled.
+Clarify that ``no-docstring-rgx`` also skips all ``docparams`` checks on matching
+functions.
 
 Refs #9215
