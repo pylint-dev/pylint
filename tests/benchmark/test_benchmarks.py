@@ -116,6 +116,39 @@ def test_bench_default_config_black(
     assert runner.linter.stats.statement > 0
 
 
+def _lint_one_check(path: Path, message: str) -> Run:
+    return _lint(
+        [
+            f"--rcfile={PYLINTRC}",
+            "--disable=all",
+            f"--enable={message}",
+            "--recursive=y",
+            str(path),
+        ]
+    )
+
+
+def test_bench_duplicate_code(
+    benchmark: BenchmarkFixture, duplicate_code_data: Path
+) -> None:
+    """Find the code copied between the files of the duplicate-code test data.
+
+    Every file is compared with the others once all were linted.
+    """
+    runner = benchmark(_lint_one_check, duplicate_code_data, "duplicate-code")
+    symbols = [m.symbol for m in runner.linter.reporter.messages]
+    assert "duplicate-code" in symbols, symbols
+
+
+def test_bench_cyclic_import(
+    benchmark: BenchmarkFixture, cyclic_import_package: Path
+) -> None:
+    """Find the import cycle in the cyclic-import test data."""
+    runner = benchmark(_lint_one_check, cyclic_import_package, "cyclic-import")
+    symbols = [m.symbol for m in runner.linter.reporter.messages]
+    assert symbols == ["cyclic-import"], symbols
+
+
 @pytest.mark.numpy_pandas
 @pytest.mark.usefixtures("numpy_and_pandas")
 def test_bench_default_config_pandas_script(
