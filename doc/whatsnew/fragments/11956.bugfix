@@ -3,4 +3,4 @@ are now reported on the ``__slots__`` of the class being checked when its value 
 another class or a constant, instead of on the place that value is defined, which could be
 another class or even another module, where the message could not be disabled.
 
-Refs #PRNUM
+Refs #11956
