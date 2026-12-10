@@ -1,0 +1,9 @@
+used-before-assignment:13:14:13:15:used_in_try_and_except:Using variable 'x' before assignment:CONTROL_FLOW
+used-before-assignment:22:14:22:15:used_in_try_and_except_twice:Using variable 'x' before assignment:CONTROL_FLOW
+used-before-assignment:32:14:32:15:used_in_try_and_finally:Using variable 'x' before assignment:CONTROL_FLOW
+used-before-assignment:45:14:45:15:used_in_try_else_and_finally:Using variable 'x' before assignment:CONTROL_FLOW
+possibly-used-before-assignment:78:14:78:15:used_in_try_and_conditionally_defined_before_try:Possibly using variable 'x' before assignment:CONTROL_FLOW
+used-before-assignment:87:14:87:15:used_in_try_and_defined_after_try:Using variable 'x' before assignment:HIGH
+used-before-assignment:109:14:109:15:used_in_try_with_bare_annotation_before_try:Using variable 'x' before assignment:CONTROL_FLOW
+used-before-assignment:125:14:125:19:class_defined_in_try:Using variable 'Local' before assignment:CONTROL_FLOW
+used-before-assignment:137:14:137:15:nested_try_outer_def_used_in_inner_try:Using variable 'x' before assignment:CONTROL_FLOW
