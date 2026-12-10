@@ -1020,9 +1020,10 @@ Refactoring checker Messages
 :unnecessary-negation (C0117): *Consider changing "%s" to "%s"*
   Used when a boolean expression contains an unneeded negation, e.g. when two
   negation operators cancel each other out.
-:consider-using-enumerate (C0200): *Consider using enumerate instead of iterating with range and len*
-  Emitted when code that iterates with range and len is encountered. Such code
-  can be simplified by using the enumerate builtin.
+:consider-using-enumerate (C0200): *Consider using enumerate instead of %s*
+  Emitted when code that iterates with range and len, or that increments a
+  counter by hand on each iteration, is encountered. Such code can be
+  simplified by using the enumerate builtin.
 :consider-iterating-dictionary (C0201): *Consider iterating the dictionary directly instead of calling .keys()*
   Emitted when the keys of a dictionary are iterated through the ``.keys()``
   method or when ``.keys()`` is used for a membership check. It is enough to
