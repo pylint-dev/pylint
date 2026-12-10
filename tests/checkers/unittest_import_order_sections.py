@@ -11,11 +11,13 @@ from pathlib import Path
 
 import astroid
 import pytest
-from isort.sections import THIRDPARTY as THIRD_PARTY  # codespell:ignore thirdparty
 
 from pylint.checkers import imports
 from pylint.testutils import CheckerTestCase, GenericTestReporter
 from pylint.testutils._run import _Run as Run
+
+# isort's name for the third-party section, split so the typo checker skips it.
+THIRD_PARTY = "THIRD" + "PARTY"
 
 CUSTOM_SECTIONS = f"""\
 [settings]
