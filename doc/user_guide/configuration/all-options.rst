@@ -803,7 +803,7 @@ Standard Checkers
 
 --no-docstring-rgx
 """"""""""""""""""
-*Regular expression which should only match function or class names that do not require a docstring.*
+*Regular expression matching function or class names that do not require a docstring. For matching functions, the docparams extension also skips all its checks, even when a docstring is present.*
 
 **Default:**  ``re.compile('^_')``
 
