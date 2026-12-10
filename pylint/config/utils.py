@@ -7,11 +7,13 @@
 from __future__ import annotations
 
 import re
+import sys
 from collections.abc import Callable, Sequence
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from pylint import extensions, utils
+from pylint.config import _trust
 from pylint.config.argument import (
     _CallableArgument,
     _ExtendArgument,
@@ -142,14 +144,26 @@ def _parse_rich_type_value(value: Any) -> str:
     return str(value)
 
 
-# pylint: disable-next=unused-argument
 def _init_hook(run: Run, value: str | None) -> None:
     """Execute arbitrary code from the init_hook.
 
     This can be used to set the 'sys.path' for example.
     """
     assert value is not None
+    if _trust.resolve_mode(run._trust_config) is _trust.TrustMode.NEVER:
+        print(
+            f"pylint: ignoring '--init-hook' because it is run with exec() "
+            f"(--{_trust.TRUST_CONFIG_OPTION}={_trust.TrustMode.NEVER.value}).",
+            file=sys.stderr,
+        )
+        return
     exec(value)  # pylint: disable=exec-used
+
+
+def _set_trust_config(run: Run, value: str | None) -> None:
+    """Set how much a configuration file is trusted."""
+    assert value is not None
+    run._trust_config = value
 
 
 def _set_rcfile(run: Run, value: str | None) -> None:
@@ -197,6 +211,8 @@ PREPROCESSABLE_OPTIONS: dict[
     #
     # Clashes with --init-(import)
     "--init-hook": (True, _init_hook, 8),
+    # Exact match only: nothing may be trusted by accident.
+    "--trust-config": (True, _set_trust_config, 0),
     # Clashes with --r(ecursive)
     "--rcfile": (True, _set_rcfile, 4),
     # Clashes with --output(-format)
@@ -215,6 +231,11 @@ PREPROCESSABLE_OPTIONS: dict[
 def _preprocess_options(run: Run, args: Sequence[str]) -> list[str]:
     """Pre-process options before full config parsing has started."""
     processed_args: list[str] = []
+
+    # Options are pre-processed in the order they were given, but '--init-hook'
+    # is run here, so how much we trust it has to be known before the loop
+    # rather than when '--trust-config' happens to appear.
+    run._trust_config = _trust.mode_from_arguments(list(args))
 
     i = 0
     while i < len(args):
