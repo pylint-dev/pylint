@@ -2712,6 +2712,7 @@ class RefactoringChecker(checkers.BaseTokenChecker):
                         isinstance(node.target, nodes.Tuple)
                         # Ignore 1-tuples: for k, in d.items()
                         and len(node.target.elts) >= 2
+                        and isinstance(node.target.elts[0], nodes.AssignName)
                         and value.name == node.target.elts[0].name
                         and iterating_object_name == subscript.value.as_string()
                     ):

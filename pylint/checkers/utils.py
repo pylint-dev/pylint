@@ -1194,6 +1194,9 @@ def _supports_protocol_method(value: nodes.NodeNG, attr: str) -> bool:
         attributes = value.getattr(attr)
     except astroid.NotFoundError:
         return False
+    except astroid.InferenceError:
+        # A failed lookup cannot establish that the protocol method is absent.
+        return True
 
     first = attributes[0]
 
@@ -1485,6 +1488,30 @@ def has_known_bases(
             return False
     klass._all_bases_known = True
     return True
+
+
+def inferred_display_name(inferred: SuccessfulInferenceResult) -> str:
+    """Return a name for ``inferred`` that is safe to show in a message.
+
+    Only read ``name`` from nodes known to define it; any other inferred result
+    (e.g. a ``Slice`` from ``slice(...)``) has no ``name``, so fall back to the
+    inferred type's name to keep the message informative without risking an
+    ``AttributeError``.
+    """
+    if isinstance(
+        inferred,
+        (
+            nodes.ClassDef,
+            nodes.FunctionDef,
+            nodes.Lambda,
+            nodes.Module,
+            bases.BaseInstance,
+        ),
+    ):
+        name: str = inferred.name
+    else:
+        name = inferred.pytype().rsplit(".", 1)[-1]
+    return name
 
 
 def safe_mro(node: nodes.ClassDef | bases.Instance) -> list[nodes.ClassDef]:
@@ -2382,6 +2409,8 @@ def is_terminating_func(node: nodes.Call) -> bool:
         node
     ):
         return False
+    if _is_deferred_in_generator_expression(node):
+        return False
     try:
         inferred_funcs = list(node.func.infer())
     except (StopIteration, astroid.InferenceError):
@@ -2420,6 +2449,23 @@ def is_terminating_func(node: nodes.Call) -> bool:
             )
         ):
             return True
+    return False
+
+
+def _is_deferred_in_generator_expression(node: nodes.NodeNG) -> bool:
+    """Return whether ``node`` only runs when a generator expression is iterated.
+
+    The iterable of the first ``for`` runs when the generator expression is
+    created, everything else runs later, one item at a time.
+    """
+    expression_ancestors = itertools.takewhile(
+        lambda ancestor: not ancestor.is_statement, node.node_ancestors()
+    )
+    for ancestor in expression_ancestors:
+        if isinstance(ancestor, nodes.GeneratorExp):
+            first_iterable = ancestor.generators[0].iter
+            if node is not first_iterable and not first_iterable.parent_of(node):
+                return True
     return False
 
 

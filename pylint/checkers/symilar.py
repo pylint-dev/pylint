@@ -47,6 +47,7 @@ import astroid
 from astroid import nodes
 
 from pylint.checkers import BaseChecker, BaseRawFileChecker, table_lines_from_stats
+from pylint.reporters.base_reporter import BaseReporter
 from pylint.reporters.ureports.nodes import Section, Table
 from pylint.typing import MessageDefinitionTuple, Options
 from pylint.utils import LinterStats, decoding_stream
@@ -427,6 +428,10 @@ class Symilar:
     ) -> None:
         """Display computed similarities on stdout."""
         report = self._get_similarity_report(similarities)
+        if encoding := getattr(sys.stdout, "encoding", None):
+            # Replace what stdout cannot encode (e.g. when it is redirected on
+            # Windows with a code page such as cp1252), as the reporters do.
+            report = BaseReporter.reencode_output_after_unicode_error(report, encoding)
         print(report)
 
     def _get_similarity_report(
@@ -889,8 +894,12 @@ class SimilaritiesChecker(BaseRawFileChecker, Symilar):
 
             self.add_message("R0801", args=(_count_files(couples), "\n".join(msg)))
             duplicated += num * (len(couples) - 1)
-        stats.nb_duplicated_lines += int(duplicated)
-        stats.percent_duplicated_lines += float(total and duplicated * 100.0 / total)
+        nb_duplicated_lines = int(duplicated)
+        percent_duplicated_lines = float(total and duplicated * 100.0 / total)
+        stats.nb_duplicated_lines += nb_duplicated_lines
+        stats.percent_duplicated_lines += percent_duplicated_lines
+        stats.duplicated_lines["nb_duplicated_lines"] += nb_duplicated_lines
+        stats.duplicated_lines["percent_duplicated_lines"] += percent_duplicated_lines
 
     def get_map_data(self) -> list[LineSet]:
         """Passthru override."""

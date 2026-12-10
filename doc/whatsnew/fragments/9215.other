@@ -1,0 +1,4 @@
+Clarify that ``no-docstring-rgx`` also skips all ``docparams`` checks on matching
+functions.
+
+Refs #9215

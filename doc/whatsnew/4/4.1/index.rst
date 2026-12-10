@@ -47,6 +47,27 @@ for additional fixes, features, and performance improvements applicable to pylin
 
 .. towncrier release notes start
 
+What's new in Pylint 4.1.5?
+---------------------------
+Release date: 2026-11-29
+
+
+Security Fixes
+--------------
+
+- Someone with write access to the cache directory (a predictable ``PYLINTHOME``
+  on a multi-user host) can no longer plant a symlink or hard link there to make
+  pylint overwrite, or append to, another file the user running pylint can write.
+  The stats cache and the crash report are now opened in exclusive creation mode,
+  which refuses any existing path, and ``PYLINTHOME`` is created with mode
+  ``0700``. If you cannot upgrade, do not point ``PYLINTHOME`` to an untrusted,
+  shared, or group-writable directory. The default, ``~/.cache/pylint`` on Linux,
+  is writable only by the user running pylint.
+
+  Refs #11889 (`#11889 <https://github.com/pylint-dev/pylint/issues/11889>`_)
+
+
+
 What's new in Pylint 4.1.4?
 ---------------------------
 Release date: 2026-11-14

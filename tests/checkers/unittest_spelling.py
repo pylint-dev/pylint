@@ -13,7 +13,7 @@ from pylint.testutils import CheckerTestCase, MessageTest, _tokenize_str, set_co
 
 # try to create enchant dictionary
 try:
-    import enchant
+    import enchant.tokenize
 except ImportError:
     enchant = None
 
@@ -610,3 +610,72 @@ class TestSpellingChecker(CheckerTestCase):  # pylint:disable=too-many-public-me
             )
         ):
             self.checker.visit_functiondef(stmt)
+
+    @skip_on_missing_package_or_dict
+    @set_config(spelling_dict=spell_dict)
+    def test_same_misspelling_reported_each_time(self) -> None:
+        # Answers from the dictionary are cached per word; every occurrence must
+        # still be reported, with the same suggestions each time.
+        expected_suggestions = self._get_msg_suggestions("coment")
+        with self.assertAddsMessages(
+            MessageTest(
+                "wrong-spelling-in-comment",
+                line=1,
+                args=(
+                    "coment",
+                    "# bad coment",
+                    "      ^^^^^^",
+                    expected_suggestions,
+                ),
+            ),
+            MessageTest(
+                "wrong-spelling-in-comment",
+                line=2,
+                args=(
+                    "coment",
+                    "# coment again",
+                    "  ^^^^^^",
+                    expected_suggestions,
+                ),
+            ),
+        ):
+            self.checker.process_tokens(_tokenize_str("# bad coment\n# coment again"))
+
+    @skip_on_missing_package_or_dict
+    @set_config(spelling_dict=spell_dict)
+    def test_word_known_only_when_capitalized(self) -> None:
+        # "unicode" is not in the dictionary but "Unicode" is, so both case
+        # forms have to be looked up (and cached) separately.
+        with self.assertNoMessages():
+            self.checker.process_tokens(
+                _tokenize_str("# Unicode text\n# Unicode again")
+            )
+
+    @skip_on_missing_package_or_dict
+    @set_config(spelling_dict=spell_dict, spelling_ignore_words="coment,mispelt")
+    def test_spelling_ignore_words(self) -> None:
+        with self.assertNoMessages():
+            self.checker.process_tokens(_tokenize_str("# bad coment\n# Mispelt"))
+
+
+@pytest.mark.skipif(spell_dict is None, reason="missing python-enchant or dictionary")
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Contact someone@example.com or see https://example.com/a_b?x=1 now",
+        "WikiWord camelCase snake_case word2vec utf8 :class:`BaseQuery` here",
+        "before/after and/or /usr/bin plain words, with punctuation!",
+        "``code`` stays out, but ``mispelled`` words outside do not: mispelled",
+        "MixedCASEWord ALLCAPS x86_64 2nd ok's don't",
+    ],
+)
+def test_any_word_filter_matches_individual_filters(text: str) -> None:
+    """One combined filter yields exactly the words the separate filters did."""
+    chunkers = [spelling.ForwardSlashChunker]
+    separate = enchant.tokenize.get_tokenizer(
+        spell_dict, chunkers=chunkers, filters=list(spelling._WORD_FILTERS)
+    )
+    combined = enchant.tokenize.get_tokenizer(
+        spell_dict, chunkers=chunkers, filters=[spelling._AnyWordFilter]
+    )
+    assert list(combined(text)) == list(separate(text))

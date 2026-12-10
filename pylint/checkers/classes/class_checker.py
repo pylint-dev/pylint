@@ -26,6 +26,7 @@ from pylint.checkers.utils import (
     decorated_with_property,
     get_outer_class,
     has_known_bases,
+    infer_all,
     is_attr_private,
     is_attr_protected,
     is_builtin_object,
@@ -584,6 +585,24 @@ def _setattr_names_in_defining_methods(
     return names
 
 
+def _has_uninferable_base(klass: nodes.ClassDef) -> bool:
+    """Whether a base of *klass*, or of one of its ancestors, cannot be inferred.
+
+    Such a base may define any attribute in its own ``__init__``. This is
+    narrower than ``not has_known_bases(klass)``, which also gives up on a base
+    that infers to more than one value: every ``Enum`` subclass, because the
+    ``enum`` module binds ``Enum`` to ``None`` before defining it.
+    """
+    for cls in chain((klass,), klass.ancestors()):
+        for base in cls.bases:
+            inferred = infer_all(base)
+            if not inferred or any(
+                isinstance(value, util.UninferableBase) for value in inferred
+            ):
+                return True
+    return False
+
+
 def _is_attribute_property(name: str, klass: nodes.ClassDef) -> bool:
     """Check if the given attribute *name* is a property in the given *klass*.
 
@@ -596,6 +615,10 @@ def _is_attribute_property(name: str, klass: nodes.ClassDef) -> bool:
     try:
         attributes = klass.getattr(name)
     except astroid.NotFoundError:
+        return False
+    except astroid.InferenceError:
+        # Like an attribute that cannot be inferred below, this is not
+        # known to be a property.
         return False
     property_name = "builtins.property"
     for attr in attributes:
@@ -1374,8 +1397,12 @@ a metaclass class method.",
         accessed = self._accessed.accessed(cnode)
         if cnode.type != "metaclass":
             self._check_accessed_members(cnode, accessed)
-        # checks attributes are defined in an allowed method such as __init__
-        if not self.linter.is_message_enabled("attribute-defined-outside-init"):
+        # checks attributes are defined in an allowed method such as __init__.
+        # A base we cannot infer may define any attribute in its own __init__:
+        # we cannot tell, so nothing is reported for that class.
+        if not self.linter.is_message_enabled(
+            "attribute-defined-outside-init"
+        ) or _has_uninferable_base(cnode):
             return
         defining_methods = self.linter.config.defining_attr_methods
         current_module = cnode.root()
@@ -2216,9 +2243,8 @@ a metaclass class method.",
         # Check if we are inside the scope of a class or nested inner class
         inside_klass = True
         outer_klass = klass
-        callee = node.expr.as_string()
-        parents_callee = callee.split(".")
-        for callee in reversed(parents_callee):
+        callee = full_callee = node.expr.as_string()
+        for callee in reversed(full_callee.split(".")):
             if not (outer_klass and callee == outer_klass.name):
                 inside_klass = False
                 break
@@ -2234,7 +2260,8 @@ a metaclass class method.",
             for base in klass.bases
             if isinstance(base, nodes.Subscript)
         }.union(klass.basenames)
-        if not (inside_klass or callee in base_names):
+        # Also compare the whole expression, for a qualified base like mod.Parent.
+        if not (inside_klass or callee in base_names or full_callee in base_names):
             # Detect property assignments in the body of the class.
             # This is acceptable:
             #
@@ -2635,6 +2662,13 @@ a metaclass class method.",
             return
         # Ignore overload stubs, only the implementation overrides the method.
         if is_overload_stub(method1):
+            return
+        # Ignore methods decorated with one of the ``signature-mutators``, on
+        # either side: their definition does not show the signature they end up with.
+        if self.linter.config.signature_mutators and any(
+            decorated_with(method, self.linter.config.signature_mutators)
+            for method in (method1, refmethod)
+        ):
             return
 
         arg_differ_output = _different_parameters(

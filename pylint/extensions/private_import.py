@@ -184,11 +184,17 @@ class PrivateImportChecker(BaseChecker):
         """Adds all names used as type annotation in the arguments and return type of
         the function node into the dict `all_used_type_annotations`.
         """
-        if node.args and node.args.annotations:
-            for annotation in node.args.annotations:
-                self._populate_type_annotations_annotation(
-                    annotation, all_used_type_annotations
-                )
+        arguments = node.args
+        for annotation in (
+            *arguments.posonlyargs_annotations,
+            *arguments.annotations,
+            arguments.varargannotation,
+            *arguments.kwonlyargs_annotations,
+            arguments.kwargannotation,
+        ):
+            self._populate_type_annotations_annotation(
+                annotation, all_used_type_annotations
+            )
         if node.returns:
             self._populate_type_annotations_annotation(
                 node.returns, all_used_type_annotations
