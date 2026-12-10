@@ -15,31 +15,13 @@ from astroid import modutils
 from pylint.typing import ErrorDescriptionDict, ModuleDescriptionDict
 
 
-def _is_namespace_package_path(inner_path: str, parts: list[str]) -> bool:
-    """Consider existing directories as namespace packages (PEP 420)."""
-    return os.path.isdir(os.path.join(inner_path, *parts))
-
-
 def _modpath_from_file(filename: str, is_namespace: bool, path: list[str]) -> list[str]:
     def _is_package_cb(inner_path: str, parts: list[str]) -> bool:
         return modutils.check_modpath_has_init(inner_path, parts) or is_namespace
 
-    try:
-        return modutils.modpath_from_file_with_callback(  # type: ignore[no-any-return]
-            filename, path=path, is_package_cb=_is_package_cb
-        )
-    except ImportError:
-        # check_modpath_has_init() consults is_namespace() from astroid, which reports
-        # "not a namespace package" as soon as one portion of the package lives in
-        # site-packages or in the standard library. Retry without requiring
-        # __init__.py files to still resolve such packages.
-        # See https://github.com/pylint-dev/pylint/issues/10278
-        # TODO: Remove this retry once the minimum astroid version has the
-        # path-aware is_namespace() from
-        # https://github.com/pylint-dev/astroid/pull/3445
-        return modutils.modpath_from_file_with_callback(  # type: ignore[no-any-return]
-            filename, path=path, is_package_cb=_is_namespace_package_path
-        )
+    return modutils.modpath_from_file_with_callback(  # type: ignore[no-any-return]
+        filename, path=path, is_package_cb=_is_package_cb
+    )
 
 
 def discover_package_path(modulepath: str, source_roots: Sequence[str]) -> str:

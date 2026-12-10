@@ -45,7 +45,7 @@ jobs:
           - os: macos-latest
             python-version: "3.11"
           - os: ubuntu-latest
-            python-version: "pypy-3.11-v7.3.20"
+            python-version: "pypy-3.11"
     runs-on: ${{ matrix.os }}
     outputs:
       python-key: ${{ steps.generate-python-key.outputs.key }}
