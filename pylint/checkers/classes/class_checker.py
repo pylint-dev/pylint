@@ -506,6 +506,13 @@ def _called_in_methods(
             inferred = klass.getattr(method)
         except astroid.NotFoundError:
             continue
+        except astroid.InferenceError:
+            # The metaclass lookup cannot be inferred: look only at the class
+            # and its ancestors.
+            try:
+                inferred = klass.getattr(method, class_context=False)
+            except astroid.NotFoundError:
+                continue
         for infer_method in inferred:
             if not isinstance(infer_method, nodes.NodeNG):
                 continue
