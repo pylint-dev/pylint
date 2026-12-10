@@ -1359,18 +1359,24 @@ accessed. Python regular expressions are accepted.",
         if not isinstance(node.value, nodes.Call):
             return
 
-        messages = {
-            self._assignment_message_for_function(node, function)
-            for function in utils.infer_all(node.value.func)
-        }
-        if messages == {"assignment-from-no-return"}:
+        functions = iter(utils.infer_all(node.value.func))
+        message = self._assignment_message_for_function(
+            node, next(functions, util.Uninferable)
+        )
+        if message is None or any(
+            self._assignment_message_for_function(node, function) != message
+            for function in functions
+        ):
+            return
+
+        if message == "assignment-from-no-return":
             self.add_message(
                 "assignment-from-no-return",
                 node=node,
                 args=self._assignment_from_no_return_args(node.value),
                 confidence=INFERENCE,
             )
-        elif messages == {"assignment-from-none"}:
+        else:
             self.add_message("assignment-from-none", node=node)
 
     def _assignment_message_for_function(
@@ -1401,18 +1407,16 @@ accessed. Python regular expressions are accepted.",
         if not function_node.root().fully_defined():
             return None
 
-        return_nodes = list(
-            function_node.nodes_of_class(nodes.Return, skip_klass=nodes.FunctionDef)
-        )
-        if not return_nodes:
-            return "assignment-from-no-return"
-        for ret_node in return_nodes:
+        message = "assignment-from-no-return"
+        for ret_node in function_node.nodes_of_class(
+            nodes.Return, skip_klass=nodes.FunctionDef
+        ):
             match ret_node.value:
                 case nodes.Const(value=None) | None:
-                    continue
+                    message = "assignment-from-none"
                 case _:
                     return None
-        return "assignment-from-none"
+        return message
 
     @staticmethod
     def _is_ignored_function(
