@@ -247,6 +247,18 @@ class RepeatedIteratorLoopChecker(checkers.BaseChecker):
                 # never re-enters it. Reusing that repeating loop is reported
                 # on its own ``for`` statement.
                 return
+            if any(
+                isinstance(stmt, nodes.Assign)
+                and any(
+                    isinstance(target, nodes.AssignName)
+                    and target.name == iterator_name
+                    for target in stmt.targets
+                )
+                for stmt in statements_after
+            ):
+                # The iterator is recreated after the nested loop, before the
+                # repeating loop runs it again, so every pass gets a fresh one.
+                return
             if not any(isinstance(stmt, nodes.Break) for stmt in statements_after):
                 break
             nested_loop = repeating_loop
