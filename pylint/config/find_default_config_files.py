@@ -6,7 +6,6 @@ from __future__ import annotations
 
 import configparser
 import os
-import re
 import tomllib
 from collections.abc import Iterator
 from pathlib import Path
@@ -49,16 +48,26 @@ def _minimum_from_requires_python(specifiers: str) -> tuple[int, ...] | None:
         ">=3.10.0"       ->  (3, 10, 0)
         ">=3.9, <4"      ->  (3, 9)
         "~=3.11"         ->  (3, 11)
+        ">=3.10.0rc1"    ->  (3, 10, 0)
         ">3.8"           ->  None
         "<4"             ->  None
 
     ``None`` means no lower bound could be read, in which case the caller
     should fall back to its own default rather than guess.
     """
+    # Imported here so that it does not slow down pylint's startup
+    # pylint: disable-next=import-outside-toplevel
+    from packaging.specifiers import InvalidSpecifier, SpecifierSet
+    from packaging.version import Version  # pylint: disable=import-outside-toplevel
+
+    try:
+        specifier_set = SpecifierSet(specifiers)
+    except InvalidSpecifier:
+        return None
     lower_bounds = [
-        tuple(int(part) for part in match[1].split("."))
-        for specifier in specifiers.split(",")
-        if (match := re.fullmatch(r"\s*(?:>=|~=)\s*(\d+(?:\.\d+)*)\s*", specifier))
+        Version(specifier.version).release
+        for specifier in specifier_set
+        if specifier.operator in {">=", "~="}
     ]
     # I.e. ">=3.9, >=3.11" is as strict as ">=3.11"
     return max(lower_bounds, default=None)

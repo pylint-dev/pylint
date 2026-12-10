@@ -3,6 +3,7 @@
 :ref:`its default value <py-version-option>`. Projects that support an older Python
 than the one they develop on will see the version dependent checks fire where they
 used to stay silent, for instance ``using-generic-type-syntax-in-unsupported-version``.
-Set ``py-version`` explicitly to keep the old behaviour.
+Set ``py-version`` explicitly to keep the old behaviour. pylint now depends on
+``packaging`` to read ``requires-python``.
 
 Closes #11688

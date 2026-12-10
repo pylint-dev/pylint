@@ -354,6 +354,10 @@ def test_permission_error() -> None:
         ("<4,>=3.9", (3, 9)),
         (">=3.8,!=3.9.*", (3, 8)),
         ("~=3.11", (3, 11)),
+        (">= 3.10", (3, 10)),
+        # Only the release part of the version counts
+        (">=3.10.0rc1", (3, 10, 0)),
+        (">=v3.10", (3, 10)),
         # The strictest lower bound wins
         (">=3.9,>=3.11", (3, 11)),
         # Nothing that pins the lower bound exactly
@@ -364,6 +368,7 @@ def test_permission_error() -> None:
         # Not a version at all
         (">=three.ten", None),
         (">=", None),
+        (">=3.10.*", None),
     ],
 )
 def test_minimum_from_requires_python(
