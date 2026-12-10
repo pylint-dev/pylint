@@ -1,0 +1,6 @@
+The dependency to ``mccabe`` has been removed. ``too-complex`` now counts the
+decision points directly on the astroid tree instead of building the graph
+that ``mccabe`` needed to draw it, which is about 7 times faster. The gain is
+small on a full pylint run, where building the tree dominates.
+
+Refs #10551
