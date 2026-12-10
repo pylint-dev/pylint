@@ -1,0 +1,6 @@
+used-before-assignment:96:30:96:38:top_level_annotation:Using variable 'TopLevel' before assignment:HIGH
+used-before-assignment:101:26:101:40:Direct.method:Using variable 'MethodArgument' before assignment:HIGH
+used-before-assignment:104:31:104:43:Direct.method_return:Using variable 'MethodReturn' before assignment:HIGH
+used-before-assignment:107:33:107:46:Direct.method_default:Using variable 'MethodDefault' before assignment:HIGH
+used-before-assignment:111:26:111:41:top_level_default:Using variable 'TopLevelDefault' before assignment:HIGH
+used-before-assignment:136:19:136:29:local_class_defined_later.inner:Using variable 'LocalClass' before assignment:HIGH

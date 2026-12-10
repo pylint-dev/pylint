@@ -165,6 +165,30 @@ def _is_def_in_class_body(
     )
 
 
+def _is_nested_function_using_module_class(
+    defframe: nodes.ClassDef, frame: nodes.FunctionDef
+) -> bool:
+    """Whether ``frame`` is a function nested in another function, in the same
+    module as the module-level class ``defframe``.
+
+    Annotations and defaults of such a function are only evaluated when the
+    enclosing function runs, not when the module is imported.
+    """
+    # defframe is the class containing the function.
+    # It shouldn't be nested: expect its parent to be a module.
+    defframe_parent = defframe.parent
+    if not isinstance(defframe_parent, nodes.Module):
+        return False
+    # frame is the function inside the class.
+    frame_ancestors = tuple(frame.node_ancestors())
+    # Does that function have any functions as ancestors?
+    # And is its last ancestor the same module as the class's?
+    return (
+        any(isinstance(ancestor, nodes.FunctionDef) for ancestor in frame_ancestors)
+        and frame_ancestors[-1] is defframe_parent
+    )
+
+
 def _has_outer_binding(
     name: str, defframe: nodes.LocalsDictNodeNG, class_node: nodes.ClassDef | None
 ) -> bool:
@@ -2643,25 +2667,16 @@ class VariablesChecker(BaseChecker):
                     else:
                         maybe_before_assign = True
                 # Using a name defined in the module if this is a nested function.
-                elif (
-                    # defframe is the class containing the function.
-                    # It shouldn't be nested: expect its parent to be a module.
-                    (defframe_parent := next(defframe.node_ancestors()))
-                    and isinstance(defframe_parent, nodes.Module)
-                    # frame is the function inside the class.
-                    and (frame_ancestors := tuple(frame.node_ancestors()))
-                    # Does that function have any functions as ancestors?
-                    and any(
-                        isinstance(ancestor, nodes.FunctionDef)
-                        for ancestor in frame_ancestors
-                    )
-                    # And is its last ancestor the same module as the class's?
-                    and frame_ancestors[-1] is defframe_parent
-                ):
+                elif _is_nested_function_using_module_class(defframe, frame):
                     annotation_return = True
                     maybe_before_assign = False
             if isinstance(node.parent, nodes.Arguments):
-                maybe_before_assign = stmt.fromlineno <= defstmt.fromlineno
+                # Argument annotations and defaults of a nested function are
+                # evaluated when the enclosing function runs, like return annotations.
+                maybe_before_assign = (
+                    not _is_nested_function_using_module_class(defframe, frame)
+                    and stmt.fromlineno <= defstmt.fromlineno
+                )
         elif is_recursive_klass:
             maybe_before_assign = True
         else:

@@ -1,0 +1,4 @@
+Fix a false positive for :ref:`used-before-assignment` when an inner function's argument
+annotation or default value is a class defined later at module scope.
+
+Refs #9391
