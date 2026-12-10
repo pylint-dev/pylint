@@ -571,10 +571,17 @@ class BasicChecker(_BasicChecker):
             # the defaults defined by the function called in the body
             # of the lambda.
             return
+        # The body of the lambda must be a function call expression
+        # for the lambda to be unnecessary.
         call = node.body
-        if not isinstance(call, nodes.Call):
-            # The body of the lambda must be a function call expression
-            # for the lambda to be unnecessary.
+        # A lambda assigned in a class body is a method: it binds the instance to
+        # its first argument. Replacing it with the function it calls could change
+        # that, e.g. a builtin such as ``len`` is not a descriptor, so
+        # ``size = len`` would not receive ``self``.
+        is_method = isinstance(
+            node.parent, (nodes.Assign, nodes.AnnAssign)
+        ) and isinstance(node.parent.parent, nodes.ClassDef)
+        if not isinstance(call, nodes.Call) or is_method:
             return
         match call.func:
             case nodes.Attribute(expr=nodes.Call()):
