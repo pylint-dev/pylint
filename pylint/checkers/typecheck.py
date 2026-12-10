@@ -45,6 +45,7 @@ from pylint.checkers.utils import (
     is_overload_stub,
     is_postponed_evaluation_enabled,
     is_super,
+    is_wrapped_by_decorator,
     node_ignores_exception,
     only_required_for_messages,
     safe_infer,
@@ -2310,6 +2311,8 @@ accessed. Python regular expressions are accepted.",
         inferred = safe_infer(node)
         if inferred is None or isinstance(inferred, util.UninferableBase):
             return
+        if is_wrapped_by_decorator(inferred):
+            return
         if not supports_membership_test(inferred):
             self.add_message(
                 "unsupported-membership-test", args=node.as_string(), node=node
@@ -2399,6 +2402,11 @@ accessed. Python regular expressions are accepted.",
         if getattr(inferred, "decorators", None):
             first_decorator = astroid.util.safe_infer(inferred.decorators.nodes[0])
             if isinstance(first_decorator, nodes.ClassDef):
+                if any(
+                    "__get__" in klass.locals
+                    for klass in (first_decorator, *first_decorator.ancestors())
+                ):
+                    return  # A descriptor decides what the attribute evaluates to.
                 inferred = first_decorator.instantiate_class()
             else:
                 return  # It would be better to handle function
@@ -2505,6 +2513,8 @@ class IterableChecker(BaseChecker):
         inferred = safe_infer(node)
         if not inferred or is_comprehension(inferred):
             return
+        if is_wrapped_by_decorator(inferred):
+            return
         if not is_iterable(inferred, check_async=check_async):
             self.add_message("not-an-iterable", args=node.as_string(), node=node)
 
@@ -2515,6 +2525,8 @@ class IterableChecker(BaseChecker):
             return
         inferred = safe_infer(node)
         if inferred is None or isinstance(inferred, util.UninferableBase):
+            return
+        if is_wrapped_by_decorator(inferred):
             return
         if not is_mapping(inferred):
             self.add_message("not-a-mapping", args=node.as_string(), node=node)
