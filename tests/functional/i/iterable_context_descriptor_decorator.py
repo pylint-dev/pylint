@@ -54,6 +54,7 @@ for _ in Model.classmethod_over_descriptor:
     pass
 print(*Model().names)
 print({**Model().fields})
+print(**Model().fields)
 print([name.upper() for name in Model().names])
 print("a" in Model().fields)
 print("a" in Model().names)
@@ -67,3 +68,4 @@ for _ in Model.static:  # [not-an-iterable]
 for _ in Model().plain:  # [not-an-iterable]
     pass
 print("a" in Model.from_cls)  # [unsupported-membership-test]
+print(**Model.from_cls)  # [not-a-mapping]

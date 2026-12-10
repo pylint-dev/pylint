@@ -1,4 +1,5 @@
-not-an-iterable:63:9:63:23::Non-iterable value Model.from_cls is used in an iterating context:UNDEFINED
-not-an-iterable:65:9:65:21::Non-iterable value Model.static is used in an iterating context:UNDEFINED
-not-an-iterable:67:9:67:22::Non-iterable value Model().plain is used in an iterating context:UNDEFINED
-unsupported-membership-test:69:13:69:27::Value 'Model.from_cls' doesn't support membership test:UNDEFINED
+not-an-iterable:64:9:64:23::Non-iterable value Model.from_cls is used in an iterating context:UNDEFINED
+not-an-iterable:66:9:66:21::Non-iterable value Model.static is used in an iterating context:UNDEFINED
+not-an-iterable:68:9:68:22::Non-iterable value Model().plain is used in an iterating context:UNDEFINED
+unsupported-membership-test:70:13:70:27::Value 'Model.from_cls' doesn't support membership test:UNDEFINED
+not-a-mapping:71:8:71:22::Non-mapping value Model.from_cls is used in a mapping context:UNDEFINED
