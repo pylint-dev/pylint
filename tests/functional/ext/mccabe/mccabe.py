@@ -306,7 +306,7 @@ def try_finally_with_nested_ifs():  # [too-complex]
 
 
 def match_case(avg):  # [too-complex]
-    """McCabe rating: 4
+    """McCabe rating: 3
     See https://github.com/astral-sh/ruff/issues/11421
     """
     # pylint: disable=bare-name-capture-pattern
@@ -321,7 +321,7 @@ def match_case(avg):  # [too-complex]
 
 
 def nested_match_case(data):  # [too-complex]
-    """McCabe rating: 8
+    """McCabe rating: 6
 
     Nested match statements."""
     match data:
@@ -365,7 +365,7 @@ except TypeB:
 
 
 match avg:  # [too-complex]
-    # McCabe rating: 4
+    # McCabe rating: 3
     # pylint: disable=bare-name-capture-pattern
     case avg if avg < 0.3:
         avg_grade = "F"
@@ -388,9 +388,9 @@ def non_exhaustive_match(value):  # [too-complex]
 
 
 def match_capture_name(value):  # [too-complex]
-    """McCabe rating: 3
+    """McCabe rating: 2
 
-    An unguarded capture name always matches, no other case is tried."""
+    An unguarded capture name is irrefutable, like a wildcard or an else."""
     # pylint: disable=bare-name-capture-pattern
     match value:
         case 1:
@@ -413,19 +413,19 @@ def match_guarded_wildcard(value):  # [too-complex]
 
 
 class PropertyAccessors:  # pylint: disable=too-few-public-methods
-    """Only the last definition of a given name is rated: the deleter
-    hides the more complex getter and setter."""
+    """Same-named accessors each get their own score (old checker only kept
+    the last definition of a given name, hiding the getter and setter)."""
 
     @property
-    def attribute(self):
-        """McCabe rating: 2 (not reported: hidden by the deleter)"""
+    def attribute(self):  # [too-complex]
+        """McCabe rating: 2"""
         if self._attribute is None:
             raise ValueError("not set")
         return self._attribute
 
     @attribute.setter
-    def attribute(self, value):
-        """McCabe rating: 3 (not reported: hidden by the deleter)"""
+    def attribute(self, value):  # [too-complex]
+        """McCabe rating: 3"""
         if value is None:
             raise ValueError("cannot unset")
         if not isinstance(value, int):
@@ -439,9 +439,9 @@ class PropertyAccessors:  # pylint: disable=too-few-public-methods
 
 
 def exception_groups(shielded):  # [too-complex]
-    """McCabe rating: 1
+    """McCabe rating: 4
 
-    The mccabe library predates ``except*`` and does not count it."""
+    ``except*`` handlers count like ``except`` handlers."""
     result = "none"
     try:
         shielded()
@@ -453,9 +453,9 @@ def exception_groups(shielded):  # [too-complex]
 
 
 def match_irrefutable_or_pattern(value):  # [too-complex]
-    """McCabe rating: 3
+    """McCabe rating: 2
 
-    An or-pattern ending with a wildcard always matches."""
+    An or-pattern ending with a wildcard is irrefutable."""
     match value:
         case 1:
             result = "one"
@@ -465,9 +465,9 @@ def match_irrefutable_or_pattern(value):  # [too-complex]
 
 
 def match_irrefutable_as_pattern(value):  # [too-complex]
-    """McCabe rating: 3
+    """McCabe rating: 2
 
-    An as-pattern always matches when its sub-pattern does."""
+    An as-pattern is as irrefutable as its sub-pattern."""
     match value:
         case 1:
             result = "one"
@@ -488,4 +488,4 @@ def match_refutable_as_pattern(value):  # [too-complex]
 
 
 def only_a_docstring():  # [too-complex]
-    """McCabe rating: 2"""
+    """McCabe rating: 1"""
