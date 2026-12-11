@@ -1,0 +1,5 @@
+Report ``possibly-used-before-assignment`` when a variable defined by a walrus
+operator (``:=``) in a short-circuited boolean expression (``and``/``or``) may
+not have been evaluated before it is used.
+
+Closes #8658
