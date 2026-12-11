@@ -94,6 +94,66 @@ def _is_from_future_import(stmt: nodes.ImportFrom, name: str) -> bool | None:
     return None
 
 
+# Methods that change the number of items of a list, set or dict in place.
+_SIZE_CHANGING_METHODS = frozenset(
+    {
+        "add",
+        "append",
+        "clear",
+        "difference_update",
+        "discard",
+        "extend",
+        "insert",
+        "intersection_update",
+        "pop",
+        "popitem",
+        "remove",
+        "setdefault",
+        "symmetric_difference_update",
+        "update",
+    }
+)
+
+
+def _is_resized_after_assignment(node: nodes.NodeNG) -> bool:
+    """Check if a list, set or dict display bound to a name may change size later.
+
+    For ``items = []`` followed by ``items.append(x)`` in the same scope, the
+    inferred display no longer tells how many items there are, so it can't be
+    used to judge an unpacking.
+    """
+    if not isinstance(node, (nodes.List, nodes.Set, nodes.Dict)):
+        return False
+    match node.parent:
+        case nodes.Assign(targets=targets) | nodes.AnnAssign(target=targets) if (
+            node.parent.value is node
+        ):
+            if not isinstance(targets, list):
+                targets = [targets]
+            names = {
+                target.name
+                for target in targets
+                if isinstance(target, nodes.AssignName)
+            }
+        case _:
+            return False
+    if not names:
+        return False
+    for name_node in node.scope().nodes_of_class(nodes.Name):
+        if name_node.name not in names:
+            continue
+        match name_node.parent:
+            case nodes.Attribute(attrname=attrname) if (
+                attrname in _SIZE_CHANGING_METHODS
+            ):
+                return True
+            case nodes.Subscript(
+                value=value, ctx=astroid.Context.Store | astroid.Context.Del
+            ) if (value is name_node):
+                return True
+    return False
+
+
 def _wildcard_import_binds(stmt: nodes.ImportFrom, name: str) -> bool:
     """Check if the name is exported by a `from X import *` statement."""
     if not any(node_name[0] == "*" for node_name in stmt.names):
@@ -3446,6 +3506,9 @@ class VariablesChecker(BaseChecker):
             and node.value.name == inferred.parent.vararg
         ):
             # Variable-length argument, we can't determine the length.
+            return
+        if _is_resized_after_assignment(inferred):
+            # Items are added or removed after the display, length unknown.
             return
 
         # Attempt to check unpacking is properly balanced
