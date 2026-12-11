@@ -9,6 +9,7 @@ import re
 import warnings
 from io import StringIO
 from os.path import abspath, dirname, join
+from pathlib import Path
 from typing import TextIO
 
 import pytest
@@ -295,4 +296,39 @@ class TestSymilarCodeChecker:
                 "--min-similarity-lines=1",
             ],
             expected_output=expected_output,
+        )
+
+    def test_scan_self_disabled_by_default(self, tmp_path: Path) -> None:
+        """By default (--scan-self=n), duplicate code within a single file is not reported."""
+        target = tmp_path / "self_dup.py"
+        block = "a = 1\nb = 2\nc = 3\nd = 4\ne = 5\n"
+        target.write_text(f"{block}sep = 0\n{block}", encoding="utf-8")
+        self._runtest(
+            [
+                str(target),
+                "--disable=all",
+                "--enable=duplicate-code",
+                "--ignore-imports=no",
+                "--ignore-signatures=no",
+                "--min-similarity-lines=4",
+            ],
+            code=0,
+        )
+
+    def test_scan_self_enabled(self, tmp_path: Path) -> None:
+        """With --scan-self=y, SimilaritiesChecker reports duplicate code within a single file."""
+        target = tmp_path / "self_dup.py"
+        block = "a = 1\nb = 2\nc = 3\nd = 4\ne = 5\n"
+        target.write_text(f"{block}sep = 0\n{block}", encoding="utf-8")
+        self._test_output(
+            [
+                str(target),
+                "--disable=all",
+                "--enable=duplicate-code",
+                "--ignore-imports=no",
+                "--ignore-signatures=no",
+                "--min-similarity-lines=4",
+                "--scan-self=y",
+            ],
+            expected_output="Similar lines in 1 files",
         )
