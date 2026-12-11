@@ -6,6 +6,7 @@
 
 from __future__ import annotations
 
+import contextlib
 import string
 from typing import TYPE_CHECKING, Literal
 
@@ -320,6 +321,48 @@ class LoggingChecker(checkers.BaseChecker):
                 args=(self._helper_string(node),),
             )
 
+    @staticmethod
+    def _parse_old_format_string(format_string: str) -> int | None:
+        """Return required positional argument count, or None if mapping keys are
+        used.
+        """
+        keyword_args, required_num_args, _, _ = utils.parse_format_string(format_string)
+        if keyword_args:
+            # Keyword checking on logging strings is complicated by
+            # special keywords - out of scope.
+            return None
+        return required_num_args
+
+    @staticmethod
+    def _parse_new_format_string(format_string: str) -> int:
+        """Return required argument count for a brace-style logging format string."""
+        keyword_arguments, implicit_pos_args, explicit_pos_args = (
+            utils.parse_format_method_string(format_string)
+        )
+        keyword_args_cnt = len(
+            {k for k, _ in keyword_arguments if not isinstance(k, int)}
+        )
+        return keyword_args_cnt + implicit_pos_args + explicit_pos_args
+
+    def _required_num_args(self, format_string: str, num_args: int) -> int | None:
+        """Return required argument count for format_string, or None to skip
+        checking.
+        """
+        if self._format_style == "old":
+            required_num_args = self._parse_old_format_string(format_string)
+            if required_num_args == 0 and num_args > 0:
+                with contextlib.suppress(utils.IncompleteFormatString):
+                    required_num_args = self._parse_new_format_string(format_string)
+            return required_num_args
+        required_num_args = self._parse_new_format_string(format_string)
+        if required_num_args == 0 and num_args > 0:
+            with contextlib.suppress(
+                utils.UnsupportedFormatCharacter,
+                utils.IncompleteFormatString,
+            ):
+                return self._parse_old_format_string(format_string)
+        return required_num_args
+
     def _check_format_string(self, node: nodes.Call, format_arg: Literal[0, 1]) -> None:
         """Checks that format string tokens match the supplied arguments.
 
@@ -337,27 +380,7 @@ class LoggingChecker(checkers.BaseChecker):
             format_string = format_string.decode(errors="backslashreplace")
         if isinstance(format_string, str):
             try:
-                if self._format_style == "old":
-                    keyword_args, required_num_args, _, _ = utils.parse_format_string(
-                        format_string
-                    )
-                    if keyword_args:
-                        # Keyword checking on logging strings is complicated by
-                        # special keywords - out of scope.
-                        return
-                elif self._format_style == "new":
-                    (
-                        keyword_arguments,
-                        implicit_pos_args,
-                        explicit_pos_args,
-                    ) = utils.parse_format_method_string(format_string)
-
-                    keyword_args_cnt = len(
-                        {k for k, _ in keyword_arguments if not isinstance(k, int)}
-                    )
-                    required_num_args = (
-                        keyword_args_cnt + implicit_pos_args + explicit_pos_args
-                    )
+                parsed_args = self._required_num_args(format_string, num_args)
             except utils.UnsupportedFormatCharacter as ex:
                 if num_args > 0:
                     # Only report unsupported format characters if arguments are provided
@@ -373,6 +396,9 @@ class LoggingChecker(checkers.BaseChecker):
             except utils.IncompleteFormatString:
                 self.add_message("logging-format-truncated", node=node)
                 return
+            if parsed_args is None:
+                return
+            required_num_args = parsed_args
         if num_args > required_num_args:
             self.add_message("logging-too-many-args", node=node, confidence=HIGH)
         elif num_args < required_num_args:
