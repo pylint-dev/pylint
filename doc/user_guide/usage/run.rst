@@ -87,6 +87,8 @@ value, an integer, a python regular expression, or a comma-separated
 list of values (which are generally used to override a regular
 expression in special cases). For a full list of options, use ``--help``
 
+.. _config_file_discovery:
+
 Specifying all the options suitable for your setup and coding
 standards can be tedious, so it is possible to use a configuration file to
 specify the default values.  You can specify a configuration file on the
