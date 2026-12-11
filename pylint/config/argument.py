@@ -54,8 +54,11 @@ def _csv_transformer(value: str) -> Sequence[str]:
     return pylint_utils._check_csv(value)
 
 
-YES_VALUES = {"y", "yes", "true"}
-NO_VALUES = {"n", "no", "false"}
+# Tuples rather than sets: the accepted values are listed in the error message
+# below, and a set's iteration order depends on PYTHONHASHSEED, which made the
+# same mistake print a different order on every run.
+YES_VALUES = ("y", "yes", "true")
+NO_VALUES = ("n", "no", "false")
 
 
 def _yn_transformer(value: str) -> bool:
@@ -66,7 +69,7 @@ def _yn_transformer(value: str) -> bool:
     if value in NO_VALUES:
         return False
     raise argparse.ArgumentTypeError(
-        None, f"Invalid yn value '{value}', should be in {*YES_VALUES, *NO_VALUES}"
+        f"Invalid yn value '{value}', should be in {YES_VALUES + NO_VALUES}"
     )
 
 
