@@ -302,6 +302,29 @@ def test_invalid_class_target(
     assert not list(tmp_path.glob("*.dot"))
 
 
+@mock.patch("pylint.pyreverse.main.writer")
+def test_mmd_rejects_non_light_theme(
+    mock_writer: mock.MagicMock, tmp_path: Path, capsys: CaptureFixture[str]
+) -> None:
+    """Plain '.mmd' output may be embedded in a page with its own Mermaid
+    theme, so a non-light theme is reported as an error before any diagram
+    is written.
+    """
+    module = tmp_path / "module.py"
+    module.write_text("class Target: pass\n", encoding="utf-8")
+
+    exit_code = main.Run(["-o", "mmd", "--theme", "dark", str(module)]).run()
+
+    assert exit_code == 1
+    mock_writer.DiagramWriter.assert_not_called()
+    assert capsys.readouterr().err == (
+        "pyreverse: error: Theme 'dark' is not supported for the plain '.mmd' "
+        "Mermaid output, as it may be embedded in a page with its own theme "
+        "configuration. Use the '.html' output format for a themed, "
+        "standalone Mermaid diagram.\n"
+    )
+
+
 @pytest.mark.parametrize("target", ["func", "some_var", "module_value", "instance"])
 def test_nonclass_target(
     tmp_path: Path, capsys: CaptureFixture[str], target: str
