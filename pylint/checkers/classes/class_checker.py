@@ -14,7 +14,6 @@ from itertools import chain, zip_longest
 from re import Pattern
 from typing import TYPE_CHECKING, Any, NamedTuple, TypeAlias
 
-import astroid
 import astroid.exceptions
 from astroid import bases, nodes, objects, util
 from astroid.typing import SuccessfulInferenceResult

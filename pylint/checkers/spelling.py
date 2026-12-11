@@ -17,7 +17,6 @@ from pylint.checkers import BaseTokenChecker
 from pylint.checkers.utils import only_required_for_messages
 
 if TYPE_CHECKING:
-    import enchant
     import enchant.errors
     from enchant.tokenize import (
         Chunker,
