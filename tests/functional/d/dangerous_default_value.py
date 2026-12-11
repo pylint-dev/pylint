@@ -1,5 +1,9 @@
-# pylint: disable=missing-docstring, use-list-literal, use-dict-literal
+# pylint: disable=missing-docstring, use-list-literal, use-dict-literal, reimported
 import collections
+import os
+import os as operating_system
+from os import environ
+from os import getenv
 
 HEHE = {}
 
@@ -120,3 +124,37 @@ class Clazz:
         kk: dict = {},
     ) -> None:
         pass
+
+def function25(value=os.getenv("KEY")):  # [dangerous-default-value]
+    """environment variable read when the function is defined"""
+    return value
+
+
+def function26(value=operating_system.getenv("KEY")):  # [dangerous-default-value]
+    """environment variable read through an aliased module"""
+    return value
+
+
+def function27(value=getenv("KEY")):  # [dangerous-default-value]
+    """environment variable read through a direct import"""
+    return value
+
+
+def function28(value=os.environ["KEY"]):  # [dangerous-default-value]
+    """environment variable subscripted when the function is defined"""
+    return value
+
+
+def function29(value=environ["KEY"]):  # [dangerous-default-value]
+    """environment variable subscripted through a direct import"""
+    return value
+
+
+def function30(value=os.environ.get("KEY", "default")):  # [dangerous-default-value]
+    """environment variable read with a fallback when the function is defined"""
+    return value
+
+
+def function31(value=os.getcwd()):
+    """not an environment variable, the value is not captured early"""
+    return value

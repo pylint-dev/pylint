@@ -1,0 +1,6 @@
+``dangerous-default-value`` now also reports default values that read an environment
+variable, such as ``os.getenv(...)``, ``os.environ.get(...)`` or ``os.environ[...]``.
+The default is evaluated once when the function is defined, so the value the variable
+had at import time is kept for every call.
+
+Closes #10630
