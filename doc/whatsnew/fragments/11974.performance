@@ -1,0 +1,5 @@
+The function called is no longer inferred a second time to know if a call ends
+the program, which ``unreachable``, ``inconsistent-return-statements`` and
+``used-before-assignment`` need to know for every call.
+
+Refs #11974
