@@ -4,6 +4,8 @@
 
 from __future__ import annotations
 
+from unittest.mock import patch
+
 import astroid
 
 from pylint.checkers import BaseChecker, DeprecatedMixin
@@ -238,6 +240,36 @@ class TestDeprecatedChecker(CheckerTestCase):
             return undefined_name
 
         unknown().deprecated_attribute  #@
+        """)
+        with self.assertNoMessages():
+            self.checker.visit_attribute(node)
+
+    def test_deprecated_attribute_other_name_is_not_inferred(self) -> None:
+        # Inference is costly: an attribute whose name matches no deprecated
+        # attribute is skipped without inferring the object it is read from
+        node = astroid.extract_node("""
+        class DeprecatedClass:
+            deprecated_attribute = 42
+            other_attribute = 42
+
+        obj = DeprecatedClass()
+        obj.other_attribute  #@
+        """)
+        with patch("pylint.checkers.deprecated.safe_infer") as safe_infer:
+            with self.assertNoMessages():
+                self.checker.visit_attribute(node)
+        safe_infer.assert_not_called()
+
+    def test_deprecated_attribute_same_name_on_unrelated_class(self) -> None:
+        # The name matches a deprecated attribute, but no class of the object
+        # defines it: it is an instance attribute of an unrelated class
+        node = astroid.extract_node("""
+        class Unrelated:
+            def __init__(self):
+                self.deprecated_attribute = 42
+
+        obj = Unrelated()
+        obj.deprecated_attribute  #@
         """)
         with self.assertNoMessages():
             self.checker.visit_attribute(node)

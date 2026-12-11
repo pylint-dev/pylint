@@ -267,6 +267,13 @@ class DeprecatedMixin(BaseChecker):
         one overrides it.
         """
         deprecated_attributes = set(self.deprecated_attributes())
+        # Inferring the object is costly, and most attributes cannot match:
+        # only infer when a deprecated attribute has the same name.
+        if not any(
+            deprecated_name.rpartition(".")[2] == node.attrname
+            for deprecated_name in deprecated_attributes
+        ):
+            return
         for owner in self._attribute_owners(node):
             attribute_qname = f"{owner.qname()}.{node.attrname}"
             if attribute_qname in deprecated_attributes:
