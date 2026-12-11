@@ -8,3 +8,6 @@ unnecessary-lambda:25:4:25:53:<lambda>:Lambda may not be necessary:UNDEFINED
 unnecessary-lambda:27:4:27:71:<lambda>:Lambda may not be necessary:UNDEFINED
 unnecessary-lambda:31:4:31:31:<lambda>:Lambda may not be necessary:UNDEFINED
 unnecessary-lambda:33:4:33:44:<lambda>:Lambda may not be necessary:UNDEFINED
+unnecessary-lambda:132:27:132:43:Sized.<lambda>:Lambda may not be necessary:UNDEFINED
+unnecessary-lambda:136:15:136:31:Sized.method.<lambda>:Lambda may not be necessary:UNDEFINED
+unnecessary-lambda:151:4:151:20:<lambda>:Lambda may not be necessary:UNDEFINED
