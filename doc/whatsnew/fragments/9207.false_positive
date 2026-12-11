@@ -1,0 +1,4 @@
+Fix false ``unused-import`` warnings for imports injected during inference,
+such as when linting a project file named ``signal.py`` or ``http.py``.
+
+Closes #9207
