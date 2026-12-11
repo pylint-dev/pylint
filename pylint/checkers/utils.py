@@ -1729,6 +1729,34 @@ def is_overload_stub(node: nodes.NodeNG) -> bool:
     return bool(decorators and decorated_with(node, ["typing.overload", "overload"]))
 
 
+def is_wrapped_by_decorator(node: nodes.NodeNG) -> bool:
+    """Check if a function may have been replaced by one of its decorators.
+
+    classmethod and staticmethod keep the function as the attribute value, any
+    other decorator (a descriptor class, a function returning a property-like
+    object...) can make the attribute something the function says nothing about.
+
+    :param node: Inferred value to check.
+    :returns: True if node is a function with such a decorator. False otherwise.
+    """
+    if not isinstance(
+        node, (nodes.FunctionDef, astroid.BoundMethod, astroid.UnboundMethod)
+    ):
+        return False
+    decorators = node.decorators
+    if not decorators:
+        return False
+    for decorator in decorators.nodes:
+        inferred = safe_infer(decorator)
+        if isinstance(inferred, nodes.ClassDef) and inferred.qname() in {
+            "builtins.classmethod",
+            "builtins.staticmethod",
+        }:
+            continue
+        return True
+    return False
+
+
 def is_in_stub_file(node: nodes.NodeNG) -> bool:
     """Check if a node comes from a ``.pyi`` stub file.
 
