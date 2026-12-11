@@ -105,3 +105,33 @@ def early_return_then_raise(value):
 
 
 maybe = early_return_then_raise(None)  # [assignment-from-none]
+
+
+def choose_function(flag, first, second):
+    if flag:
+        return first
+    return second
+
+
+def return_none():
+    return None  # pylint: disable=useless-return
+
+
+def return_value():
+    return 42
+
+
+def conditional_calls(flag, unknown):
+    callback = choose_function(flag, return_none, some_func)
+    mixed_diagnostics = callback()
+    callback = choose_function(flag, return_none, return_value)
+    possible_value = callback()
+    callback = choose_function(flag, some_func, unknown)
+    unknown_value = callback()
+    return mixed_diagnostics, possible_value, unknown_value
+
+
+def both_no_return(flag):
+    callback = choose_function(flag, some_func, Class().some_method)
+    value = callback()  # [assignment-from-no-return]
+    return value
