@@ -165,6 +165,18 @@ def _is_def_in_class_body(
     )
 
 
+def _is_class_keyword_name(frame: nodes.NodeNG, node: nodes.NodeNG) -> bool:
+    """Whether ``frame`` is a class and ``node`` is in its keyword arguments.
+
+    Like the bases, the keyword arguments of a class definition, such as
+    ``nested=[Label]`` in ``class Template(Base, nested=[Label])``, are evaluated
+    in the scope that defines the class, not in its body.
+    """
+    return isinstance(frame, nodes.ClassDef) and any(
+        node in keyword.nodes_of_class(nodes.Name) for keyword in frame.keywords
+    )
+
+
 def _has_outer_binding(
     name: str, defframe: nodes.LocalsDictNodeNG, class_node: nodes.ClassDef | None
 ) -> bool:
@@ -2088,10 +2100,9 @@ class VariablesChecker(BaseChecker):
 
                 return True
 
-            match node.parent:
-                case nodes.Keyword(parent=nodes.ClassDef()):
-                    # Ignore inner class scope for keywords in class definition
-                    return True
+            if _is_class_keyword_name(consumer.node, node):
+                # Ignore inner class scope for keywords in class definition
+                return True
 
         elif consumer.scope_type == "function" and self._defined_in_function_definition(
             node, consumer.node
@@ -2938,6 +2949,8 @@ class VariablesChecker(BaseChecker):
                pass
            class D(Tp):
                ...
+           class E(D, kw=Tp):
+               ...
         """
         name = node.name
         frame = node.statement().scope()
@@ -2945,7 +2958,8 @@ class VariablesChecker(BaseChecker):
             node, frame
         )
         in_ancestor_list = utils.is_ancestor_name(frame, node)
-        if in_annotation_or_default_or_decorator or in_ancestor_list:
+        in_keyword_list = _is_class_keyword_name(frame, node)
+        if in_annotation_or_default_or_decorator or in_ancestor_list or in_keyword_list:
             frame_locals = frame.parent.scope().locals
         else:
             frame_locals = frame.locals
