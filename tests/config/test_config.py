@@ -150,6 +150,20 @@ def test_unknown_yes_no(capsys: CaptureFixture) -> None:
     assert "Invalid yn value 'maybe', should be in " in output.err
 
 
+def test_unknown_yes_no_error_is_the_message_itself(capsys: CaptureFixture) -> None:
+    """The reported error is the message, not the tuple of positional arguments
+    the exception was raised with, and the accepted values are listed in a
+    stable order.
+    """
+    with pytest.raises(SystemExit):
+        Run([str(EMPTY_MODULE), "--reports=maybe"], exit=False)
+    output = capsys.readouterr()
+    assert (
+        "argument --reports/-r: Invalid yn value 'maybe', should be in "
+        "('y', 'yes', 'true', 'n', 'no', 'false')" in output.err
+    )
+
+
 def test_unknown_py_version(capsys: CaptureFixture) -> None:
     """Check that we correctly error on an unknown python-version."""
     with pytest.raises(SystemExit):
