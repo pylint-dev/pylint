@@ -1,0 +1,6 @@
+Module discovery no longer retries a failed module name resolution with every
+existing directory treated as a namespace package. astroid 4.4.1, now the minimum
+version, resolves namespace packages that also exist in site-packages or in the
+standard library itself.
+
+Refs #10278
