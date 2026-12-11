@@ -34,3 +34,7 @@ too-complex:390:0:390:22:match_capture_name:'match_capture_name' is too complex.
 too-complex:403:0:403:26:match_guarded_wildcard:'match_guarded_wildcard' is too complex. The McCabe rating is 3:HIGH
 too-complex:436:4:436:17:PropertyAccessors.attribute:'attribute' is too complex. The McCabe rating is 1:HIGH
 too-complex:441:0:441:20:exception_groups:'exception_groups' is too complex. The McCabe rating is 1:HIGH
+too-complex:455:0:455:32:match_irrefutable_or_pattern:'match_irrefutable_or_pattern' is too complex. The McCabe rating is 3:HIGH
+too-complex:467:0:467:32:match_irrefutable_as_pattern:'match_irrefutable_as_pattern' is too complex. The McCabe rating is 3:HIGH
+too-complex:479:0:479:30:match_refutable_as_pattern:'match_refutable_as_pattern' is too complex. The McCabe rating is 3:HIGH
+too-complex:490:0:490:20:only_a_docstring:'only_a_docstring' is too complex. The McCabe rating is 2:HIGH

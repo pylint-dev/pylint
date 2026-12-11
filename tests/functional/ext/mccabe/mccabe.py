@@ -450,3 +450,42 @@ def exception_groups(shielded):  # [too-complex]
     except* ValueError:
         result = "value"
     return result
+
+
+def match_irrefutable_or_pattern(value):  # [too-complex]
+    """McCabe rating: 3
+
+    An or-pattern ending with a wildcard always matches."""
+    match value:
+        case 1:
+            result = "one"
+        case 2 | _:
+            result = "other"
+    return result
+
+
+def match_irrefutable_as_pattern(value):  # [too-complex]
+    """McCabe rating: 3
+
+    An as-pattern always matches when its sub-pattern does."""
+    match value:
+        case 1:
+            result = "one"
+        case (2 | _) as result:
+            pass
+    return result
+
+
+def match_refutable_as_pattern(value):  # [too-complex]
+    """McCabe rating: 3"""
+    result = None
+    match value:
+        case 1:
+            result = "one"
+        case int() as result:
+            pass
+    return result
+
+
+def only_a_docstring():  # [too-complex]
+    """McCabe rating: 2"""
