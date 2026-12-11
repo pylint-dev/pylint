@@ -242,7 +242,7 @@ try:
     y = 1 / 0
     print(y)
 except ZeroDivisionError:
-    print(y)  # FALSE NEGATIVE
+    print(y)  # [used-before-assignment]
 
 
 # https://github.com/pylint-dev/pylint/issues/9642
