@@ -1,0 +1,5 @@
+The ``redefined-variable-type`` extension no longer infers the value of every
+assignment. A name assigned only once in its scope cannot be redefined, so only
+the names assigned at least twice are inferred.
+
+Refs #11973
