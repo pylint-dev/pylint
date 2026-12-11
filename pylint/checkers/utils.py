@@ -2429,9 +2429,7 @@ def _is_in_lambda_body(node: nodes.NodeNG) -> bool:
 
 
 def is_terminating_func(node: nodes.Call) -> bool:
-    """Detect call to exit(), quit(), os._exit(), sys.exit(), or
-    functions annotated with `typing.NoReturn` or `typing.Never`.
-    """
+    """Detect known exit calls or calls whose inferred targets cannot return."""
     if not isinstance(node.func, (nodes.Attribute, nodes.Name)) or _is_in_lambda_body(
         node
     ):
@@ -2443,12 +2441,16 @@ def is_terminating_func(node: nodes.Call) -> bool:
     except (StopIteration, astroid.InferenceError):
         return False
 
+    has_annotated_terminator = False
+    has_other_target = False
     for inferred in inferred_funcs:
         if isinstance(inferred, nodes.ClassDef):
             # Instantiating a class never terminates, even if the class is
             # ``_sitebuiltins.Quitter`` (``exit``/``quit`` are instances of it).
+            has_other_target = True
             continue
         if hasattr(inferred, "qname") and inferred.qname() in TERMINATING_FUNCS_QNAMES:
+            # Inference can also yield Uninferable for platform-specific exits.
             return True
         match inferred:
             case astroid.BoundMethod(_proxied=astroid.UnboundMethod(_proxied=p)):
@@ -2475,8 +2477,10 @@ def is_terminating_func(node: nodes.Call) -> bool:
                 # See #9751
             )
         ):
-            return True
-    return False
+            has_annotated_terminator = True
+        else:
+            has_other_target = True
+    return has_annotated_terminator and not has_other_target
 
 
 def _is_deferred_in_generator_expression(node: nodes.NodeNG) -> bool:

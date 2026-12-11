@@ -1,0 +1,4 @@
+Fix a false positive for ``unreachable`` when a dynamically loaded function
+can return normally but its fallback is annotated as ``NoReturn``.
+
+Closes #10761
