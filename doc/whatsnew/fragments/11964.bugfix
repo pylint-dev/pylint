@@ -1,0 +1,3 @@
+Fix a crash in ``attribute-defined-outside-init`` when Astroid cannot infer a defining method such as ``setUp`` while looking it up through the class's metaclass.
+
+Closes #11964
