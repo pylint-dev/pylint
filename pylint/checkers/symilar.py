@@ -331,6 +331,7 @@ class Symilar:
         ignore_docstrings: bool = False,
         ignore_imports: bool = False,
         ignore_signatures: bool = False,
+        scan_self: bool = False,
     ) -> None:
         # If we run in pylint mode we link the namespace objects
         if isinstance(self, BaseChecker):
@@ -343,6 +344,7 @@ class Symilar:
         self.namespace.ignore_docstrings = ignore_docstrings
         self.namespace.ignore_imports = ignore_imports
         self.namespace.ignore_signatures = ignore_signatures
+        self.scan_self = scan_self
         self.linesets: list[LineSet] = []
 
     def append_stream(
@@ -441,7 +443,11 @@ class Symilar:
         report: str = ""
         duplicated_line_number: int = 0
         for number, couples in similarities:
-            report += f"\n{number} similar lines in {_count_files(couples)} files\n"
+            file_count = _count_files(couples)
+            report += (
+                f"\n{number} similar lines in {file_count} "
+                f"{'file' if file_count == 1 else 'files'}\n"
+            )
             couples_l = sorted(couples)
             line_set = start_line = end_line = None
             for line_set, start_line, end_line in couples_l:
@@ -478,6 +484,8 @@ class Symilar:
         successive lines required.
         """
         common_hashes = hashes1.hash_to_index.keys() & hashes2.hash_to_index.keys()
+        same_file = lineset1 is lineset2
+        min_lines = self.namespace.min_similarity_lines
 
         # all_couples is a dict that links the couple of indices in both linesets that mark the beginning of
         # successive common lines, to the corresponding starting and ending number lines in both files
@@ -493,23 +501,42 @@ class Symilar:
             # quadratic (e.g. 4000 x 22000 = 88M pairs for repeated data
             # lines).  Fall back to aligned pairing which is O(min(N, M))
             # and still lets remove_successive coalesce consecutive matches.
-            if len(indices_1) * len(indices_2) > _HASH_BUCKET_PRODUCT_LIMIT:
-                pairs: Iterable[tuple[Index, Index]] = zip(indices_1, indices_2)
+            if same_file:
+                if len(indices_1) < 2:
+                    continue
+                if len(indices_1) * len(indices_2) > _HASH_BUCKET_PRODUCT_LIMIT:
+                    pairs: Iterable[tuple[Index, Index]] = itertools.pairwise(indices_1)
+                else:
+                    pairs = (
+                        (indices_1[i], indices_1[j])
+                        for i in range(len(indices_1))
+                        for j in range(i + 1, len(indices_1))
+                    )
+            elif len(indices_1) * len(indices_2) > _HASH_BUCKET_PRODUCT_LIMIT:
+                pairs = zip(indices_1, indices_2)
             else:
                 pairs = itertools.product(indices_1, indices_2)
 
             for index_1, index_2 in pairs:
+                if same_file and index_2 - index_1 < min_lines:
+                    continue
                 all_couples[LineSetStartCouple(index_1, index_2)] = (
                     CplSuccessiveLinesLimits(
                         copy.copy(hashes1.index_to_lines[index_1]),
                         copy.copy(hashes2.index_to_lines[index_2]),
-                        effective_cmn_lines_nb=self.namespace.min_similarity_lines,
+                        effective_cmn_lines_nb=min_lines,
                     )
                 )
 
         remove_successive(all_couples)
 
         for cml_stripped_l, cmn_l in all_couples.items():
+            if same_file and (
+                cmn_l.first_file.start < cmn_l.second_file.end
+                and cmn_l.second_file.start < cmn_l.first_file.end
+            ):
+                continue
+
             start_index_1 = cml_stripped_l.fst_lineset_index
             start_index_2 = cml_stripped_l.snd_lineset_index
 
@@ -521,7 +548,7 @@ class Symilar:
                 cmn_l.effective_cmn_lines_nb,
             )
 
-            if eff_cmn_nb > self.namespace.min_similarity_lines:
+            if eff_cmn_nb > min_lines:
                 yield Commonality(
                     cmn_lines_nb=cmn_l.effective_cmn_lines_nb,
                     fst_lset=lineset1,
@@ -540,8 +567,9 @@ class Symilar:
         # Cache hash_lineset results: each lineset is compared against every
         # other, so without caching it gets hashed (N-1) times.
         cache: dict[int, LineSetHashResult] = {}
-        for idx, lineset1 in enumerate(self.linesets[:-1]):
-            for lineset2 in self.linesets[idx + 1 :]:
+        for idx, lineset1 in enumerate(self.linesets):
+            start_idx = idx if self.scan_self else idx + 1
+            for lineset2 in self.linesets[start_idx:]:
                 key1 = id(lineset1)
                 if key1 not in cache:
                     cache[key1] = hash_lineset(lineset1, min_lines)
@@ -786,6 +814,7 @@ class SimilaritiesChecker(BaseRawFileChecker, Symilar):
     IGNORE_DOCSTRINGS_HELP = "Docstrings are removed from the similarity computation"
     IGNORE_IMPORTS_HELP = "Imports are removed from the similarity computation"
     IGNORE_SIGNATURES_HELP = "Signatures are removed from the similarity computation"
+    SCAN_SELF_HELP = "Each file is also compared with itself to find duplicate code"
     # for available dict keys/values see the option parser 'add_option' method
     options: Options = (
         (
@@ -833,6 +862,15 @@ class SimilaritiesChecker(BaseRawFileChecker, Symilar):
                 "help": IGNORE_SIGNATURES_HELP,
             },
         ),
+        (
+            "scan-self",
+            {
+                "default": False,
+                "type": "yn",
+                "metavar": "<y or n>",
+                "help": SCAN_SELF_HELP,
+            },
+        ),
     )
     reports = (("RP0801", "Duplication", report_similarities),)
 
@@ -845,11 +883,13 @@ class SimilaritiesChecker(BaseRawFileChecker, Symilar):
             ignore_docstrings=self.linter.config.ignore_docstrings,
             ignore_imports=self.linter.config.ignore_imports,
             ignore_signatures=self.linter.config.ignore_signatures,
+            scan_self=self.linter.config.scan_self,
         )
 
     def open(self) -> None:
         """Init the checkers: reset linesets and statistics information."""
         self.linesets = []
+        self.scan_self = self.linter.config.scan_self
         self.linter.stats.reset_duplicated_lines()
 
     def process_module(self, node: nodes.Module) -> None:
@@ -954,6 +994,11 @@ def Run(argv: Sequence[str] | None = None) -> NoReturn:
         action="store_true",
         help=SimilaritiesChecker.IGNORE_SIGNATURES_HELP,
     )
+    parser.add_argument(
+        "--scan-self",
+        action="store_true",
+        help=SimilaritiesChecker.SCAN_SELF_HELP,
+    )
     parsed_args = parser.parse_args(args=argv)
     similar_runner = Symilar(
         min_lines=parsed_args.duplicates,
@@ -961,6 +1006,7 @@ def Run(argv: Sequence[str] | None = None) -> NoReturn:
         ignore_docstrings=parsed_args.ignore_docstrings,
         ignore_imports=parsed_args.ignore_imports,
         ignore_signatures=parsed_args.ignore_signatures,
+        scan_self=parsed_args.scan_self,
     )
     for filename in parsed_args.files:
         with open(filename, encoding="utf-8") as stream:
