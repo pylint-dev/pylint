@@ -1902,6 +1902,11 @@ accessed. Python regular expressions are accepted.",
         # Look for index operations where the parent is a sequence type.
         # If the types can be determined, only allow indices to be int,
         # slice or instances with __index__.
+        if self._postponed_evaluation_enabled and is_node_in_type_annotation_context(
+            subscript
+        ):
+            return None
+
         parent_type = safe_infer(subscript.value)
         if not (
             isinstance(parent_type, (nodes.ClassDef, astroid.Instance))
