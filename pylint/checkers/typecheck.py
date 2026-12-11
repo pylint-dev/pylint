@@ -887,6 +887,13 @@ def _is_invalid_isinstance_type(arg: nodes.NodeNG) -> bool:
             _is_invalid_isinstance_type(elt) and not is_none(elt)
             for elt in (arg.left, arg.right)
         )
+    if isinstance(arg, nodes.Subscript):
+        # Parameterized generics like ``list[int]`` raise a TypeError, but astroid
+        # infers them to the plain class, so look at the subscripted value instead.
+        # ``typing.Union`` is a class on Python 3.14+ and ``Union[int, str]`` is valid.
+        value = utils.safe_infer(arg.value)
+        if isinstance(value, nodes.ClassDef) and value.qname() != "typing.Union":
+            return True
     match inferred := utils.safe_infer(arg):
         case _ if not inferred:
             # Cannot infer it so skip it.
