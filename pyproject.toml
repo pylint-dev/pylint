@@ -44,7 +44,6 @@ dependencies = [
   "dill>=0.3.6",
   "dill>=0.3.7; python_version>='3.12'",
   "isort>=5,!=5.13,<10",
-  "mccabe>=0.6,<0.8",
   "platformdirs>=2.2",
   "tomlkit>=0.10.1",
 ]
@@ -188,7 +187,7 @@ lint.pydocstyle.convention = "pep257"
 [tool.isort]
 profile = "black"
 extra_standard_library = [ "_string" ]
-known_third_party = [ "astroid", "isort", "mccabe", "platformdirs", "pytest", "six", "sphinx", "toml" ]
+known_third_party = [ "astroid", "isort", "platformdirs", "pytest", "six", "sphinx", "toml" ]
 src_paths = [ "pylint" ]
 skip_glob = [
   "astroid/**",
@@ -244,7 +243,6 @@ module = [
   "dill",
   "enchant.*",
   "git.*",
-  "mccabe",
   "pytest",
   "pytest_codspeed",
   "pytest_remaster.*",

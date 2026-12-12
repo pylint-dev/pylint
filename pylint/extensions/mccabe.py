@@ -6,12 +6,10 @@
 
 from __future__ import annotations
 
-from collections.abc import Sequence
-from typing import TYPE_CHECKING, Any, TypeAlias, TypeVar
+from collections.abc import Iterator
+from typing import TYPE_CHECKING
 
 from astroid import nodes
-from mccabe import PathGraph as Mccabe_PathGraph
-from mccabe import PathGraphingAstVisitor as Mccabe_PathGraphingAstVisitor
 
 from pylint import checkers
 from pylint.checkers.utils import only_required_for_messages
@@ -20,157 +18,71 @@ from pylint.interfaces import HIGH
 if TYPE_CHECKING:
     from pylint.lint import PyLinter
 
-_StatementNodes: TypeAlias = (
-    nodes.Assert
-    | nodes.Assign
-    | nodes.AugAssign
-    | nodes.Delete
-    | nodes.Raise
-    | nodes.Yield
-    | nodes.Import
-    | nodes.Call
-    | nodes.Subscript
-    | nodes.Pass
-    | nodes.Continue
-    | nodes.Break
-    | nodes.Global
-    | nodes.Return
-    | nodes.Expr
-    | nodes.Await
-)
-
-_SubGraphNodes: TypeAlias = nodes.If | nodes.Try | nodes.For | nodes.While | nodes.Match
-_AppendableNodeT = TypeVar(
-    "_AppendableNodeT", bound=_StatementNodes | nodes.While | nodes.FunctionDef
-)
+# Exact types, so that a simple statement is discarded with a single lookup.
+_BRANCHES = frozenset({nodes.If, nodes.For, nodes.AsyncFor, nodes.While})
+_TRIES = frozenset({nodes.Try, nodes.TryStar})
+_FUNCTIONS = frozenset({nodes.FunctionDef, nodes.AsyncFunctionDef})
+_TRANSPARENT = frozenset({nodes.ClassDef, nodes.With, nodes.AsyncWith})
+_COMPOUND = _BRANCHES | _TRIES | _FUNCTIONS | _TRANSPARENT | {nodes.Match}
 
 
-class PathGraph(Mccabe_PathGraph):  # type: ignore[misc]
-    def __init__(self, node: _SubGraphNodes | nodes.FunctionDef):
-        super().__init__(name="", entity="", lineno=1)
-        self.root = node
+def _is_irrefutable(pattern: nodes.Pattern) -> bool:
+    """Whether the pattern always matches: a wildcard, a capture name, or an
+    as-pattern or or-pattern ending with one.
+    """
+    if isinstance(pattern, nodes.MatchAs):
+        return pattern.pattern is None or _is_irrefutable(pattern.pattern)
+    if isinstance(pattern, nodes.MatchOr):
+        return _is_irrefutable(pattern.patterns[-1])
+    return False
 
 
-class PathGraphingAstVisitor(Mccabe_PathGraphingAstVisitor):  # type: ignore[misc]
-    def __init__(self) -> None:
-        super().__init__()
-        self._bottom_counter = 0
-        self.graph: PathGraph | None = None
+def _decision_points(body: list[nodes.NodeNG]) -> int:
+    """Count the decision points of some statements, nested ones included.
 
-    def default(self, node: nodes.NodeNG, *args: Any) -> None:
-        for child in node.get_children():
-            self.dispatch(child, *args)
+    The McCabe rating of a piece of code is this count plus one. Expressions
+    are never visited, only statements can hold a decision point.
+    """
+    count = 0
+    for node in body:
+        node_type = type(node)
+        if node_type not in _COMPOUND:
+            continue
+        if node_type in _BRANCHES:
+            count += 1 + _decision_points(node.orelse)
+        elif node_type in _TRIES:
+            # The body of a 'finally' is not rated.
+            count += 1 + len(node.handlers) + _decision_points(node.orelse)
+            for handler in node.handlers:
+                count += _decision_points(handler.body)
+        elif node_type is nodes.Match:
+            # An irrefutable last case is the 'else' of the match.
+            last_case = node.cases[-1]
+            count += len(node.cases) - (
+                last_case.guard is None and _is_irrefutable(last_case.pattern)
+            )
+            for case in node.cases:
+                count += _decision_points(case.body)
+            continue
+        elif node_type in _FUNCTIONS:
+            # A nested function is either called or not.
+            count += 1
+        count += _decision_points(node.body)
+    return count
 
-    def dispatch(self, node: nodes.NodeNG, *args: Any) -> Any:
-        self.node = node
-        klass = node.__class__
-        meth = self._cache.get(klass)
-        if meth is None:
-            class_name = klass.__name__
-            meth = getattr(self.visitor, "visit" + class_name, self.default)
-            self._cache[klass] = meth
-        return meth(node, *args)
 
-    def visitFunctionDef(self, node: nodes.FunctionDef) -> None:
-        if self.graph is not None:
-            # closure
-            pathnode = self._append_node(node)
-            self.tail = pathnode
-            self.dispatch_list(node.body)
-            bottom = f"{self._bottom_counter}"
-            self._bottom_counter += 1
-            self.graph.connect(self.tail, bottom)
-            self.graph.connect(node, bottom)
-            self.tail = bottom
-        else:
-            self.graph = PathGraph(node)
-            self.tail = node
-            self.dispatch_list(node.body)
-            self.graphs[f"{self.classname}{node.name}"] = self.graph
-            self.reset()
-
-    visitAsyncFunctionDef = visitFunctionDef
-
-    def visitSimpleStatement(self, node: _StatementNodes) -> None:
-        self._append_node(node)
-
-    visitAssert = visitAssign = visitAugAssign = visitDelete = visitRaise = (
-        visitYield
-    ) = visitImport = visitCall = visitSubscript = visitPass = visitContinue = (
-        visitBreak
-    ) = visitGlobal = visitReturn = visitExpr = visitAwait = visitSimpleStatement
-
-    def visitWith(self, node: nodes.With) -> None:
-        self._append_node(node)
-        self.dispatch_list(node.body)
-
-    visitAsyncWith = visitWith
-
-    def visitMatch(self, node: nodes.Match) -> None:
-        self._subgraph(node, f"match_{id(node)}", node.cases)
-
-    def _append_node(self, node: _AppendableNodeT) -> _AppendableNodeT | None:
-        if not (self.tail and self.graph):
-            return None
-        self.graph.connect(self.tail, node)
-        self.tail = node
-        return node
-
-    def _subgraph(
-        self,
-        node: _SubGraphNodes,
-        name: str,
-        extra_blocks: Sequence[nodes.ExceptHandler | nodes.MatchCase] = (),
-    ) -> None:
-        """Create the subgraphs representing any `if`, `for` or `match` statements."""
-        if self.graph is None:
-            # global loop
-            self.graph = PathGraph(node)
-            self._subgraph_parse(node, node, extra_blocks)
-            self.graphs[f"{self.classname}{name}"] = self.graph
-            self.reset()
-        else:
-            self._append_node(node)
-            self._subgraph_parse(node, node, extra_blocks)
-
-    def _subgraph_parse(
-        self,
-        node: _SubGraphNodes,
-        pathnode: _SubGraphNodes,
-        extra_blocks: Sequence[nodes.ExceptHandler | nodes.MatchCase],
-    ) -> None:
-        """Parse `match`/`case` blocks, or the body and `else` block of `if`/`for`
-        statements.
-        """
-        loose_ends = []
-        if isinstance(node, nodes.Match):
-            for case in extra_blocks:
-                if isinstance(case, nodes.MatchCase):
-                    self.tail = node
-                    self.dispatch_list(case.body)
-                    loose_ends.append(self.tail)
-            loose_ends.append(node)
-        else:
-            self.tail = node
-            self.dispatch_list(node.body)
-            loose_ends.append(self.tail)
-            for extra in extra_blocks:
-                self.tail = node
-                self.dispatch_list(extra.body)
-                loose_ends.append(self.tail)
-            if node.orelse:
-                self.tail = node
-                self.dispatch_list(node.orelse)
-                loose_ends.append(self.tail)
-            else:
-                loose_ends.append(node)
-
-        if node and self.graph:
-            bottom = f"{self._bottom_counter}"
-            self._bottom_counter += 1
-            for end in loose_ends:
-                self.graph.connect(end, bottom)
-            self.tail = bottom
+def _ratings(body: list[nodes.NodeNG]) -> Iterator[tuple[nodes.NodeNG, int]]:
+    """Yield the McCabe rating of each function and of each compound statement
+    that is not in a function.
+    """
+    for node in body:
+        node_type = type(node)
+        if node_type in _FUNCTIONS:
+            yield node, 1 + _decision_points(node.body)
+        elif node_type in _TRANSPARENT:
+            yield from _ratings(node.body)
+        elif node_type in _COMPOUND:
+            yield node, 1 + _decision_points([node])
 
 
 class McCabeMethodChecker(checkers.BaseChecker):
@@ -205,20 +117,19 @@ class McCabeMethodChecker(checkers.BaseChecker):
         """Visit an nodes.Module node to check too complex rating and
         add message if is greater than max_complexity stored from options.
         """
-        visitor = PathGraphingAstVisitor()
-        for child in node.body:
-            visitor.preorder(child, visitor)
-        for graph in visitor.graphs.values():
-            complexity = graph.complexity()
-            node = graph.root
-            if hasattr(node, "name"):
-                node_name = f"'{node.name}'"
-            else:
-                node_name = f"This '{node.__class__.__name__.lower()}'"
-            if complexity <= self.linter.config.max_complexity:
+        max_complexity = self.linter.config.max_complexity
+        for checked_node, complexity in _ratings(node.body):
+            if complexity <= max_complexity:
                 continue
+            if isinstance(checked_node, nodes.FunctionDef):
+                node_name = f"'{checked_node.name}'"
+            else:
+                node_name = f"This '{checked_node.__class__.__name__.lower()}'"
             self.add_message(
-                "too-complex", node=node, confidence=HIGH, args=(node_name, complexity)
+                "too-complex",
+                node=checked_node,
+                confidence=HIGH,
+                args=(node_name, complexity),
             )
 
 
