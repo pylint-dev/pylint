@@ -67,6 +67,10 @@ def test_get_annotation_annassign(assign: str, label: str) -> None:
         ("def __init__(self, x: Optional[str]):         self.x = x", "Optional[str]"),
         ("def __init__(self, x: Optional[str] = None):  self.x = x", "Optional[str]"),
         ("def __init__(self, x: Optional[str] = 'str'): self.x = x", "Optional[str]"),
+        ("def __init__(self, x: str, /):                  self.x = x", "str"),
+        ("def __init__(self, x: str = None, /):           self.x = x", "Optional[str]"),
+        ("def __init__(self, *, x: str):                  self.x = x", "str"),
+        ("def __init__(self, *, x: str = None):           self.x = x", "Optional[str]"),
     ],
 )
 def test_get_annotation_assignattr(init_method: str, label: str) -> None:
@@ -162,3 +166,24 @@ def test_infer_node_4() -> None:
     inferred = infer_node(instance_attr).pop()
     assert isinstance(inferred, nodes.Subscript)
     assert inferred.name == "Optional[int]"
+
+
+def test_infer_node_posonly_and_kwonly_init_params() -> None:
+    node = astroid.extract_node("""
+        class Engine:
+            pass
+
+        class Wheel:
+            pass
+
+        class Car:
+            def __init__(self, engine: Engine, /, *, wheel: Wheel) -> None:
+                self.engine = engine
+                self.wheel = wheel
+        """)
+    engine_inferred = infer_node(node.instance_attrs["engine"][0]).pop()
+    wheel_inferred = infer_node(node.instance_attrs["wheel"][0]).pop()
+    assert isinstance(engine_inferred, nodes.ClassDef)
+    assert engine_inferred.name == "Engine"
+    assert isinstance(wheel_inferred, nodes.ClassDef)
+    assert wheel_inferred.name == "Wheel"

@@ -4,6 +4,7 @@
 
 from __future__ import annotations
 
+import astroid
 import pytest
 from astroid import nodes
 
@@ -53,6 +54,30 @@ def test_method_arguments_none() -> None:
     func.postinit(args, body=None)
     parsed_args = Printer._get_method_arguments(func)
     assert parsed_args == []
+
+
+@pytest.mark.parametrize(
+    "code, expected",
+    [
+        ("class A:\n    def f(self, /, url: str) -> None: pass", ["url: str"]),
+        ("class A:\n    def f(self, a: int, b, /) -> None: pass", ["a: int", "b"]),
+        (
+            "class A:\n    def f(self, a: int, /, b: str, *, flag: bool) -> None: pass",
+            ["a: int", "b: str", "flag: bool"],
+        ),
+        (
+            "class A:\n    @staticmethod\n    def f(a: int, /, *, flag: bool) -> None: pass",
+            ["a: int", "flag: bool"],
+        ),
+        ("class A:\n    def f(*, flag: bool) -> None: pass", ["flag: bool"]),
+    ],
+)
+def test_method_arguments_posonly_and_kwonly(code: str, expected: list[str]) -> None:
+    cls = astroid.extract_node(code)
+    assert isinstance(cls, nodes.ClassDef)
+    method = cls.body[0]
+    assert isinstance(method, nodes.FunctionDef)
+    assert Printer._get_method_arguments(method) == expected
 
 
 class TestPlantUmlPrinter:
