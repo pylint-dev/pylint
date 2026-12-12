@@ -1,0 +1,3 @@
+Fix crashes in ``no-member``, ``not-an-iterable``, ``missing-format-attribute``,
+``assigning-non-slot`` and the match statement checker when an attribute lookup
+through a metaclass hits an attribute that Astroid cannot infer.
