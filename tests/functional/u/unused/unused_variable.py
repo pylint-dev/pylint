@@ -227,3 +227,110 @@ def test_regression_8595():
             compute()
         except Exception as e:  # [unused-variable]
             pass
+
+
+def read_in_first_branch(greater):
+    data = [1, 2]
+    if greater:
+        index = 1
+        data = [data[index]]
+    else:
+        index = 0  # [unused-variable]
+    return data
+
+
+def read_in_second_branch(flag):
+    if flag:
+        value = 1  # [unused-variable]
+    else:
+        value = 2
+        print(value)
+
+
+def read_after_branches(flag):
+    if flag:
+        value = 1
+        print(value)
+    else:
+        value = 2
+    return value
+
+
+def read_in_both_branches(flag):
+    if flag:
+        value = 1
+        print(value)
+    else:
+        value = 2
+        print(value)
+
+
+def read_in_closure(flag):
+    if flag:
+        value = 1
+        print(value)
+    else:
+        value = 2
+    return lambda: value
+
+
+def read_on_later_iteration(flags):
+    for flag in [False, *flags]:
+        if flag:
+            print(value)
+            value = 1
+        else:
+            value = 2
+
+
+def read_with_vars(flag):
+    if flag:
+        value = 1
+        print(value)
+    else:
+        value = 2
+    return vars()["value"]
+
+
+def read_with_eval(flag):
+    if flag:
+        value = 1
+        print(value)
+    else:
+        value = 2
+    return eval("value")  # [eval-used]
+
+
+def read_with_locals(flag):
+    if flag:
+        value = 1
+        print(value)
+    else:
+        value = 2
+    return locals()
+
+
+def read_with_callback(flag, callback):
+    if flag:
+        value = 1
+        callback(value)
+    else:
+        value = 2
+    return value
+
+
+def assignments_in_same_branch(flag):
+    if flag:
+        value = 1
+        print(value)
+        value = 2
+        print(value)
+
+
+def assignments_in_separate_branches(first, second):
+    if first:
+        value = 1
+        print(value)
+    if second:
+        value = 2
+        print(value)

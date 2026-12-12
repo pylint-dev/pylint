@@ -1,0 +1,4 @@
+Report ``unused-variable`` when a local is assigned in both arms of a
+function-level ``if`` but read only in the other arm.
+
+Refs #3297
