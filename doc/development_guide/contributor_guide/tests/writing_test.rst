@@ -3,7 +3,7 @@
 Writing tests
 =============
 
-Pylint uses three types of tests: unittests, functional tests and primer tests.
+Pylint uses the following types of tests:
 
 - :ref:`unittests <writing_unittests>` can be found in ``pylint/tests``. Unless you're working on pylint's
   internal you're probably not going to have to write any.
@@ -11,6 +11,8 @@ Pylint uses three types of tests: unittests, functional tests and primer tests.
   mainly used to test whether Pylint emits the correct messages.
 - :ref:`Configuration's functional tests <writing_config_functional_tests>`  can be found in the
   ``pylint/tests/config/functional``. They are used to test Pylint's configuration loading.
+- :ref:`Pyreverse functional tests <writing_pyreverse_functional_tests>` can be found in
+  ``pylint/tests/pyreverse/functional``. They are used to test the diagrams that Pyreverse generates.
 - :ref:`Primer tests <primer_tests>` you can suggest a new external repository to check but there's nothing to do
   most of the time.
 
@@ -124,13 +126,14 @@ on the current output by appending ``--update-functional-output`` to the command
     python tests/test_functional.py --update-functional-output -k "test_functional[len_checks]"
 
 
+.. _writing_pyreverse_functional_tests:
+
 Pyreverse functional tests
 --------------------------
 
-Each test under ``tests/pyreverse/functional`` is a directory, grouped by feature.
-The directory contains the test's sources, an ``.rc`` file, and the expected output
-files, such as ``.mmd``. The ``.rc`` file and the expected output files use the
-directory's name:
+These tests live in ``tests/pyreverse/functional``. Every test is a directory with
+the Python sources, an ``.rc`` file, and the expected diagrams. The ``.rc`` file and
+the diagrams are named after the directory:
 
 .. code-block:: text
 
@@ -147,20 +150,16 @@ directory's name:
             ├── namespace_inheritance.rc
             └── namespace_inheritance.mmd
 
-- A single-file test uses the Python file with the same base name as the ``.rc``
-  file. Use only a ``[testoptions]`` header when the default options are sufficient.
-- A multi-file test sets ``source=.`` to use the whole directory.
-  An ``__init__.py`` file is optional.
+By default, a test runs Pyreverse on the Python file named after the directory.
+To run it on the whole directory instead, add ``source=.`` to the ``.rc`` file;
+an ``__init__.py`` is not needed. If the defaults are fine, the ``.rc`` file only
+needs a ``[testoptions]`` header.
 
-Each ``.rc`` file defines one test. Python files without their own ``.rc`` file,
-such as helper modules, are not tests.
+Group tests by the diagram feature they check, such as ``inheritance`` or
+``relationships``. Tests for a command-line option go in ``options``, and tests
+for a single issue go in ``regression`` as ``regression_<issue number>``.
 
-Put a new test in the group for the diagram feature it checks, such as
-``inheritance`` or ``relationships``. Put tests for a command-line option in
-``options``, and tests that reproduce one issue in ``regression`` as
-``regression_<issue number>``.
-
-All tests use the same options in the ``.rc`` file's ``[testoptions]`` section:
+The ``[testoptions]`` section supports these options:
 
 .. list-table::
    :header-rows: 1
@@ -169,35 +168,33 @@ All tests use the same options in the ``.rc`` file's ``[testoptions]`` section:
      - Description
      - Default
    * - ``source``
-     - Input file or directory.
-     - Python file with the same base name as the ``.rc`` file
+     - File or directory to run Pyreverse on.
+     - ``<directory name>.py``
    * - ``diagram_type``
-     - Compare ``classes`` or ``packages`` (package dependencies).
+     - Diagram to compare: ``classes`` or ``packages``.
      - ``classes``
    * - ``output_formats``
      - Comma-separated formats, such as ``mmd,dot,puml``.
      - ``mmd``
    * - ``source_roots``
-     - Comma-separated source-root paths.
+     - Comma-separated source roots.
      - None
    * - ``command_line_args``
-     - Additional Pyreverse arguments; quoted values are supported.
+     - Extra Pyreverse arguments.
      - None
    * - ``marker``
-     - ``xfail`` for an expected assertion failure, or ``skip`` to omit the test.
-     - None (must pass)
+     - ``xfail`` or ``skip``.
+     - None
    * - ``reason``
-     - Explanation required when ``marker`` is set.
+     - Why the test is marked. Required with ``marker``.
      - None
 
-Relative ``source`` and ``source_roots`` paths start from the ``.rc`` file's directory.
-Only the selected diagram type's text is compared with expected output.
-To check a package dependency diagram, set ``diagram_type=packages``.
+Relative paths start from the test's directory.
 
-For a known bug, use ``marker=xfail`` and a short ``reason``, ideally with an issue
-number. An unexpected pass fails the suite, so remove the marker when fixed.
+To record a known bug, set ``marker=xfail`` and a ``reason`` with the issue number.
+The test fails once it starts passing, so remove the marker when the bug is fixed.
 
-Run with::
+Run them with::
 
     python -m pytest tests/pyreverse/test_pyreverse_functional.py
 
