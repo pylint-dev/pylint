@@ -73,7 +73,7 @@ def test_super_init_not_called_is_not_raised_in_a_stub(
     tmp_path: Path, suffix: str, expected: list[str]
 ) -> None:
     """A ``.pyi`` ``__init__`` is ``...``, so it cannot call the parent's (#9096)."""
-    path = tmp_path / f"foo{suffix}"
+    path = tmp_path / f"super_init_example{suffix}"
     path.write_text(SUPER_INIT_STUB_CODE, encoding="utf-8")
     run = Run(
         ["--disable=all", "--enable=super-init-not-called", str(path)],
