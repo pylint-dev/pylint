@@ -250,3 +250,16 @@ def make_opener(default_mode):
         return open(FILENAME, mode)
 
     return open_with_unknown_default
+
+
+def read_text_through_a_name(path, *args, **kwargs):
+    """``Path.read_text`` called through a name, not an attribute."""
+    read_text = Path.read_text
+    read_text(path)
+    return read_text(path, *args, **kwargs)
+
+
+def write_text_through_a_name(path, data):
+    """``Path.write_text`` called through a name, not an attribute."""
+    write_text = Path.write_text
+    write_text(path, data)

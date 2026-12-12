@@ -1020,7 +1020,7 @@ class StdlibChecker(DeprecatedMixin, BaseChecker):
             confidence = INFERENCE if mode_from_default else HIGH
             try:
                 if open_module in PATHLIB_MODULE:
-                    match node.func.attrname:
+                    match func_name:
                         case "read_text":
                             encoding_arg = utils.get_argument_from_call(
                                 node, position=0, keyword="encoding"
