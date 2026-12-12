@@ -1655,6 +1655,9 @@ accessed. Python regular expressions are accepted.",
 
         num_positional_args = len(call_site.positional_arguments)
         keyword_args = list(call_site.keyword_arguments.keys())
+        if keyword_args and node.kwargs:
+            deleted = self._deleted_keyword_arguments(node)
+            keyword_args = [key for key in keyword_args if key not in deleted]
         overload_function = is_overload_stub(called)
 
         # Determine if we don't have a context for our call and we use variadics.
@@ -1839,6 +1842,35 @@ accessed. Python regular expressions are accepted.",
                     args=(name, callable_name),
                     confidence=INFERENCE,
                 )
+
+    @staticmethod
+    def _deleted_keyword_arguments(node: nodes.Call) -> set[str]:
+        """Find keys deleted just before a direct call of the form f(**mapping)."""
+        if not isinstance(node.parent, (nodes.Expr, nodes.Assign, nodes.Return)):
+            return set()
+        if node.args or not isinstance(node.func, nodes.Name):
+            return set()
+        match node.keywords:
+            case [nodes.Keyword(arg=None, value=nodes.Name(name=name))]:
+                previous = node.parent.previous_sibling()
+            case _:
+                return set()
+
+        deleted: set[str] = set()
+        while isinstance(previous, nodes.Delete):
+            for target in reversed(previous.targets):
+                match target:
+                    case nodes.Subscript(
+                        value=nodes.Name(name=mapping),
+                        slice=nodes.Const(value=str() as key),
+                    ):
+                        if mapping != name:
+                            return deleted
+                        deleted.add(key)
+                    case _:
+                        return deleted
+            previous = previous.previous_sibling()
+        return deleted
 
     @staticmethod
     def _keyword_argument_is_in_all_decorator_returns(
