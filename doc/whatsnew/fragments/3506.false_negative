@@ -1,0 +1,4 @@
+Report ``used-before-assignment`` when a comprehension reads an iteration variable
+in a condition or iterable before the corresponding ``for`` clause binds it.
+
+Closes #3506
