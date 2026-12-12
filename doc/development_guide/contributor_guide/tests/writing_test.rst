@@ -127,16 +127,19 @@ on the current output by appending ``--update-functional-output`` to the command
 Pyreverse functional tests
 --------------------------
 
-Each ``.rc`` file under ``tests/pyreverse/functional`` defines one test. The
-expected output files, such as ``.mmd``, share the base name of the ``.rc`` file:
+Each test under ``tests/pyreverse/functional`` is a directory, grouped by feature.
+The directory contains the test's sources, an ``.rc`` file, and the expected output
+files, such as ``.mmd``. The ``.rc`` file and the expected output files use the
+directory's name:
 
 .. code-block:: text
 
     tests/pyreverse/functional/
     └── inheritance/
-        ├── simple_inheritance.py
-        ├── simple_inheritance.rc
-        ├── simple_inheritance.mmd
+        ├── simple_inheritance/
+        │   ├── simple_inheritance.py
+        │   ├── simple_inheritance.rc
+        │   └── simple_inheritance.mmd
         └── namespace_inheritance/
             ├── child.py
             ├── parents/
@@ -146,10 +149,11 @@ expected output files, such as ``.mmd``, share the base name of the ``.rc`` file
 
 - A single-file test uses the Python file with the same base name as the ``.rc``
   file. Use only a ``[testoptions]`` header when the default options are sufficient.
-- A multi-file test sets ``source=.`` to use the directory of its ``.rc`` file.
+- A multi-file test sets ``source=.`` to use the whole directory.
   An ``__init__.py`` file is optional.
 
-Python files without their own ``.rc`` file, such as helper modules, are not tests.
+Each ``.rc`` file defines one test. Python files without their own ``.rc`` file,
+such as helper modules, are not tests.
 
 All tests use the same options in the ``.rc`` file's ``[testoptions]`` section:
 

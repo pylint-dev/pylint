@@ -38,10 +38,8 @@ def _test_marks(marker: str, reason: str) -> tuple[pytest.MarkDecorator, ...]:
     [
         pytest.param(
             testfile,
-            # Base names can repeat across directories, so use the relative path.
-            id=testfile.config_file.relative_to(FUNCTIONAL_DIR)
-            .with_suffix("")
-            .as_posix(),
+            # Each test has its own directory; its relative path is a unique ID.
+            id=testfile.config_file.parent.relative_to(FUNCTIONAL_DIR).as_posix(),
             marks=_test_marks(testfile.options["marker"], testfile.options["reason"]),
         )
         for testfile in get_functional_test_files(FUNCTIONAL_DIR)
