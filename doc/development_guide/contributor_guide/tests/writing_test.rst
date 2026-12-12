@@ -133,11 +133,10 @@ expected output files, such as ``.mmd``, share the base name of the ``.rc`` file
 .. code-block:: text
 
     tests/pyreverse/functional/
-    ├── inheritance/
-    │   ├── simple_inheritance.py
-    │   ├── simple_inheritance.rc
-    │   └── simple_inheritance.mmd
-    └── packages/
+    └── inheritance/
+        ├── simple_inheritance.py
+        ├── simple_inheritance.rc
+        ├── simple_inheritance.mmd
         └── namespace_inheritance/
             ├── child.py
             ├── parents/

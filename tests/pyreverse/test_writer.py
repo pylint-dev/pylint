@@ -123,7 +123,7 @@ def setup_type_check_imports_dot(
     writer = DiagramWriter(default_config)
     project = get_project(
         os.path.join(
-            os.path.dirname(__file__), "functional", "packages", "type_check_imports"
+            os.path.dirname(__file__), "functional", "imports", "type_check_imports"
         ),
         name="type_check_imports",
     )
