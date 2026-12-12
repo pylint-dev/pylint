@@ -1231,12 +1231,16 @@ accessed. Python regular expressions are accepted.",
             # other inferred owners). Enums are excluded: their ``__getattr__``
             # lives on the metaclass and isn't invoked for member access, so
             # they must still be checked (see issue #2565).
-            if (
-                isinstance(owner, (astroid.Instance, nodes.ClassDef))
-                and owner.has_dynamic_getattr()
-                and not _is_enum_owner(owner)
+            if isinstance(owner, (astroid.Instance, nodes.ClassDef)) and (
+                not _is_enum_owner(owner)
             ):
-                return
+                try:
+                    if owner.has_dynamic_getattr():
+                        return
+                except astroid.InferenceError:
+                    # The __getattr__ lookup through the metaclass failed,
+                    # so the attribute may exist at runtime.
+                    return
 
             qualname = f"{owner.pytype()}.{node.attrname}"
             if any(
