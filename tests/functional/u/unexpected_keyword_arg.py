@@ -316,3 +316,56 @@ def decorated_by_uninferable_or_non_param(junk=None):
 
 
 decorated_by_uninferable_or_non_param(internal_arg=2)  # [unexpected-keyword-arg]
+
+
+def renamed_argument(arg):
+    return arg
+
+
+options = {"old": 1}
+options["arg"] = options["old"]
+del options["old"]
+renamed_argument(**options)
+
+options = {"old": 1, "other": 2}
+del options["old"]
+renamed_argument(**options)  # [unexpected-keyword-arg]
+
+options = {"old": 1}
+del options["old"]
+options["old"] = 2
+renamed_argument(**options)  # [unexpected-keyword-arg]
+
+other_options = {"old": 1}
+del other_options["old"]
+renamed_argument(**options)  # [unexpected-keyword-arg]
+
+del options["old"]
+renamed_argument(**options, old=2)  # [unexpected-keyword-arg]
+
+renamed_argument(**{"arg": 1, "old": 2})  # [unexpected-keyword-arg]
+
+deferred = {"old": 1}
+del deferred["old"]
+callbacks = [lambda: renamed_argument(**deferred)]  # [unexpected-keyword-arg]
+deferred["old"] = 2
+
+options = {"old": 1, "extra": 2, "arg": 3, "obsolete": 4}
+del options["old"]
+del options["obsolete"], options["extra"]
+renamed_argument(**options)
+
+options = {"arg": 1, "old": 2}
+del options["old"]
+while renamed_argument(**options):  # [unexpected-keyword-arg]
+    options["old"] = 2
+
+options = {"old": 1}
+del options["old"]
+renamed_argument(options.setdefault("old", 2), **options)  # [unexpected-keyword-arg]
+
+options = {"arg": 1, "old": 2}
+items = [1]
+del options["old"]
+del items[options.setdefault("old", 0)]
+renamed_argument(**options)  # [unexpected-keyword-arg]

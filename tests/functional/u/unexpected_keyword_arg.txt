@@ -9,3 +9,12 @@ unexpected-keyword-arg:265:0:265:38::Unexpected keyword argument 'internal_arg' 
 unexpected-keyword-arg:277:0:277:47::Unexpected keyword argument 'internal_arg' in function call:UNDEFINED
 unexpected-keyword-arg:304:0:304:49::Unexpected keyword argument 'internal_arg' in function call:UNDEFINED
 unexpected-keyword-arg:318:0:318:53::Unexpected keyword argument 'internal_arg' in function call:UNDEFINED
+unexpected-keyword-arg:332:0:332:27::Unexpected keyword argument 'other' in function call:UNDEFINED
+unexpected-keyword-arg:337:0:337:27::Unexpected keyword argument 'old' in function call:UNDEFINED
+unexpected-keyword-arg:341:0:341:27::Unexpected keyword argument 'old' in function call:UNDEFINED
+unexpected-keyword-arg:344:0:344:34::Unexpected keyword argument 'old' in function call:UNDEFINED
+unexpected-keyword-arg:346:0:346:40::Unexpected keyword argument 'old' in function call:UNDEFINED
+unexpected-keyword-arg:350:21:350:49:<lambda>:Unexpected keyword argument 'old' in function call:UNDEFINED
+unexpected-keyword-arg:360:6:360:33::Unexpected keyword argument 'old' in function call:UNDEFINED
+unexpected-keyword-arg:365:0:365:57::Unexpected keyword argument 'old' in function call:UNDEFINED
+unexpected-keyword-arg:371:0:371:27::Unexpected keyword argument 'old' in function call:UNDEFINED

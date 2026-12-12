@@ -1,0 +1,4 @@
+Fix a false positive for ``unexpected-keyword-arg`` when a key is deleted
+immediately before unpacking a dictionary into a call.
+
+Closes #7293
