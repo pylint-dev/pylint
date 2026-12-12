@@ -31,3 +31,6 @@ redefined-outer-name:153:8:154:26:func4:Redefining name 'error' from outer scope
 unused-variable:161:4:162:12:main:Unused variable 'e':UNDEFINED
 undefined-loop-variable:168:10:168:11:main:Using possibly undefined loop variable 'e':UNDEFINED
 unused-variable:228:8:229:16:test_regression_8595:Unused variable 'e':UNDEFINED
+unused-variable:238:8:238:13:read_in_first_branch:Unused variable 'index':UNDEFINED
+unused-variable:244:8:244:13:read_in_second_branch:Unused variable 'value':UNDEFINED
+eval-used:301:11:301:24:read_with_eval:Use of eval:UNDEFINED

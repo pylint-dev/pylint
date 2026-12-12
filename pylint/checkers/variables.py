@@ -647,6 +647,45 @@ MSGS: dict[str, MessageDefinitionTuple] = {
 }
 
 
+def _unused_branch_assignments(
+    node: nodes.FunctionDef, consumed: Consumption
+) -> Consumption:
+    """Find assignments whose only reads are in the opposite branch."""
+    candidates: Consumption = {}
+    for name in consumed:
+        match node.locals.get(name):
+            case [
+                nodes.AssignName(
+                    parent=nodes.Assign(targets=[_], parent=nodes.If() as branch)
+                ) as left,
+                nodes.AssignName(parent=nodes.Assign(targets=[_])) as right,
+            ] if (
+                branch.parent is node
+                and right.parent.parent is branch
+                and astroid.are_exclusive(left, right)
+            ):
+                candidates[name] = [left, right]
+
+    if candidates:
+        for read in node.nodes_of_class((nodes.Name, nodes.Call)):
+            if isinstance(read, nodes.Call):
+                inferred = utils.safe_infer(read.func)
+                if isinstance(inferred, nodes.FunctionDef) and inferred.qname() in {
+                    "builtins.eval",
+                    "builtins.exec",
+                    "builtins.locals",
+                    "builtins.vars",
+                }:
+                    return {}
+            elif assignments := candidates.get(read.name):
+                candidates[read.name] = [
+                    target
+                    for target in assignments
+                    if astroid.are_exclusive(read, target)
+                ]
+    return {name: targets for name, targets in candidates.items() if len(targets) == 1}
+
+
 class NamesConsumer:
     """A simple class to handle consumed, to consume and scope type info of node locals."""
 
@@ -1850,7 +1889,8 @@ class VariablesChecker(BaseChecker):
             for argument_annotation in node.type_comment_args:
                 self._store_type_annotation_node(argument_annotation)
 
-        not_consumed = self._to_consume.pop().to_consume
+        consumer = self._to_consume.pop()
+        not_consumed = consumer.to_consume
         if not (
             self.linter.is_message_enabled("unused-variable")
             or self.linter.is_message_enabled("possibly-unused-variable")
@@ -1883,6 +1923,8 @@ class VariablesChecker(BaseChecker):
                     for name in utils.find_assigned_names_recursive(generator.target):
                         comprehension_target_names.add(name)
 
+        branch_assignments = _unused_branch_assignments(node, consumer.consumed)
+        not_consumed.update(branch_assignments)
         for name, stmts in not_consumed.items():
             self._check_is_unused(
                 name,
@@ -1891,6 +1933,7 @@ class VariablesChecker(BaseChecker):
                 global_names,
                 nonlocal_names,
                 comprehension_target_names,
+                check_locals=name not in branch_assignments,
             )
 
     visit_asyncfunctiondef = visit_functiondef
@@ -3117,6 +3160,8 @@ class VariablesChecker(BaseChecker):
         global_names: set[str],
         nonlocal_names: Iterable[str],
         comprehension_target_names: Iterable[str],
+        *,
+        check_locals: bool,
     ) -> None:
         # Ignore some special names specified by user configuration.
         if self._is_name_ignored(stmt, name):
@@ -3175,7 +3220,7 @@ class VariablesChecker(BaseChecker):
                     qname, asname = import_names
                     name = asname or qname
 
-            if _has_locals_call_after_node(stmt, node.scope()):
+            if check_locals and _has_locals_call_after_node(stmt, node.scope()):
                 message_name = "possibly-unused-variable"
             else:
                 match stmt:
