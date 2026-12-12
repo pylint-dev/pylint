@@ -673,6 +673,7 @@ class NamesConsumer:
         self.consumed = {}
         self.consumed_uncertain = defaultdict(list)
         self.consumed_via_else_continue: dict[str, nodes.NodeNG] = {}
+        self.deletions: dict[str, nodes.DelName] | None = None
 
         self.names_under_always_false_test: set[str] = set()
         self.names_defined_under_one_branch_only: set[str] = set()
@@ -704,6 +705,45 @@ scope_type : {self.scope_type}
             self.to_consume[name] = unconsumed
         else:
             del self.to_consume[name]
+
+    def is_deleted(self, node: nodes.Name) -> bool:
+        """Whether a previous ``del`` left this use without a binding."""
+        if not self.deletions or (deleted := self.deletions.get(node.name)) is None:
+            return False
+        if node.scope() is not self.node:
+            # A nested function can run after the name is rebound.
+            return False
+
+        # Astroid's lookup drops earlier bindings even for conditional deletions.
+        # Only rely on it if the use is in the same suite as the del or nested in it.
+        stmt = deleted.statement()
+        if not any(
+            ancestor.parent is stmt.parent
+            and ancestor in stmt.parent.child_sequence(stmt)
+            for ancestor in node.node_ancestors()
+        ):
+            return False
+
+        # A bare annotation does not rebind the name. Look through it to the
+        # preceding binding, if any.
+        scope, bindings = node.lookup(node.name)
+        while (
+            len(bindings) == 1
+            and isinstance(bindings[0].parent, nodes.AnnAssign)
+            and bindings[0].parent.value is None
+        ):
+            scope, bindings = bindings[0].lookup(node.name)
+
+        # Module and class scopes can fall back to an outer binding, but a
+        # function local must have been rebound in the function itself.
+        if bindings and (self.scope_type != "function" or scope is self.node):
+            return False
+
+        # A function call could have restored the binding in this scope.
+        declaration = nodes.Nonlocal if self.scope_type == "function" else nodes.Global
+        return not any(
+            node.name in decl.names for decl in self.node.nodes_of_class(declaration)
+        )
 
     def restore_for_recheck(self, name: str) -> None:
         """Restore ``name`` so uses outside an exempting scope are rechecked."""
@@ -1974,6 +2014,11 @@ class VariablesChecker(BaseChecker):
 
     def visit_delname(self, node: nodes.DelName) -> None:
         self.visit_name(node)
+        # Deleting a name counts as a use, but invalidates the binding afterwards.
+        consumer = self._to_consume[-1]
+        if consumer.deletions is None:
+            consumer.deletions = {}
+        consumer.deletions[node.name] = node
 
     def visit_name(self, node: nodes.Name | nodes.AssignName | nodes.DelName) -> None:
         """Don't add the 'utils.only_required_for_messages' decorator here!
@@ -2128,9 +2173,17 @@ class VariablesChecker(BaseChecker):
         ) is not None and not exempting_scope.parent_of(node):
             current_consumer.restore_for_recheck(node.name)
 
-        # If the name has already been consumed, only check it's not a loop
-        # variable used outside the loop.
         if node.name in current_consumer.consumed:
+            if (
+                current_consumer.is_deleted(node)
+                and not self._is_unevaluated_annotation(node)
+                and not utils.node_ignores_exception(node, NameError)
+                and not utils.node_ignores_exception(node, UnboundLocalError)
+            ):
+                self.add_message(
+                    "undefined-variable", node=node, args=node.name, confidence=HIGH
+                )
+
             # Avoid the case where there are homonyms inside function scope and
             # comprehension current scope (avoid bug #1731)
             if utils.is_func_decorator(current_consumer.node) or not isinstance(
@@ -2329,6 +2382,14 @@ class VariablesChecker(BaseChecker):
 
         return (VariableVisitConsumerAction.RETURN, found_nodes)
 
+    def _is_unevaluated_annotation(self, node: nodes.Name) -> bool:
+        if (
+            self._postponed_evaluation_enabled
+            and utils.is_node_in_type_annotation_context(node)
+        ) or utils.is_node_in_pep695_type_context(node):
+            return True
+        return self._is_variable_annotation_in_function(node)
+
     def _report_unfound_name_definition(
         self,
         node: nodes.Name,
@@ -2339,14 +2400,9 @@ class VariablesChecker(BaseChecker):
 
         Returns True if an error is reported; otherwise, returns False.
         """
-        if (
-            self._postponed_evaluation_enabled
-            and utils.is_node_in_type_annotation_context(node)
-        ) or utils.is_node_in_pep695_type_context(node):
+        if self._is_unevaluated_annotation(node):
             return False
         if self._is_builtin(node.name):
-            return False
-        if self._is_variable_annotation_in_function(node):
             return False
         if self._has_nonlocal_in_enclosing_frame(
             node, current_consumer.consumed_uncertain.get(node.name, [])
