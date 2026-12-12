@@ -127,20 +127,33 @@ on the current output by appending ``--update-functional-output`` to the command
 Pyreverse functional tests
 --------------------------
 
-Tests under ``tests/pyreverse/functional`` use two input layouts:
+Each ``.rc`` file under ``tests/pyreverse/functional`` defines one test. The
+expected output files, such as ``.mmd``, share the base name of the ``.rc`` file:
 
-- ``class_diagrams``: each Python file is one test.
-- ``packages``: each direct subdirectory is one multi-file test.
+.. code-block:: text
 
-Nested directories belong to their parent test; ``__init__.py`` is optional.
-Test case names starting with ``_`` are ignored, excluding ``__pycache__``.
+    tests/pyreverse/functional/
+    ├── class_diagrams/
+    │   └── inheritance/
+    │       ├── simple_inheritance.py
+    │       ├── simple_inheritance.rc
+    │       └── simple_inheritance.mmd
+    └── packages/
+        └── namespace_inheritance/
+            ├── child.py
+            ├── parents/
+            │   └── parent.py
+            ├── namespace_inheritance.rc
+            └── namespace_inheritance.mmd
 
-Put expected output and required ``.rc`` configuration beside the input file or
-inside the input directory, using the input's name: ``example.mmd`` or
-``example/example.mmd``, and ``example.rc`` or ``example/example.rc``.
-Use only a ``[testoptions]`` header when the default options are sufficient.
+- A single-file test uses the Python file with the same base name as the ``.rc``
+  file. Use only a ``[testoptions]`` header when the default options are sufficient.
+- A multi-file test sets ``source=.`` to use the directory of its ``.rc`` file.
+  An ``__init__.py`` file is optional.
 
-All layouts use the same options in the ``.rc`` file's ``[testoptions]`` section:
+Python files without their own ``.rc`` file, such as helper modules, are not tests.
+
+All tests use the same options in the ``.rc`` file's ``[testoptions]`` section:
 
 .. list-table::
    :header-rows: 1
@@ -148,6 +161,9 @@ All layouts use the same options in the ``.rc`` file's ``[testoptions]`` section
    * - Option
      - Description
      - Default
+   * - ``source``
+     - Input file or directory.
+     - Python file with the same base name as the ``.rc`` file
    * - ``diagram_type``
      - Compare ``classes`` or ``packages`` (package dependencies).
      - ``classes``
@@ -167,7 +183,7 @@ All layouts use the same options in the ``.rc`` file's ``[testoptions]`` section
      - Explanation required when ``marker`` is set.
      - None
 
-Relative source roots start from the input file's parent or the input directory.
+Relative ``source`` and ``source_roots`` paths start from the ``.rc`` file's directory.
 Only the selected diagram type's text is compared with expected output.
 To check a package dependency diagram, set ``diagram_type=packages``.
 

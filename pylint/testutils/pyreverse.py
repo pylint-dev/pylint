@@ -86,8 +86,9 @@ class TestFileOptions(TypedDict):
 
 
 class FunctionalPyreverseTestfile(NamedTuple):
-    """Named tuple containing the source file or directory and test options."""
+    """Named tuple containing a test's config file, source path, and options."""
 
+    config_file: Path
     source: Path
     options: TestFileOptions
 
@@ -95,36 +96,25 @@ class FunctionalPyreverseTestfile(NamedTuple):
 def get_functional_test_files(
     root_directory: Path,
 ) -> list[FunctionalPyreverseTestfile]:
-    """Get all functional test files from the given directory."""
-    return [
-        FunctionalPyreverseTestfile(
-            source=path, options=_read_config(path.with_suffix(".rc"))
-        )
-        for path in sorted(root_directory.rglob("*.py"))
-        if path.is_file() and not path.stem.startswith("_")
-    ]
+    """Get all functional tests from the given directory.
 
-
-def get_functional_test_packages(
-    root_directory: Path,
-) -> list[FunctionalPyreverseTestfile]:
-    """Treat each direct subdirectory not starting with an underscore as one test.
-
-    An __init__.py file is not required, and nested packages belong to the same test.
+    Each ``.rc`` file defines one test. Its ``source`` option names the input file
+    or directory and defaults to the Python file with the same base name.
     """
-    return [
-        FunctionalPyreverseTestfile(
-            source=path, options=_read_config(path / f"{path.name}.rc")
-        )
-        for path in sorted(root_directory.iterdir())
-        if path.is_dir() and not path.name.startswith("_")
-    ]
+    return [_read_test(path) for path in sorted(root_directory.rglob("*.rc"))]
 
 
-def _read_config(config_file: Path) -> TestFileOptions:
+def _read_test(config_file: Path) -> FunctionalPyreverseTestfile:
     config = configparser.ConfigParser()
     with config_file.open(encoding="utf-8") as file:
         config.read_file(file)
+    source = config_file.parent / config.get(
+        "testoptions", "source", fallback=f"{config_file.stem}.py"
+    )
+    if not source.exists():
+        raise FileNotFoundError(
+            f"Test source {source} of {config_file} does not exist."
+        )
     source_roots = config.get("testoptions", "source_roots", fallback=None)
     marker = config.get("testoptions", "marker", fallback="").strip()
     reason = config.get("testoptions", "reason", fallback="").strip()
@@ -137,7 +127,7 @@ def _read_config(config_file: Path) -> TestFileOptions:
         raise ValueError(
             f"Test marker {marker!r} in {config_file} requires a non-empty reason."
         )
-    return {
+    options: TestFileOptions = {
         "source_roots": source_roots.split(",") if source_roots else [],
         "output_formats": config.get(
             "testoptions", "output_formats", fallback="mmd"
@@ -149,3 +139,6 @@ def _read_config(config_file: Path) -> TestFileOptions:
         "marker": marker,
         "reason": reason,
     }
+    return FunctionalPyreverseTestfile(
+        config_file=config_file, source=source, options=options
+    )

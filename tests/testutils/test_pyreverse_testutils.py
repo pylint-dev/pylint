@@ -16,7 +16,7 @@ TEST_FILES = {
 }
 
 
-def test_files_with_leading_underscore_are_ignored() -> None:
+def test_python_files_without_config_are_ignored() -> None:
     assert "_not_a_functest" not in TEST_FILES
 
 
@@ -73,64 +73,43 @@ def test_invalid_marker_options(tmp_path: Path, options: str, message: str) -> N
     assert str(config_file) in str(exc.value)
 
 
-def test_directories_with_python_suffix_are_not_test_files(tmp_path: Path) -> None:
-    directory = tmp_path / "example.py"
-    directory.mkdir()
-    source = directory / "nested.py"
-    source.touch()
-    source.with_suffix(".rc").write_text("[testoptions]\n", encoding="utf8")
+def test_nested_config_with_directory_source(tmp_path: Path) -> None:
+    package = tmp_path / "group" / "example"
+    package.mkdir(parents=True)
+    (package / "module.py").touch()
+    config_file = package / "example.rc"
+    config_file.write_text("[testoptions]\nsource=.\n", encoding="utf8")
 
-    testfiles = pyreverse.get_functional_test_files(tmp_path)
+    (testfile,) = pyreverse.get_functional_test_files(tmp_path)
 
-    assert [testfile.source for testfile in testfiles] == [source]
+    assert testfile.config_file == config_file
+    assert testfile.source == package
 
 
-@pytest.mark.parametrize("with_config", [False, True])
-def test_package_discovery(tmp_path: Path, with_config: bool) -> None:
-    package = tmp_path / "package"
-    package.mkdir()
-    nested_package = package / "nested"
-    nested_package.mkdir()
-    (nested_package / "module.py").touch()
-    (tmp_path / "README.txt").touch()
-    (tmp_path / "_ignored").mkdir()
+def test_missing_source(tmp_path: Path) -> None:
+    config_file = tmp_path / "example.rc"
+    config_file.write_text("[testoptions]\n", encoding="utf8")
 
-    if with_config:
-        (package / "__init__.py").touch()
-        (nested_package / "__init__.py").touch()
-        (package / "package.rc").write_text(
-            "[testoptions]\n"
-            "source_roots=../source,../other\n"
-            "output_formats=dot,puml\n"
-            'command_line_args=--project "example project"\n'
-            "diagram_type=packages\n"
-            "marker=skip\n"
-            "reason=Temporarily disabled package test\n",
-            encoding="utf8",
-        )
-    else:
-        (package / "package.rc").write_text("[testoptions]\n", encoding="utf8")
+    with pytest.raises(FileNotFoundError, match=r"example\.py") as exc:
+        pyreverse.get_functional_test_files(tmp_path)
 
-    testfiles = pyreverse.get_functional_test_packages(tmp_path)
+    assert str(config_file) in str(exc.value)
 
-    assert len(testfiles) == 1
-    assert testfiles[0].source == package
-    assert testfiles[0].options == (
-        {
-            "source_roots": ["../source", "../other"],
-            "output_formats": ["dot", "puml"],
-            "command_line_args": ["--project", "example project"],
-            "diagram_type": "packages",
-            "marker": "skip",
-            "reason": "Temporarily disabled package test",
-        }
-        if with_config
-        else {
-            "source_roots": [],
-            "output_formats": ["mmd"],
-            "command_line_args": [],
-            "diagram_type": "classes",
-            "marker": "",
-            "reason": "",
-        }
+
+def test_options_are_parsed(tmp_path: Path) -> None:
+    (tmp_path / "example.py").touch()
+    (tmp_path / "example.rc").write_text(
+        "[testoptions]\n"
+        "source_roots=../source,../other\n"
+        "output_formats=dot,puml\n"
+        'command_line_args=--project "example project"\n'
+        "diagram_type=packages\n",
+        encoding="utf8",
     )
+
+    (testfile,) = pyreverse.get_functional_test_files(tmp_path)
+
+    assert testfile.options["source_roots"] == ["../source", "../other"]
+    assert testfile.options["output_formats"] == ["dot", "puml"]
+    assert testfile.options["command_line_args"] == ["--project", "example project"]
+    assert testfile.options["diagram_type"] == "packages"
