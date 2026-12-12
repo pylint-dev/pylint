@@ -1,0 +1,3 @@
+Fix crashes when a metaclass attribute lookup cannot be inferred, which previously raised ``astroid-error`` (F0002) from several checkers.
+
+Closes #11964

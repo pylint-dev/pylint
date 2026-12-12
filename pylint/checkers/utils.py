@@ -1294,7 +1294,12 @@ def _supports_protocol(
         case astroid.BaseInstance():
             if not has_known_bases(value):
                 return True
-            if value.has_dynamic_getattr():
+            try:
+                if value.has_dynamic_getattr():
+                    return True
+            except astroid.InferenceError:
+                # The __getattr__ lookup through the metaclass failed, so
+                # the protocol method may exist at runtime.
                 return True
             if protocol_callback(value):
                 return True
@@ -2502,6 +2507,11 @@ def is_class_attr(name: str, klass: nodes.ClassDef) -> bool:
         return True
     except astroid.NotFoundError:
         return False
+    except astroid.InferenceError:
+        # The lookup through the metaclass hit an attribute that cannot
+        # be inferred, so the name may be a class attribute; callers use
+        # this to suppress warnings, so do not emit a false positive.
+        return True
 
 
 def get_inverse_comparator(op: str) -> str:
