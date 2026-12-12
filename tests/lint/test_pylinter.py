@@ -6,6 +6,7 @@
 
 from __future__ import annotations
 
+import gc
 import io
 import os
 import sys
@@ -15,9 +16,12 @@ from unittest import mock
 from unittest.mock import patch
 
 import pytest
+from astroid import nodes
 from pytest import CaptureFixture
 
 from pylint import reporters
+from pylint.checkers import BaseRawFileChecker
+from pylint.exceptions import InvalidArgsError
 from pylint.lint.pylinter import (
     FORCE_COLOR,
     MANAGER,
@@ -29,6 +33,7 @@ from pylint.lint.pylinter import (
     _read_color_env,
 )
 from pylint.lint.run import Run
+from pylint.lint.utils import _GC_YOUNG_THRESHOLD
 from pylint.reporters import MultiReporter, ReporterWarning
 from pylint.reporters.text import (
     ColorizedTextReporter,
@@ -303,3 +308,42 @@ def test_force_color_keeps_escape_codes_through_colorama(
     reporter = ColorizedTextReporter(output)
     reporter.out.write("\x1b[31mapple\x1b[0m")
     assert output.getvalue() == expected
+
+
+class GarbageCollectorThresholdsChecker(BaseRawFileChecker):
+    """Record the thresholds of the garbage collector while a module is linted."""
+
+    name = "garbage-collector-thresholds"
+    msgs = {"R9999": ("Test", "garbage-collector-thresholds-test", "Test.")}
+
+    def __init__(self, linter: PyLinter) -> None:
+        super().__init__(linter)
+        self.thresholds: list[tuple[int, int, int]] = []
+
+    def process_module(self, node: nodes.Module) -> None:
+        self.thresholds.append(gc.get_threshold())
+
+
+def test_check_collects_garbage_less_often_only_during_the_run(
+    linter: PyLinter,
+) -> None:
+    """The setting is process-wide: a program using pylint must get it back."""
+    checker = GarbageCollectorThresholdsChecker(linter)
+    linter.register_checker(checker)
+    before = gc.get_threshold()
+    assert before[0] < _GC_YOUNG_THRESHOLD
+
+    linter.check([__file__])
+
+    assert checker.thresholds == [(_GC_YOUNG_THRESHOLD, *before[1:])]
+    assert gc.get_threshold() == before
+
+
+def test_check_restores_garbage_collection_after_an_exception(
+    linter: PyLinter,
+) -> None:
+    before = gc.get_threshold()
+    linter.config.from_stdin = True
+    with pytest.raises(InvalidArgsError, match="Missing filename"):
+        linter.check(["first.py", "second.py"])
+    assert gc.get_threshold() == before
