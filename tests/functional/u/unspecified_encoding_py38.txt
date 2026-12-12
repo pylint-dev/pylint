@@ -42,3 +42,5 @@ unspecified-encoding:193:0:193:34::Using open without explicitly specifying an e
 unspecified-encoding:210:11:210:31:open_with_text_default:Using open without explicitly specifying an encoding:INFERENCE
 unspecified-encoding:220:11:220:36:open_with_keyword_only_default:Using open without explicitly specifying an encoding:INFERENCE
 unspecified-encoding:225:11:225:36:path_open_with_text_default:Using open without explicitly specifying an encoding:INFERENCE
+unspecified-encoding:248:4:248:37:write_blue_text:Using open without explicitly specifying an encoding:HIGH
+unspecified-encoding:250:4:250:37:write_blue_text:Using open without explicitly specifying an encoding:HIGH

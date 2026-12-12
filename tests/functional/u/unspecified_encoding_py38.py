@@ -243,6 +243,14 @@ def open_with_conditional_mode(binary, mode="wt"):
     return open(FILENAME, mode)
 
 
+def write_blue_text():
+    """A 'b' in the text does not indicate binary mode."""
+    Path(FILENAME).write_text("blue")  # [unspecified-encoding]
+    write_text = Path(FILENAME).write_text
+    write_text("blue", encoding=None)  # [unspecified-encoding]
+    write_text("blue", encoding="utf-8")
+
+
 def make_opener(default_mode):
     """A default that cannot be inferred tells nothing about the mode."""
 
