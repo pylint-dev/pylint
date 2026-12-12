@@ -122,7 +122,9 @@ def setup_type_check_imports_dot(
 ) -> Iterator[None]:
     writer = DiagramWriter(default_config)
     project = get_project(
-        os.path.join(os.path.dirname(__file__), "functional", "package_diagrams"),
+        os.path.join(
+            os.path.dirname(__file__), "functional", "packages", "type_check_imports"
+        ),
         name="type_check_imports",
     )
 

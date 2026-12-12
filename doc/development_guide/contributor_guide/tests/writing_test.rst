@@ -131,7 +131,6 @@ Tests under ``tests/pyreverse/functional`` use two input layouts:
 
 - ``class_diagrams``: each Python file is one test.
 - ``packages``: each direct subdirectory is one multi-file test.
-- ``package_diagrams``: the same multi-file layout, for package dependency tests.
 
 Nested directories belong to their parent test; ``__init__.py`` is optional.
 Test case names starting with ``_`` are ignored, excluding ``__pycache__``.
@@ -170,8 +169,7 @@ All layouts use the same options in the ``.rc`` file's ``[testoptions]`` section
 
 Relative source roots start from the input file's parent or the input directory.
 Only the selected diagram type's text is compared with expected output.
-Directory names do not select it: ``package_diagrams`` tests must set
-``diagram_type=packages``.
+To check a package dependency diagram, set ``diagram_type=packages``.
 
 For a known bug, use ``marker=xfail`` and a short ``reason``, ideally with an issue
 number. An unexpected pass fails the suite, so remove the marker when fixed.
