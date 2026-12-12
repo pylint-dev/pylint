@@ -6,7 +6,6 @@
 
 from __future__ import annotations
 
-from pathlib import Path
 from typing import TYPE_CHECKING
 
 from astroid import nodes
@@ -264,15 +263,16 @@ class PrivateImportChecker(BaseChecker):
     def same_root_dir(
         node: nodes.Import | nodes.ImportFrom, import_mod_name: str
     ) -> bool:
-        """Does the node's file's path contain the base name of `import_mod_name`?"""
+        """Do the importing and imported modules share a top-level package?"""
         if not import_mod_name:  # from . import ...
             return True
         if node.level:  # from .foo import ..., from ..bar import ...
             return True
 
         base_import_package = import_mod_name.split(".")[0]
+        base_node_package: str = node.root().name.split(".")[0]
 
-        return base_import_package in Path(node.root().file).parent.parts
+        return base_import_package == base_node_package
 
 
 def register(linter: PyLinter) -> None:
