@@ -217,3 +217,21 @@ You can support the maintainers of pylint with `GitHub Sponsors`_, using the
 To report a security vulnerability, please use `GitHub's private vulnerability reporting`_.
 
 .. _`GitHub's private vulnerability reporting`: https://github.com/pylint-dev/pylint/security/advisories/new
+
+Sponsors
+--------
+
+.. |codspeedlogo| image:: https://codspeed.io/codspeed-logo-light.svg
+   :width: 200
+   :alt: CodSpeed
+   :target: https://codspeed.io/?utm_source=oss-sponsorship&utm_medium=pylint-dev
+
+.. list-table::
+   :widths: 10 100
+
+   * - |codspeedlogo|
+     - `CodSpeed`_ sponsors pylint and astroid with stable benchmark runners, so we
+       can check that performance changes are real improvements and catch
+       regressions.
+
+.. _CodSpeed: https://codspeed.io/?utm_source=oss-sponsorship&utm_medium=pylint-dev
