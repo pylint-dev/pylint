@@ -8,6 +8,7 @@ import enum
 import os
 import platform
 import sys
+from pathlib import Path
 
 import astroid
 import platformdirs
@@ -132,6 +133,19 @@ def _get_pylint_home() -> str:
 
 
 PYLINT_HOME = _get_pylint_home()
+
+
+def get_pylint_home(cache_dir: str | Path | None = None) -> Path:
+    """Return the directory where pylint stores persistent data.
+
+    :param cache_dir: the value of the ``cache-dir`` option. An explicit value
+        takes precedence over the ``PYLINTHOME`` environment variable, which is
+        resolved into :data:`PYLINT_HOME` when pylint is imported.
+    """
+    if cache_dir:
+        return Path(cache_dir)
+    return Path(PYLINT_HOME)
+
 
 TYPING_NORETURN = frozenset(
     (
