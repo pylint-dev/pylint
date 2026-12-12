@@ -1,0 +1,1 @@
+Fix a false positive for ``unreachable`` when a terminating call such as ``sys.exit()`` only runs on some paths: in a branch of a conditional expression, behind ``and``/``or``, in a comprehension element or condition, in a later operand of a chained comparison, or in an ``assert`` message.
