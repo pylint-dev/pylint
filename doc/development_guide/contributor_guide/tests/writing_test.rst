@@ -155,6 +155,11 @@ directory's name:
 Each ``.rc`` file defines one test. Python files without their own ``.rc`` file,
 such as helper modules, are not tests.
 
+Put a new test in the group for the diagram feature it checks, such as
+``inheritance`` or ``relationships``. Put tests for a command-line option in
+``options``, and tests that reproduce one issue in ``regression`` as
+``regression_<issue number>``.
+
 All tests use the same options in the ``.rc`` file's ``[testoptions]`` section:
 
 .. list-table::
