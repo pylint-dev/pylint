@@ -9,6 +9,7 @@ from __future__ import annotations
 import itertools
 import re
 from collections.abc import Iterable
+from inspect import cleandoc
 
 import astroid
 from astroid import bases, nodes
@@ -483,6 +484,30 @@ class SphinxDocstring(Docstring):
 
         params_with_type.update(re.findall(self.re_type_in_docstring, self.doc))
         return params_with_doc, params_with_type
+
+    def documented_param_types(self) -> dict[str, str]:
+        """Read types from inline and separate parameter fields."""
+        types: dict[str, str] = {}
+        type_field = None
+        for line in cleandoc(self.doc).splitlines():
+            if not line.strip():
+                continue
+            if line[0].isspace():
+                # Indented content can be a continued type or a literal example.
+                if type_field is not None:
+                    types.pop(type_field, None)
+                    type_field = None
+                continue
+
+            type_field = None
+            if match := self.re_type_in_docstring.match(line):
+                type_field = match[1]
+                types[type_field] = line[match.end() :].strip()
+            elif (match := self.re_param_in_docstring.match(line)) and match[
+                1
+            ] is not None:
+                types[match[2].replace("\\", "")] = match[1]
+        return types
 
 
 class EpytextDocstring(SphinxDocstring):
