@@ -24,3 +24,4 @@ missing-param-doc:268:4:268:16:ClassFoo.__init__:"""x"" missing in parameter doc
 missing-type-doc:268:4:268:16:ClassFoo.__init__:"""x, y"" missing in parameter type documentation":HIGH
 missing-param-doc:278:0:278:34:test_warns_missing_args_google:"""*args"" missing in parameter documentation":HIGH
 missing-param-doc:291:0:291:36:test_warns_missing_kwargs_google:"""**kwargs"" missing in parameter documentation":HIGH
+missing-type-doc:467:0:467:26:test_unrecognized_type:"""param"" missing in parameter type documentation":HIGH
