@@ -28,6 +28,7 @@ class "StdlibChecker" as pylint.checkers.stdlib.StdlibChecker #yellow {
   name : str
   visit_asyncfunctiondef
   deprecated_arguments(method: str) -> tuple[tuple[int | None, str], ...]
+  deprecated_attribute_replacements() -> dict[str, str]
   deprecated_attributes() -> Iterable[str]
   deprecated_classes(module: str) -> Iterable[str]
   deprecated_decorators() -> Iterable[str]
