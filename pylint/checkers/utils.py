@@ -2438,6 +2438,8 @@ def is_terminating_func(node: nodes.Call) -> bool:
         return False
     if _is_deferred_in_generator_expression(node):
         return False
+    if _is_conditionally_executed(node):
+        return False
     try:
         inferred_funcs = list(node.func.infer())
     except (StopIteration, astroid.InferenceError):
@@ -2493,6 +2495,61 @@ def _is_deferred_in_generator_expression(node: nodes.NodeNG) -> bool:
             first_iterable = ancestor.generators[0].iter
             if node is not first_iterable and not first_iterable.parent_of(node):
                 return True
+    return False
+
+
+def _is_conditionally_executed(node: nodes.NodeNG) -> bool:
+    """Return whether ``node`` may not run when its statement runs.
+
+    A terminating call in a branch of a conditional expression, behind a
+    short-circuit operator, in a comprehension element or condition, in a
+    later operand of a chained comparison, or in the message of an
+    ``assert`` only terminates the program on some paths, so the following
+    statement is still reachable. Constant conditions that always select
+    the branch containing ``node`` do not count.
+    """
+    child = node
+    for parent in node.node_ancestors():
+        match parent:
+            case nodes.IfExp(test=test):
+                if child is parent.body and test.bool_value() is not True:
+                    return True
+                if child is parent.orelse and test.bool_value() is not False:
+                    return True
+            case nodes.BoolOp(op=op, values=values):
+                index = values.index(child)
+                if index:
+                    previous = [value.bool_value() for value in values[:index]]
+                    if op == "and" and not all(value is True for value in previous):
+                        return True
+                    if op == "or" and not all(value is False for value in previous):
+                        return True
+            case nodes.ListComp() | nodes.SetComp() | nodes.DictComp():
+                # The element (and key/value) only runs once per item, and
+                # not at all for an empty iterable. The generators are
+                # handled by the Comprehension case below.
+                if not isinstance(child, nodes.Comprehension):
+                    return True
+            case nodes.Comprehension():
+                # Only the iterable of the first ``for`` runs
+                # unconditionally; targets, conditions and the iterables
+                # of later ``for`` clauses run once per item.
+                if (
+                    child is not parent.iter
+                    or parent is not parent.parent.generators[0]
+                ):
+                    return True
+            case nodes.Compare(ops=ops):
+                # Operands after the first comparator only run when every
+                # earlier comparison holds.
+                if any(child is comparator for _, comparator in ops[1:]):
+                    return True
+            case nodes.Assert():
+                if child is parent.fail:
+                    return True
+        if parent.is_statement:
+            break
+        child = parent
     return False
 
 

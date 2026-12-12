@@ -12,3 +12,9 @@ unreachable:106:4:106:24:func13:Unreachable code:INFERENCE
 unreachable:114:4:114:24:func14:Unreachable code:INFERENCE
 unreachable:133:4:133:24:func_quitter_instantiation:Unreachable code:INFERENCE
 unreachable:165:4:165:24:raising_generator_with_unreachable_statement:Unreachable code:HIGH
+unreachable:222:4:222:25:terminating_call_in_always_taken_branch:Unreachable code:INFERENCE
+unreachable:232:4:232:25:terminating_call_in_never_taken_branch:Unreachable code:INFERENCE
+unreachable:246:4:246:25:terminating_call_after_constant_short_circuit:Unreachable code:INFERENCE
+unreachable:251:4:251:25:terminating_call_after_constant_or:Unreachable code:INFERENCE
+unreachable:257:4:257:25:terminating_call_before_short_circuit:Unreachable code:INFERENCE
+unreachable:283:4:283:25:terminating_call_in_comprehension_first_iterable:Unreachable code:INFERENCE
