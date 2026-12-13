@@ -151,18 +151,23 @@ def _is_bound_before_class(
     )
 
 
-def _is_def_in_class_body(
-    defstmt: _base_nodes.Statement, frame: nodes.LocalsDictNodeNG
-) -> bool:
-    """Whether ``defstmt`` is a def or class statement directly in the class body frame.
+def _shared_class_scope(
+    node: nodes.Name, defstmt: _base_nodes.Statement, frame: nodes.LocalsDictNodeNG
+) -> nodes.ClassDef | None:
+    """Return the class body in which both the name and its definition occur.
 
-    Such a statement is its own frame, but it binds its name in the class body.
+    A def or class statement is its own frame but binds its name in the class body.
+    A method's annotations and defaults also look up names in the class body.
     """
-    return (
-        isinstance(defstmt, (nodes.FunctionDef, nodes.ClassDef))
-        and isinstance(frame, nodes.ClassDef)
-        and defstmt.parent.frame() is frame
-    )
+    if not isinstance(defstmt, (nodes.FunctionDef, nodes.ClassDef)):
+        return None
+    if isinstance(frame, nodes.FunctionDef) and isinstance(
+        node.parent, (nodes.FunctionDef, nodes.Arguments)
+    ):
+        frame = frame.parent.scope()
+    if isinstance(frame, nodes.ClassDef) and defstmt.parent.frame() is frame:
+        return frame
+    return None
 
 
 def _has_outer_binding(
@@ -2577,9 +2582,9 @@ class VariablesChecker(BaseChecker):
         maybe_before_assign = True
         annotation_return = False
         use_outer_definition = False
-        def_in_class_body = _is_def_in_class_body(defstmt, frame)
-        if def_in_class_body:
-            defframe = frame
+        class_scope = _shared_class_scope(node, defstmt, frame)
+        if class_scope is not None:
+            frame = defframe = class_scope
         if frame is not defframe:
             maybe_before_assign = _detect_global_scope(node, frame, defframe)
         elif defframe.parent is None:
@@ -2601,7 +2606,7 @@ class VariablesChecker(BaseChecker):
                 or isinstance(node.frame(), nodes.Lambda)
             ) and _assigned_locally(node)
             if not forbid_lookup and _has_outer_binding(
-                node.name, defframe, frame if def_in_class_body else None
+                node.name, defframe, class_scope
             ):
                 maybe_before_assign = False
                 use_outer_definition = stmt == defstmt and not isinstance(
