@@ -1,0 +1,3 @@
+Fix the suggestion of ``consider-using-assignment-expr`` for ``if not <name>:`` when the variable name is one of the letters of ``not``, such as ``n``.
+
+Refs #12002
