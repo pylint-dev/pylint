@@ -1,0 +1,7 @@
+New check ``path-join-with-absolute-path`` (W1519) which warns when a path is
+joined with a string starting with ``/``, as ``os.path.join`` and pathlib's
+``/`` operator silently discard the previous path in that case. Values that
+are not literals can be checked with the ``check-inferred-path-arguments``
+option.
+
+Closes #2972

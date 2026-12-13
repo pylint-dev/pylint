@@ -11,13 +11,13 @@ from collections.abc import Iterable
 from typing import TYPE_CHECKING, Any
 
 import astroid
-from astroid import nodes, util
+from astroid import bases, nodes, util
 from astroid.typing import InferenceResult
 
 from pylint import interfaces
 from pylint.checkers import BaseChecker, DeprecatedMixin, utils
 from pylint.interfaces import HIGH, INFERENCE
-from pylint.typing import MessageDefinitionTuple
+from pylint.typing import MessageDefinitionTuple, Options
 
 if TYPE_CHECKING:
     from pylint.lint import PyLinter
@@ -42,6 +42,11 @@ LRU_CACHE = {
     "functools.lru_cache.decorating_function",  # Inferred for @lru_cache() on <= Python 3.7
 }
 NON_INSTANCE_METHODS = {"builtins.staticmethod", "builtins.classmethod"}
+# ``os.path.join`` infers to the platform implementation, but importing ``join``
+# directly from ``os.path`` gives the re-exported function instead.
+PATH_JOIN_QNAMES = {"os.path.join", "posixpath.join", "ntpath.join"}
+# Python 3.13 moved the pathlib classes to the private ``pathlib._local`` module.
+PATHLIB_PURE_PATH_QNAMES = ("pathlib.PurePath", "pathlib._local.PurePath")
 
 
 # For modules, see ImportsChecker
@@ -712,7 +717,31 @@ class StdlibChecker(DeprecatedMixin, BaseChecker):
                 ]
             },
         ),
+        "W1519": (
+            "Path joining with an absolute path discards the previous path",
+            "path-join-with-absolute-path",
+            "Joining a path with an absolute path silently discards the previous "
+            "path: 'os.path.join(\"x\", \"/foo\")' returns '/foo' and "
+            '\'Path("x") / "/foo"\' returns \'PosixPath("/foo")\'. Only '
+            "POSIX-style absolute paths, i.e. strings starting with '/', are "
+            "detected; Windows drive letters and paths starting with a backslash "
+            "are not reported.",
+        ),
     }
+
+    options: Options = (
+        (
+            "check-inferred-path-arguments",
+            {
+                "default": False,
+                "type": "yn",
+                "metavar": "<bool>",
+                "help": "Check path arguments that are inferred to an absolute path, "
+                "not only literal string constants. Inference is limited to names "
+                "bound to a constant string.",
+            },
+        ),
+    )
 
     def __init__(self, linter: PyLinter) -> None:
         BaseChecker.__init__(self, linter)
@@ -797,13 +826,20 @@ class StdlibChecker(DeprecatedMixin, BaseChecker):
         "deprecated-class",
         "unspecified-encoding",
         "forgotten-debug-statement",
+        "path-join-with-absolute-path",
     )
     def visit_call(self, node: nodes.Call) -> None:
         """Visit a Call node."""
         self.check_deprecated_class_in_call(node)
+        is_path_join = False
         for inferred in utils.infer_all(node.func):
             if isinstance(inferred, util.UninferableBase):
                 continue
+            if (
+                isinstance(inferred, nodes.FunctionDef)
+                and inferred.qname() in PATH_JOIN_QNAMES
+            ):
+                is_path_join = True
             if inferred.root().name in OPEN_MODULE:
                 open_func_name: str | None = None
                 if isinstance(node.func, nodes.Name):
@@ -837,6 +873,58 @@ class StdlibChecker(DeprecatedMixin, BaseChecker):
             ):
                 self._check_env_function(node, "os.environ.get")
             self.check_deprecated_method(node, inferred)
+        if is_path_join:
+            self._check_path_join(node)
+
+    def _absolute_path_confidence(
+        self, node: nodes.NodeNG
+    ) -> interfaces.Confidence | None:
+        """Return the confidence that ``node`` is an absolute POSIX path, if any."""
+        if isinstance(node, nodes.Const):
+            if isinstance(node.value, str) and node.value.startswith("/"):
+                return HIGH
+            return None
+        if not (
+            self.linter.config.check_inferred_path_arguments
+            and isinstance(node, nodes.Name)
+        ):
+            return None
+        values: set[str] = set()
+        for inferred in utils.infer_all(node):
+            if not isinstance(inferred, nodes.Const) or not isinstance(
+                inferred.value, str
+            ):
+                return None
+            values.add(inferred.value)
+        if len(values) == 1 and next(iter(values)).startswith("/"):
+            return INFERENCE
+        return None
+
+    def _check_path_join(self, node: nodes.Call) -> None:
+        """Warn when one of the joined paths is absolute and discards the rest."""
+        for arg in node.args[1:]:
+            confidence = self._absolute_path_confidence(arg)
+            if confidence is not None:
+                self.add_message(
+                    "path-join-with-absolute-path", node=node, confidence=confidence
+                )
+                break
+
+    @utils.only_required_for_messages("path-join-with-absolute-path")
+    def visit_binop(self, node: nodes.BinOp) -> None:
+        """Warn when a pathlib path is divided by an absolute path."""
+        if node.op != "/":
+            return
+        confidence = self._absolute_path_confidence(node.right)
+        if confidence is None:
+            return
+        inferred = utils.safe_infer(node.left)
+        if isinstance(inferred, bases.Instance) and any(
+            inferred.is_subtype_of(qname) for qname in PATHLIB_PURE_PATH_QNAMES
+        ):
+            self.add_message(
+                "path-join-with-absolute-path", node=node, confidence=confidence
+            )
 
     @utils.only_required_for_messages("boolean-datetime")
     def visit_unaryop(self, node: nodes.UnaryOp) -> None:
