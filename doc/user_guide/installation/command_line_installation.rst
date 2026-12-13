@@ -29,7 +29,7 @@ version for version-aware checks; it does not emulate the older interpreter. See
 :ref:`using pylint with multiple interpreters <continuous-integration>` for more details.
 
 .. note::
-    You can also use ``conda`` or your system package manager on debian based OS.
+    You can also use ``conda`` or your system package manager on Debian-based OSes or openSUSE.
     These package managers lag a little behind as they are maintained by a separate
     entity on a slower release cycle.
 
@@ -40,3 +40,7 @@ version for version-aware checks; it does not emulate the older interpreter. See
     .. code-block:: sh
 
        sudo apt-get install pylint
+
+    .. code-block:: sh
+
+       sudo zypper install python3-pylint

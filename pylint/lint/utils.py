@@ -17,14 +17,15 @@ from pylint.constants import PYLINT_HOME, full_version
 
 
 def prepare_crash_report(ex: Exception, filepath: str, crash_file_path: str) -> Path:
-    issue_template_path = (
-        Path(PYLINT_HOME) / datetime.now().strftime(str(crash_file_path))
-    ).resolve()
+    issue_template_path = Path(PYLINT_HOME) / datetime.now().strftime(
+        str(crash_file_path)
+    )
+    if issue_template_path.exists():
+        # An earlier crash in the same second already wrote this report
+        return issue_template_path
     with open(filepath, encoding="utf8") as f:
         file_content = f.read()
-    template = ""
-    if not issue_template_path.exists():
-        template = """\
+    template = """\
 First, please verify that the bug is not already filled:
 https://github.com/pylint-dev/pylint/issues/
 
@@ -94,7 +95,7 @@ your dependencies in the example.
  -->
 """
     try:
-        with open(issue_template_path, "a", encoding="utf8") as f:
+        with open(issue_template_path, "x", encoding="utf8") as f:
             f.write(template)
     except Exception as exc:  # pylint: disable=broad-except
         print(

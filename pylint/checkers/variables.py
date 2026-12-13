@@ -672,6 +672,7 @@ class NamesConsumer:
         self.to_consume = copy.copy(node.locals)
         self.consumed = {}
         self.consumed_uncertain = defaultdict(list)
+        self.consumed_via_else_continue: dict[str, nodes.NodeNG] = {}
 
         self.names_under_always_false_test: set[str] = set()
         self.names_defined_under_one_branch_only: set[str] = set()
@@ -703,6 +704,15 @@ scope_type : {self.scope_type}
             self.to_consume[name] = unconsumed
         else:
             del self.to_consume[name]
+
+    def restore_for_recheck(self, name: str) -> None:
+        """Restore ``name`` so uses outside an exempting scope are rechecked."""
+        self.consumed_via_else_continue.pop(name, None)
+        self.consumed.pop(name, None)
+        self.to_consume[name] = copy.copy(self.node.locals[name])
+        self.consumed_uncertain.pop(name, None)
+        self.names_under_always_false_test.discard(name)
+        self.names_defined_under_one_branch_only.discard(name)
 
     def get_next_to_consume(self, node: nodes.Name) -> list[nodes.NodeNG] | None:
         """Return a list of the nodes that define `node` from this scope.
@@ -971,7 +981,7 @@ scope_type : {self.scope_type}
                 continue
 
             outer_if = all_if[-1]
-            if NamesConsumer._node_guarded_by_same_test(node, outer_if):
+            if NamesConsumer._node_guarded_by_same_test(node, outer_if, other_node):
                 continue
 
             # Name defined in the if/else control flow
@@ -983,12 +993,99 @@ scope_type : {self.scope_type}
         return uncertain_nodes
 
     @staticmethod
-    def _node_guarded_by_same_test(node: nodes.NodeNG, other_if: nodes.If) -> bool:
+    def _flatten_and_conjuncts(expr: nodes.NodeNG) -> list[nodes.NodeNG]:
+        """Flatten nested ``and`` BoolOp expressions into individual conjuncts."""
+        if isinstance(expr, nodes.BoolOp) and expr.op == "and":
+            conjuncts: list[nodes.NodeNG] = []
+            for value in expr.values:
+                conjuncts.extend(NamesConsumer._flatten_and_conjuncts(value))
+            return conjuncts
+        return [expr]
+
+    @staticmethod
+    def _has_intervening_reassignment(
+        expr: nodes.NodeNG,
+        other_if: nodes.If,
+        ancestor: nodes.If | nodes.IfExp,
+    ) -> bool:
+        """Return True if any name in ``expr`` is reassigned or deleted between
+        ``other_if`` and ``ancestor`` in the same frame.
+        """
+        frame = other_if.frame()
+        names = {n.name for n in expr.nodes_of_class(nodes.Name)}
+        if isinstance(expr, nodes.AssignName):
+            names.add(expr.name)
+        return any(
+            other_if.lineno < assign_node.lineno <= ancestor.test.end_lineno
+            for name in names
+            for assign_node in frame.locals.get(name, ())
+        )
+
+    @staticmethod
+    def _guarded_by_and_condition(
+        node: nodes.NodeNG,
+        other_if: nodes.If,
+        other_if_test: nodes.NodeNG,
+        other_node: nodes.NodeNG,
+        ancestor: nodes.If | nodes.IfExp,
+    ) -> bool:
+        """Return True if ``ancestor`` guards ``node`` with an ``and`` condition
+        that implies ``other_if_test`` with no intervening reassignments.
+        """
+        if not (
+            isinstance(ancestor.test, nodes.BoolOp)
+            and ancestor.test.op == "and"
+            and other_if.frame() is ancestor.frame()
+            and other_if.lineno < ancestor.lineno
+            and any(
+                stmt is other_node or stmt.parent_of(other_node)
+                for stmt in other_if.body
+            )
+        ):
+            return False
+
+        in_body = (
+            any(stmt is node or stmt.parent_of(node) for stmt in ancestor.body)
+            if isinstance(ancestor, nodes.If)
+            else ancestor.body is node or ancestor.body.parent_of(node)
+        )
+        all_conjuncts = NamesConsumer._flatten_and_conjuncts(ancestor.test)
+        if in_body:
+            guard_conjuncts = all_conjuncts
+        elif ancestor.test.parent_of(node):
+            use_idx = next(
+                idx
+                for idx, conjunct in enumerate(all_conjuncts)
+                if conjunct is node or conjunct.parent_of(node)
+            )
+            guard_conjuncts = all_conjuncts[:use_idx]
+        else:
+            return False
+
+        required = {
+            c.as_string() for c in NamesConsumer._flatten_and_conjuncts(other_if_test)
+        }
+        available = {c.as_string() for c in guard_conjuncts}
+        if not required.issubset(available):
+            return False
+
+        return not NamesConsumer._has_intervening_reassignment(
+            other_if_test, other_if, ancestor
+        )
+
+    @staticmethod
+    def _node_guarded_by_same_test(
+        node: nodes.NodeNG,
+        other_if: nodes.If,
+        other_node: nodes.NodeNG,
+    ) -> bool:
         """Identify if `node` is guarded by an equivalent test as `other_if`.
 
-        Two tests are equivalent if their string representations are identical
-        or if their inferred values consist only of constants and those constants
-        are identical, and the if test guarding `node` is not a Name.
+        Two tests are equivalent if their string representations are identical,
+        if `node` is guarded by an `and`-ed condition implying `other_if`'s test
+        with no intervening reassignments, or if their inferred values consist
+        only of constants and those constants are identical, and the if test
+        guarding `node` is not a Name.
         """
         if isinstance(other_if.test, nodes.NamedExpr):
             other_if_test = other_if.test.target
@@ -1000,6 +1097,10 @@ scope_type : {self.scope_type}
             if not isinstance(ancestor, (nodes.If, nodes.IfExp)):
                 continue
             if ancestor.test.as_string() == other_if_test_as_string:
+                return True
+            if NamesConsumer._guarded_by_and_condition(
+                node, other_if, other_if_test, other_node, ancestor
+            ):
                 return True
             if isinstance(ancestor.test, nodes.Name):
                 continue
@@ -1018,8 +1119,8 @@ scope_type : {self.scope_type}
 
         return False
 
-    @staticmethod
     def _uncertain_nodes_in_except_blocks(
+        self,
         found_nodes: list[nodes.NodeNG],
         node: nodes.NodeNG,
         node_statement: _base_nodes.Statement,
@@ -1064,6 +1165,7 @@ scope_type : {self.scope_type}
                 and isinstance(node_statement.parent, (nodes.For, nodes.While))
                 and closest_try_except.parent.parent_of(node_statement)
             ):
+                self.consumed_via_else_continue[node.name] = closest_try_except.parent
                 continue
 
             if try_block_returns or else_block_returns or else_block_exits:
@@ -1765,14 +1867,21 @@ class VariablesChecker(BaseChecker):
         if is_method and node.is_abstract():
             return
 
-        global_names = _flattened_scope_names(node.nodes_of_class(nodes.Global))
-        nonlocal_names = _flattened_scope_names(node.nodes_of_class(nodes.Nonlocal))
+        # Collect everything in one walk of the function instead of three.
+        global_names: set[str] = set()
+        nonlocal_names: set[str] = set()
         comprehension_target_names: set[str] = set()
-
-        for comprehension_scope in node.nodes_of_class(nodes.ComprehensionScope):
-            for generator in comprehension_scope.generators:
-                for name in utils.find_assigned_names_recursive(generator.target):
-                    comprehension_target_names.add(name)
+        for child in node.nodes_of_class(
+            (nodes.Global, nodes.Nonlocal, nodes.ComprehensionScope)
+        ):
+            if isinstance(child, nodes.Global):
+                global_names.update(child.names)
+            elif isinstance(child, nodes.Nonlocal):
+                nonlocal_names.update(child.names)
+            else:
+                for generator in child.generators:
+                    for name in utils.find_assigned_names_recursive(generator.target):
+                        comprehension_target_names.add(name)
 
         for name, stmts in not_consumed.items():
             self._check_is_unused(
@@ -2012,6 +2121,13 @@ class VariablesChecker(BaseChecker):
         base_scope_type: str,
     ) -> tuple[VariableVisitConsumerAction, list[nodes.NodeNG] | None]:
         """Checks a consumer for conditions that should trigger messages."""
+        if (
+            exempting_scope := current_consumer.consumed_via_else_continue.get(
+                node.name
+            )
+        ) is not None and not exempting_scope.parent_of(node):
+            current_consumer.restore_for_recheck(node.name)
+
         # If the name has already been consumed, only check it's not a loop
         # variable used outside the loop.
         if node.name in current_consumer.consumed:
@@ -2342,7 +2458,7 @@ class VariablesChecker(BaseChecker):
         "unbalanced-tuple-unpacking",
         "unpacking-non-sequence",
         "self-cls-assignment",
-        "unbalanced_dict_unpacking",
+        "unbalanced-dict-unpacking",
     )
     def visit_assign(self, node: nodes.Assign) -> None:
         """Check unbalanced tuple unpacking for assignments and unpacking
@@ -2841,13 +2957,17 @@ class VariablesChecker(BaseChecker):
 
     # pylint: disable-next=too-many-branches,too-many-statements
     def _loopvar_name(self, node: nodes.Name) -> None:
+        scope = node.scope()
+        # Annotations and defaults in the signature of a function are evaluated
+        # outside of its body, so they cannot use a loop variable.
+        if self._defined_in_function_definition(node, scope):
+            return
         # filter variables according to node's scope
         astmts = [s for s in node.lookup(node.name)[1] if hasattr(s, "assign_type")]
         # If this variable usage exists inside a function definition
         # that exists in the same loop,
         # the usage is safe because the function will not be defined either if
         # the variable is not defined.
-        scope = node.scope()
         if isinstance(scope, (nodes.Lambda, nodes.FunctionDef)) and any(
             asmt.scope().parent_of(scope) for asmt in astmts
         ):
@@ -3244,6 +3364,10 @@ class VariablesChecker(BaseChecker):
                 return
             case nodes.Attribute():
                 self._store_type_annotation_node(type_annotation.expr)
+                return
+            case nodes.BinOp():
+                self._store_type_annotation_node(type_annotation.left)
+                self._store_type_annotation_node(type_annotation.right)
                 return
             case nodes.Subscript():
                 pass

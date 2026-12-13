@@ -1,0 +1,2 @@
+[TYPECHECK]
+signature-mutators=functional.a.arguments_differ_signature_mutators.mutation_decorator,other_mutation_decorator

@@ -35,6 +35,7 @@ import functools
 import itertools
 import re
 import sys
+import tokenize
 import warnings
 from collections import defaultdict
 from collections.abc import Callable, Generator, Iterable, Sequence
@@ -46,6 +47,7 @@ import astroid
 from astroid import nodes
 
 from pylint.checkers import BaseChecker, BaseRawFileChecker, table_lines_from_stats
+from pylint.reporters.base_reporter import BaseReporter
 from pylint.reporters.ureports.nodes import Section, Table
 from pylint.typing import MessageDefinitionTuple, Options
 from pylint.utils import LinterStats, decoding_stream
@@ -426,6 +428,10 @@ class Symilar:
     ) -> None:
         """Display computed similarities on stdout."""
         report = self._get_similarity_report(similarities)
+        if encoding := getattr(sys.stdout, "encoding", None):
+            # Replace what stdout cannot encode (e.g. when it is redirected on
+            # Windows with a code page such as cp1252), as the reporters do.
+            report = BaseReporter.reencode_output_after_unicode_error(report, encoding)
         print(report)
 
     def _get_similarity_report(
@@ -584,6 +590,7 @@ def stripped_lines(
     :param tree: pre-parsed AST; when provided the redundant astroid.parse() call is skipped
     :return: the collection of line/line number/line type tuples
     """
+    lines = list(lines)
     ignore_lines: set[int] = set()
     if ignore_imports or ignore_signatures:
         if tree is None:
@@ -628,6 +635,7 @@ def stripped_lines(
                 )
             )
 
+    comment_starts = _comment_starts(lines) if ignore_comments else None
     strippedlines = []
     docstring = None
     for lineno, line in enumerate(lines, start=1):
@@ -635,6 +643,8 @@ def stripped_lines(
             "R0801", lineno
         ):
             continue
+        if comment_starts is not None and lineno in comment_starts:
+            line = line[: comment_starts[lineno]]
         line = line.strip()
         if ignore_docstrings:
             if not docstring:
@@ -648,7 +658,7 @@ def stripped_lines(
                 if line.endswith(docstring):
                     docstring = None
                 line = ""
-        if ignore_comments:
+        if ignore_comments and comment_starts is None:
             line = line.split("#", 1)[0].strip()
         if lineno in ignore_lines:
             line = ""
@@ -657,6 +667,23 @@ def stripped_lines(
                 LineSpecifs(text=line, line_number=LineNumber(lineno - 1))
             )
     return strippedlines
+
+
+def _comment_starts(lines: list[str]) -> dict[int, int] | None:
+    """Map line numbers to the column where a comment starts.
+
+    Use tokens to distinguish a ``#`` inside a string from a comment.
+    Returns None if reading the tokens fails.
+    """
+    readline = iter(lines).__next__
+    try:
+        return {
+            token.start[0]: token.start[1]
+            for token in tokenize.generate_tokens(readline)
+            if token.type == tokenize.COMMENT
+        }
+    except (tokenize.TokenError, SyntaxError):
+        return None
 
 
 @functools.total_ordering
@@ -867,8 +894,12 @@ class SimilaritiesChecker(BaseRawFileChecker, Symilar):
 
             self.add_message("R0801", args=(_count_files(couples), "\n".join(msg)))
             duplicated += num * (len(couples) - 1)
-        stats.nb_duplicated_lines += int(duplicated)
-        stats.percent_duplicated_lines += float(total and duplicated * 100.0 / total)
+        nb_duplicated_lines = int(duplicated)
+        percent_duplicated_lines = float(total and duplicated * 100.0 / total)
+        stats.nb_duplicated_lines += nb_duplicated_lines
+        stats.percent_duplicated_lines += percent_duplicated_lines
+        stats.duplicated_lines["nb_duplicated_lines"] += nb_duplicated_lines
+        stats.duplicated_lines["percent_duplicated_lines"] += percent_duplicated_lines
 
     def get_map_data(self) -> list[LineSet]:
         """Passthru override."""

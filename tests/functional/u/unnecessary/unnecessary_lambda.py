@@ -16,6 +16,8 @@ _anyargs = lambda *args, **kwargs: 'completely arbitrary return value'
 
 # Some more complex forms of unnecessary lambda expressions.
 # +1: [unnecessary-lambda]
+_ = lambda x, /: hash(x)  # replaceable with "hash"
+# +1: [unnecessary-lambda]
 _ = lambda *args: _anyargs(*args)
 # +1: [unnecessary-lambda]
 _ = lambda **kwargs: _anyargs(**kwargs)

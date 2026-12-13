@@ -456,6 +456,23 @@ def _is_enum_owner(owner: astroid.Instance | nodes.ClassDef) -> bool:
     }
 
 
+def _has_mangled_attribute(owner: astroid.Instance | nodes.ClassDef, name: str) -> bool:
+    """Look up a private name on the class whose body mangled it."""
+    if not name.startswith("_") or "__" not in name[1:] or name.endswith("__"):
+        return False
+    cls = owner._proxied if isinstance(owner, astroid.Instance) else owner
+    for base in itertools.chain((cls,), cls.ancestors()):
+        class_name = base.name.lstrip("_")
+        if class_name and name.startswith(f"_{class_name}__"):
+            private_name = name[len(class_name) + 1 :]
+            definitions = base.locals.get(private_name, [])
+            if isinstance(owner, astroid.Instance):
+                definitions = definitions + base.instance_attrs.get(private_name, [])
+            if any(utils.node_frame_class(node.parent) is base for node in definitions):
+                return True
+    return False
+
+
 def _emit_no_member(
     node: nodes.Attribute | nodes.AssignAttr | nodes.DelAttr,
     owner: InferenceResult,
@@ -472,6 +489,8 @@ def _emit_no_member(
         * the owner is an instance and it has __getattr__, __getattribute__ implemented
         * the module is explicitly ignored from no-member checks
         * the owner is a class and the name can be found in its metaclass.
+        * the name is a private name mangled by the class that declares it,
+          accessed through that class or a subclass.
         * The access node is protected by an except handler, which handles
           AttributeError, Exception or bare except.
         * The node is guarded behind and `IF` or `IFExp` node
@@ -503,6 +522,8 @@ def _emit_no_member(
         # at some point during the runtime of the program.
         if utils.is_attribute_typed_annotation(owner, node.attrname):
             return False
+        if _has_mangled_attribute(owner, node.attrname):
+            return False
     if isinstance(owner, objects.Super):
         # Verify if we are dealing with an invalid Super object.
         # If it is invalid, then there's no point in checking that
@@ -520,14 +541,6 @@ def _emit_no_member(
             return False
         except astroid.NotFoundError:
             pass
-    if owner_name and node.attrname.startswith("_" + owner_name):
-        # Test if an attribute has been mangled ('private' attribute)
-        unmangled_name = node.attrname.split("_" + owner_name)[-1]
-        try:
-            if owner.getattr(unmangled_name, context=None) is not None:
-                return False
-        except astroid.NotFoundError:
-            return True
 
     # Don't emit no-member if guarded behind `IF` or `IFExp`
     #   * Walk up recursively until if statement is found.
@@ -541,7 +554,7 @@ def _emit_no_member(
     parent: nodes.NodeNG = node.parent
     while parent != frame:
         if isinstance(parent, (nodes.If, nodes.IfExp)):
-            inferred = safe_infer(parent.test)
+            inferred = safe_infer(parent.test, compare_constants=True)
             if (  # pylint: disable=too-many-boolean-expressions
                 isinstance(inferred, nodes.Const)
                 and inferred.bool_value() is False
@@ -723,7 +736,7 @@ def _has_parent_of_type(
 
 def _returns_first_argument(func: nodes.FunctionDef) -> bool:
     """Return whether every return of ``func`` is its own first parameter."""
-    params = (func.args.posonlyargs or []) + (func.args.args or [])
+    params = func.args.posonlyargs + (func.args.args or [])
     if not params:
         return False
     first_param = params[0]
@@ -1160,10 +1173,13 @@ accessed. Python regular expressions are accepted.",
 
         function/method, super call and metaclasses are ignored
         """
-        if any(
-            pattern.match(name)
-            for name in (node.attrname, node.as_string())
-            for pattern in self._compiled_generated_members
+        # Rendering the node with as_string() is costly, so skip it when no
+        # generated-members are configured (the default), and only do it when
+        # the attribute name alone matched nothing.
+        generated_members = self._compiled_generated_members
+        if generated_members and (
+            any(pattern.match(node.attrname) for pattern in generated_members)
+            or any(pattern.match(node.as_string()) for pattern in generated_members)
         ):
             return
 
@@ -1195,6 +1211,10 @@ accessed. Python regular expressions are accepted.",
             return
         for owner in non_opaque_inference_results:
             name = getattr(owner, "name", None)
+            if not isinstance(name, str):
+                # e.g. a super() call whose first argument is a PEP 695
+                # TypeVar: its name is the TypeVar's AssignName node.
+                name = None
             if _is_owner_ignored(
                 owner,
                 name,
@@ -1211,12 +1231,15 @@ accessed. Python regular expressions are accepted.",
             # other inferred owners). Enums are excluded: their ``__getattr__``
             # lives on the metaclass and isn't invoked for member access, so
             # they must still be checked (see issue #2565).
-            if (
-                isinstance(owner, (astroid.Instance, nodes.ClassDef))
-                and owner.has_dynamic_getattr()
-                and not _is_enum_owner(owner)
-            ):
-                return
+            if isinstance(owner, (astroid.Instance, nodes.ClassDef)):
+                try:
+                    has_dynamic_getattr = owner.has_dynamic_getattr()
+                except astroid.InferenceError:
+                    # The __getattr__ lookup through the metaclass failed,
+                    # so the attribute may exist at runtime.
+                    return
+                if has_dynamic_getattr and not _is_enum_owner(owner):
+                    return
 
             qualname = f"{owner.pytype()}.{node.attrname}"
             if any(
@@ -1672,7 +1695,7 @@ accessed. Python regular expressions are accepted.",
             num_positional_args -= 1
 
         # Analyze the list of formal parameters.
-        args = list(itertools.chain(called.args.posonlyargs or (), called.args.args))
+        args = list(itertools.chain(called.args.posonlyargs, called.args.args))
         num_mandatory_parameters = len(args) - len(called.args.defaults)
         parameters: list[tuple[tuple[str | None, nodes.NodeNG | None], bool]] = []
         parameter_name_to_index = {}
@@ -2105,6 +2128,10 @@ accessed. Python regular expressions are accepted.",
                     try:
                         inferred.getattr("__enter__")
                         inferred.getattr("__exit__")
+                    except astroid.InferenceError:
+                        # The lookup through the metaclass hit an attribute
+                        # that cannot be inferred, so the protocol may exist.
+                        continue
                     except astroid.NotFoundError:
                         if isinstance(inferred, astroid.Instance):
                             # If we do not know the bases of this class,
@@ -2119,24 +2146,7 @@ accessed. Python regular expressions are accepted.",
                                 if inferred.name[-5:].lower() == "mixin":
                                     continue
 
-                        # Only read ``name`` from nodes known to define it; any
-                        # other inferred result (e.g. a ``Slice`` from
-                        # ``slice(...)``) has no ``name``, so fall back to the
-                        # inferred type's name to keep the message informative
-                        # without risking an ``AttributeError``.
-                        if isinstance(
-                            inferred,
-                            (
-                                nodes.ClassDef,
-                                nodes.FunctionDef,
-                                nodes.Lambda,
-                                nodes.Module,
-                                bases.BaseInstance,
-                            ),
-                        ):
-                            inferred_name = inferred.name
-                        else:
-                            inferred_name = inferred.pytype().rsplit(".", 1)[-1]
+                        inferred_name = utils.inferred_display_name(inferred)
                         self.add_message(
                             "not-context-manager", node=node, args=(inferred_name,)
                         )
@@ -2395,7 +2405,7 @@ accessed. Python regular expressions are accepted.",
         ):
             self.add_message(msg, args=node.value.as_string(), node=node.value)
 
-    @only_required_for_messages("dict-items-missing-iter")
+    @only_required_for_messages("dict-iter-missing-items")
     def visit_for(self, node: nodes.For) -> None:
         if not (isinstance(node.target, nodes.Tuple) and len(node.target.elts) == 2):
             # target is not a tuple of two elements

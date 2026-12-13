@@ -81,7 +81,8 @@ def _query_cpu_cgroupsv1() -> int | None:
         with open("/sys/fs/cgroup/cpu/cpu.shares", encoding="utf-8") as file:
             cpu_shares = int(file.read().rstrip())
         # For AWS, gives correct value * 1024.
-        avail_cpu = int(cpu_shares / 1024)
+        if cpu_shares != 1024:  # the default
+            avail_cpu = int(cpu_shares / 1024)
     return avail_cpu
 
 
@@ -144,6 +145,12 @@ group are mutually exclusive.",
         reporter: BaseReporter | None = None,
         exit: bool = True,  # pylint: disable=redefined-builtin
     ) -> None:
+        positional_args: Sequence[str] = ()
+        if "--" in args:
+            separator_index = args.index("--")
+            positional_args = args[separator_index + 1 :]
+            args = args[:separator_index]
+
         # Immediately exit if user asks for version
         if "--version" in args:
             print(full_version)
@@ -184,7 +191,12 @@ group are mutually exclusive.",
             _register_generate_config_options(linter._arg_parser)
 
         _config_initialization(
-            linter, args, reporter, config_file=self._rcfile, verbose_mode=self.verbose
+            linter,
+            args,
+            reporter,
+            config_file=self._rcfile,
+            verbose_mode=self.verbose,
+            positional_args=positional_args,
         )
         # Without --output-format the default reporter never went through
         # _load_reporters, which handles NO_COLOR / FORCE_COLOR otherwise
@@ -227,18 +239,26 @@ group are mutually exclusive.",
                 file=sys.stderr,
             )
             sys.exit(32)
-        if linter.config.jobs > 1 or linter.config.jobs == 0:
+        if linter.config.jobs == 0:
+            linter.config.jobs = _cpu_count()
+        # Only check that multiprocessing works when it will be used, creating
+        # an executor has a cost.
+        if linter.config.jobs > 1 and not linter.config.from_stdin:
             try:
-                # pylint: disable-next=import-outside-toplevel,unused-import
-                from concurrent.futures import ProcessPoolExecutor  # noqa: F401
-            except ImportError:
+                # pylint: disable-next=import-outside-toplevel
+                from concurrent.futures import ProcessPoolExecutor
+
+                # Raises if the platform lacks working semaphores, or if a
+                # sandbox denies reading the semaphore limit (PermissionError).
+                with ProcessPoolExecutor(max_workers=1):
+                    pass
+            except (ImportError, NotImplementedError, OSError) as exc:
                 print(
-                    "concurrent.futures module is missing, fallback to single process",
+                    f"Multiprocessing is not available ({exc}), "
+                    "fallback to single process",
                     file=sys.stderr,
                 )
                 linter.set_option("jobs", 1)
-            if linter.config.jobs == 0:
-                linter.config.jobs = _cpu_count()
 
         if self._output:
             try:

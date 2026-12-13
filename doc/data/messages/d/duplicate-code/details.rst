@@ -11,3 +11,25 @@ during review.
 This check compares files passed to the same Pylint run. Checking each file
 separately can miss duplicated code. See :ref:`checks-across-modules` for how
 to run checks across multiple files together.
+
+To exclude an intentional duplicate from the comparison, put
+``# pylint: disable=duplicate-code`` on its own line before the repeated
+block in one of the two files. Use ``# pylint: enable=duplicate-code``
+after the block to resume checking in the same scope.
+
+.. code-block:: python
+
+    def reset(record):
+        # pylint: disable=duplicate-code
+        record.name = ""
+        record.email = ""
+        record.city = ""
+        record.country = ""
+        record.phone = ""
+        record.age = 0
+        # pylint: enable=duplicate-code
+        record.save()
+
+A ``disable`` comment at the end of a statement excludes only that line.
+The remaining lines can still match. See :ref:`message-control` for more
+on the scope of these comments.

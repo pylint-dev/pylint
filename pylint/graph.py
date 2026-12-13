@@ -201,7 +201,10 @@ def _get_cycles(
         return
     path.append(vertice)
     try:
-        for node in graph_dict[vertice]:
+        # Skipping visited nodes means that the cycles found depend on the order
+        # nodes are visited in: sort them, so that it does not depend on the
+        # hash seed and pylint reports the same cycles on every run.
+        for node in sorted(graph_dict[vertice]):
             # don't check already visited nodes again
             if node not in visited:
                 _get_cycles(graph_dict, path, visited, result, node)

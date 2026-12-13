@@ -1,0 +1,4 @@
+An unknown ``--output-format`` is now reported as a usage error naming the reporter,
+instead of crashing with an ``InvalidReporterError`` traceback.
+
+Refs #11863

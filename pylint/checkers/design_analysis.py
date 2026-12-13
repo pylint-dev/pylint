@@ -16,6 +16,7 @@ from astroid.brain.brain_attrs import ATTRS_NAMES
 
 from pylint.checkers import BaseChecker
 from pylint.checkers.utils import (
+    has_known_bases,
     is_enum,
     is_module_member,
     only_required_for_messages,
@@ -91,6 +92,16 @@ MSGS: dict[str, MessageDefinitionTuple] = (
             "Used when a function has too many positional arguments.",
         ),
     }
+)
+# visit_functiondef pushes onto the counter stacks and leave_functiondef pops
+# them, so both must run under the same messages or the stacks get out of step.
+FUNCTION_MESSAGES = (
+    "too-many-return-statements",
+    "too-many-branches",
+    "too-many-arguments",
+    "too-many-locals",
+    "too-many-positional-arguments",
+    "too-many-statements",
 )
 SPECIAL_OBJ = re.compile("^_{2}[a-z]+_{2}$")
 DATACLASSES_DECORATORS = frozenset({"dataclass", "attrs"})
@@ -534,6 +545,11 @@ class MisdesignChecker(BaseChecker):
         if node.type != "class" or _is_exempt_from_public_methods(node):
             return
 
+        # Methods inherited from a base that cannot be inferred are unknown,
+        # for example a generic ``pydantic`` model subscripted as a base.
+        if not has_known_bases(node):
+            return
+
         # Does the class contain more than n public methods ?
         # This checks all the methods defined by ancestors and
         # by the current class.
@@ -545,15 +561,7 @@ class MisdesignChecker(BaseChecker):
                 args=(all_methods, self.linter.config.min_public_methods),
             )
 
-    @only_required_for_messages(
-        "too-many-return-statements",
-        "too-many-branches",
-        "too-many-arguments",
-        "too-many-locals",
-        "too-many-positional-arguments",
-        "too-many-statements",
-        "keyword-arg-before-vararg",
-    )
+    @only_required_for_messages(*FUNCTION_MESSAGES)
     def visit_functiondef(self, node: nodes.FunctionDef) -> None:
         """Check function name, docstring, arguments, redefinition,
         variable names, max locals.
@@ -616,13 +624,7 @@ class MisdesignChecker(BaseChecker):
 
     visit_asyncfunctiondef = visit_functiondef
 
-    @only_required_for_messages(
-        "too-many-return-statements",
-        "too-many-branches",
-        "too-many-arguments",
-        "too-many-locals",
-        "too-many-statements",
-    )
+    @only_required_for_messages(*FUNCTION_MESSAGES)
     def leave_functiondef(self, node: nodes.FunctionDef) -> None:
         """Most of the work is done here on close:
         checks for max returns, branch, return in __init__.
