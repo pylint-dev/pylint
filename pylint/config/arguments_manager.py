@@ -31,12 +31,29 @@ from pylint.config.exceptions import (
     _UnrecognizedOptionError,
 )
 from pylint.config.help_formatter import _HelpFormatter
+from pylint.config.per_file_ignores import _as_table
 from pylint.config.utils import _convert_option_to_argument, _parse_rich_type_value
 from pylint.constants import MAIN_CHECKER_NAME
 from pylint.typing import DirectoryNamespaceDict, OptionDict
 
 if TYPE_CHECKING:
     from pylint.config.arguments_provider import _ArgumentsProvider
+
+
+def _toml_value(optdict: OptionDict, value: Any) -> Any:
+    """Convert an option value to a value tomlkit can write."""
+    # Tomlkit doesn't support regular expressions
+    if isinstance(value, re.Pattern):
+        return value.pattern
+    if isinstance(value, (list, tuple)) and isinstance(value[0], re.Pattern):
+        return [i.pattern for i in value]
+    # Handle tuples that should be strings
+    if optdict.get("type") == "py_version":
+        return ".".join(str(i) for i in value)
+    # Write per-file-ignores as a table of pattern -> messages, like ruff
+    if optdict.get("type") == "per_file_ignores":
+        return _as_table(value)
+    return value
 
 
 class _ArgumentsManager:
@@ -368,17 +385,7 @@ class _ArgumentsManager:
                     if "new_names" in optdict["kwargs"]:
                         continue
 
-                # Tomlkit doesn't support regular expressions
-                if isinstance(value, re.Pattern):
-                    value = value.pattern
-                elif isinstance(value, (list, tuple)) and isinstance(
-                    value[0], re.Pattern
-                ):
-                    value = [i.pattern for i in value]
-
-                # Handle tuples that should be strings
-                if optdict.get("type") == "py_version":
-                    value = ".".join(str(i) for i in value)
+                value = _toml_value(optdict, value)
 
                 # Check if it is default value if we are in minimal mode
                 if minimal and value == optdict.get("default"):

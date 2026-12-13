@@ -138,7 +138,12 @@ def _parse_rich_type_value(value: Any) -> str:
     if isinstance(value, re.Pattern):
         return str(value.pattern)
     if isinstance(value, dict):
-        return ",".join(f"{k}:{v}" for k, v in value.items())
+        # {"tests/*": ["a", "b"]} becomes "tests/*:a,tests/*:b"
+        return ",".join(
+            f"{k}:{item}"
+            for k, v in value.items()
+            for item in (v if isinstance(v, (list, tuple)) else [v])
+        )
     return str(value)
 
 
