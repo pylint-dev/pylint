@@ -293,3 +293,15 @@ def terminating_call_in_assert_message(condition):
     """The message of an ``assert`` only runs when the test fails."""
     assert condition, sys.exit(1)
     print("Still reachable.")
+
+
+def terminating_call_as_first_comparator(first, second):
+    """The first comparator of a chained comparison always runs."""
+    _ = first < sys.exit(1) < second
+    print("Unreachable.")  # [unreachable]
+
+
+def terminating_call_in_assert_test():
+    """The test of an ``assert`` always runs."""
+    assert sys.exit(1)
+    print("Unreachable.")  # [unreachable]

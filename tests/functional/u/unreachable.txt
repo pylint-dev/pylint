@@ -18,3 +18,5 @@ unreachable:246:4:246:25:terminating_call_after_constant_short_circuit:Unreachab
 unreachable:251:4:251:25:terminating_call_after_constant_or:Unreachable code:INFERENCE
 unreachable:257:4:257:25:terminating_call_before_short_circuit:Unreachable code:INFERENCE
 unreachable:283:4:283:25:terminating_call_in_comprehension_first_iterable:Unreachable code:INFERENCE
+unreachable:301:4:301:25:terminating_call_as_first_comparator:Unreachable code:INFERENCE
+unreachable:307:4:307:25:terminating_call_in_assert_test:Unreachable code:INFERENCE
