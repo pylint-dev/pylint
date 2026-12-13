@@ -43,6 +43,21 @@ for _ in WithDynamicGetattr():
 print("{0.missing_attribute}".format(WithDynamicGetattr()))
 
 
+class EnterMeta(type):
+    pass
+
+
+EnterMeta.__enter__, _ = foo
+
+
+class WithUninferableEnter(metaclass=EnterMeta):
+    pass
+
+
+with WithUninferableEnter:
+    pass
+
+
 class FormatMeta(type):
     pass
 

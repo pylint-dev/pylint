@@ -2129,6 +2129,10 @@ accessed. Python regular expressions are accepted.",
                     try:
                         inferred.getattr("__enter__")
                         inferred.getattr("__exit__")
+                    except astroid.InferenceError:
+                        # The lookup through the metaclass hit an attribute
+                        # that cannot be inferred, so the protocol may exist.
+                        continue
                     except astroid.NotFoundError:
                         if isinstance(inferred, astroid.Instance):
                             # If we do not know the bases of this class,
