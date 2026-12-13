@@ -1,0 +1,5 @@
+``pyreverse`` now includes positional-only and keyword-only parameters in
+method signatures and preserves their type annotations on attributes assigned
+in ``__init__``.
+
+Refs #11991

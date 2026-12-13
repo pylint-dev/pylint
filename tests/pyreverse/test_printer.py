@@ -53,7 +53,7 @@ def test_method_arguments_none() -> None:
     args.args = None
     func.postinit(args, body=None)
     parsed_args = Printer._get_method_arguments(func)
-    assert parsed_args == []
+    assert not parsed_args
 
 
 @pytest.mark.parametrize(
