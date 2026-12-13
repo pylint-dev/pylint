@@ -1,0 +1,6 @@
+Add ``unnecessary-encoding-declaration`` (``C2504``), a check for redundant PEP 263
+UTF-8 coding declarations. Python 3 reads source files as UTF-8 by default, so such
+a declaration can be removed. Declarations of other encodings are still reported by
+``bad-file-encoding``.
+
+Closes #3106

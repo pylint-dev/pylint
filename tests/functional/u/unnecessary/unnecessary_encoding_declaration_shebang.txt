@@ -1,0 +1,1 @@
+unnecessary-encoding-declaration:2:0:2:None::Unnecessary UTF-8 encoding declaration:HIGH
