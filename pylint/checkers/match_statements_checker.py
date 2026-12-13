@@ -153,6 +153,10 @@ class MatchStatementChecker(BaseChecker):
             if inferred.qname() in MATCH_CLASS_SELF_NAMES:
                 return ["<self>"]
             return None
+        except astroid.exceptions.InferenceError:
+            # The lookup through the metaclass hit an attribute that
+            # cannot be inferred, so __match_args__ is unknown.
+            return None
 
         match match_args:
             case [
