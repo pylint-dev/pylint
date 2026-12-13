@@ -86,6 +86,32 @@ def test_expand_namespace_directory_shadowed_by_module(
     assert list(modules) == [str(script)]
 
 
+@pytest.mark.parametrize("namespace", ["json", "time"])
+def test_expand_namespace_directory_named_like_imported_module(
+    namespace: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Expand a namespace package named like an already imported module.
+
+    is_namespace() from astroid reports "not a namespace package" for a builtin
+    module such as ``time`` and for a module found in ``sys.modules`` such as
+    ``json``, without looking at the directory the name is resolved from.
+    """
+    project = tmp_path / "project"
+    subpackage = project / namespace / "subpackage"
+    subpackage.mkdir(parents=True)
+    (subpackage / "__init__.py").touch()
+    (subpackage / "module.py").touch()
+    monkeypatch.syspath_prepend(str(project))
+
+    modules, errors = expand_modules([str(subpackage)], [str(project)], [], [], [])
+
+    assert not errors
+    assert {Path(path).name: module["name"] for path, module in modules.items()} == {
+        "__init__.py": f"{namespace}.subpackage",
+        "module.py": f"{namespace}.subpackage.module",
+    }
+
+
 def test__is_in_ignore_list_re_match() -> None:
     patterns = [
         re.compile(".*enchilada.*"),
