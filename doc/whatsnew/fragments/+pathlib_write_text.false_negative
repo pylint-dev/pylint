@@ -1,0 +1,2 @@
+``unspecified-encoding`` now detects missing encodings in ``Path.write_text()``
+even when the text contains the letter ``b``.

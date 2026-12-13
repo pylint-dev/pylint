@@ -981,27 +981,22 @@ class StdlibChecker(DeprecatedMixin, BaseChecker):
     ) -> None:
         """Various checks for an open call."""
         mode_arg = None
-        confidence = HIGH
-        try:
-            if open_module == "_io":
-                mode_arg = utils.get_argument_from_call(
-                    node, position=1, keyword="mode"
-                )
-            elif open_module in PATHLIB_MODULE:
-                mode_arg = utils.get_argument_from_call(
-                    node, position=0, keyword="mode"
-                )
-        except utils.NoSuchArgumentError:
-            mode_arg = utils.infer_kwarg_from_call(node, keyword="mode")
-            if mode_arg:
-                confidence = INFERENCE
-
         mode_from_default = False
-        if mode_arg:
-            mode_arg, mode_from_default = _infer_mode_arg(mode_arg)
-            if mode_from_default:
-                confidence = INFERENCE
-            if func_name in OPEN_FILES_MODE:
+        if func_name in OPEN_FILES_MODE:
+            confidence = HIGH
+            try:
+                mode_arg = utils.get_argument_from_call(
+                    node, position=1 if open_module == "_io" else 0, keyword="mode"
+                )
+            except utils.NoSuchArgumentError:
+                mode_arg = utils.infer_kwarg_from_call(node, keyword="mode")
+                if mode_arg:
+                    confidence = INFERENCE
+
+            if mode_arg:
+                mode_arg, mode_from_default = _infer_mode_arg(mode_arg)
+                if mode_from_default:
+                    confidence = INFERENCE
                 if not isinstance(mode_arg, nodes.Const):
                     return  # mode may be binary - don't guess
                 if not _check_mode_str(mode_arg.value):
@@ -1020,7 +1015,7 @@ class StdlibChecker(DeprecatedMixin, BaseChecker):
             confidence = INFERENCE if mode_from_default else HIGH
             try:
                 if open_module in PATHLIB_MODULE:
-                    match node.func.attrname:
+                    match func_name:
                         case "read_text":
                             encoding_arg = utils.get_argument_from_call(
                                 node, position=0, keyword="encoding"
