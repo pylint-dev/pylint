@@ -14,6 +14,7 @@ import astroid
 from pylint import lint, reporters
 from pylint.checkers.base.basic_checker import BasicChecker
 from pylint.checkers.format import FormatChecker
+from pylint.checkers.strings import StringConstantChecker
 from pylint.testutils import CheckerTestCase, MessageTest, _tokenize_str
 
 
@@ -259,3 +260,46 @@ class TestIgnoredToolPragmas(CheckerTestCase):
         for msg, code in cases:
             with self.assertAddsMessages(msg):
                 self.checker.process_tokens(_tokenize_str(code + "\n"))
+
+
+class TestIsCallParen(CheckerTestCase):
+    """Tests for ``StringConstantChecker._is_call_paren`` and ``_is_parenthesized``.
+
+    A call's parentheses must not count as the explicit grouping that
+    makes an implicit string concatenation deliberate (#10371).
+    """
+
+    CHECKER_CLASS = StringConstantChecker
+
+    @staticmethod
+    def _paren_index(code: str) -> tuple[list[tokenize.TokenInfo], int]:
+        tokens = _tokenize_str(code)
+        for i, tok in enumerate(tokens):
+            if tok.type == tokenize.OP and tok.string == "(":
+                return tokens, i
+        raise AssertionError(f"no parenthesis in {code!r}")
+
+    def test_call_parens(self) -> None:
+        for code in [
+            'print("a" "b")',
+            'funcs[0]("a" "b")',
+            'get_func()("a" "b")',
+            '{print}("a" "b")',
+            '"callable"("a" "b")',
+            '1("a" "b")',
+        ]:
+            tokens, paren_index = self._paren_index(code)
+            assert self.checker._is_call_paren(paren_index, tokens), code
+
+    def test_grouping_parens(self) -> None:
+        for code in [
+            'x = ("a" "b")',
+            'return ("a" "b")',
+            '("a" "b")',
+        ]:
+            tokens, paren_index = self._paren_index(code)
+            assert not self.checker._is_call_paren(paren_index, tokens), code
+
+    def test_is_parenthesized_without_preceding_token(self) -> None:
+        tokens = _tokenize_str('"a" "b"')
+        assert not self.checker._is_parenthesized(0, tokens)
