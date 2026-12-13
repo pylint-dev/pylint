@@ -280,23 +280,23 @@ class TestIsCallParen(CheckerTestCase):
         raise AssertionError(f"no parenthesis in {code!r}")
 
     def test_call_parens(self) -> None:
-        for code in [
+        for code in (
             'print("a" "b")',
             'funcs[0]("a" "b")',
             'get_func()("a" "b")',
             '{print}("a" "b")',
             '"callable"("a" "b")',
             '1("a" "b")',
-        ]:
+        ):
             tokens, paren_index = self._paren_index(code)
             assert self.checker._is_call_paren(paren_index, tokens), code
 
     def test_grouping_parens(self) -> None:
-        for code in [
+        for code in (
             'x = ("a" "b")',
             'return ("a" "b")',
             '("a" "b")',
-        ]:
+        ):
             tokens, paren_index = self._paren_index(code)
             assert not self.checker._is_call_paren(paren_index, tokens), code
 
