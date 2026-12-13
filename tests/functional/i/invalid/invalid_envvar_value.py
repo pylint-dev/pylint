@@ -180,3 +180,14 @@ def shadowed_os():
 # An alias of os.environ is followed too
 environ_alias = os.environ
 environ_alias.get(b"TEST")  # [invalid-envvar-value]
+
+# Arguments passed through a dict are checked too
+getenv(**{"key": b"TEST"})  # [invalid-envvar-value]
+getenv(**{"key": "TEST"})
+getenv("TEST", **{"default": b"value"})  # [invalid-envvar-default]
+getenv(**{"key": "TEST", "default": ["Crap"]})  # [invalid-envvar-default]
+getenv(**{"key": "TEST", "default": "value"})
+
+
+def getenv_with_opaque_options(options):
+    return getenv(**options)
