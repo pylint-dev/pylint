@@ -1,0 +1,4 @@
+Fix a crash with ``RecursionError`` when the base classes of a class form a cycle,
+for example when a base is bound to a subclass under ``TYPE_CHECKING``.
+
+Closes #9190
