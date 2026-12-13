@@ -3,4 +3,4 @@
 these names, and never did, was removed. Use ``{v: k for k, v in MSG_TYPES.items()}`` if
 you need it.
 
-Refs #12006
+Refs #12005
