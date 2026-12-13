@@ -45,6 +45,19 @@ The pragma controls can disable / enable:
     # pylint: disable-next=unbalanced-tuple-unpacking
     a, b = ...
 
+  If the following line starts a statement that spans several lines, the
+  violations on all the lines of that statement are disabled. For example, a
+  function signature split over several lines is covered as a whole:
+
+.. sourcecode:: python
+
+    # pylint: disable-next=unused-argument
+    def function(
+        first,
+        second,
+    ):
+        ...
+
 * All the violations in a single scope
 
 .. sourcecode:: python
