@@ -263,3 +263,13 @@ def write_text_through_a_name(path, data):
     """``Path.write_text`` called through a name, not an attribute."""
     write_text = Path.write_text
     write_text(path, data)
+
+
+def bound_methods_through_a_name():
+    """Bound ``Path`` methods called through a name still report."""
+    read_text = Path(FILENAME).read_text
+    read_text()  # [unspecified-encoding]
+    read_text(encoding="utf-8")
+    write_text = Path(FILENAME).write_text
+    write_text("data")  # [unspecified-encoding]
+    write_text("data", encoding="utf-8")
