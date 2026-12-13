@@ -1,0 +1,6 @@
+``MSG_TYPES_LONG`` was removed from ``pylint.constants``. It mapped category names like
+``warning`` to their letter, but nothing used it once the code that was meant to accept
+these names, and never did, was removed. Use ``{v: k for k, v in MSG_TYPES.items()}`` if
+you need it.
+
+Refs #12006
