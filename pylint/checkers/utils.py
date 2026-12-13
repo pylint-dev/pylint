@@ -1478,14 +1478,15 @@ def has_known_bases(
         return klass._all_bases_known  # type: ignore[no-any-return]
     except AttributeError:
         pass
+    # A class can be reached again through its own bases, for example when a
+    # base is bound to a subclass under ``TYPE_CHECKING``. The bases of such a
+    # class are not known, and this mark ends the walk.
+    klass._all_bases_known = False
     for base in klass.bases:
         result = safe_infer(base, context=context)
-        if (
-            not isinstance(result, nodes.ClassDef)
-            or result is klass
-            or not has_known_bases(result, context=context)
+        if not isinstance(result, nodes.ClassDef) or not has_known_bases(
+            result, context=context
         ):
-            klass._all_bases_known = False
             return False
     klass._all_bases_known = True
     return True
