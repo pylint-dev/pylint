@@ -276,6 +276,8 @@ def _format_option_value(optdict: OptionDict, value: Any) -> str:
     """
     if optdict.get("type", None) == "py_version":
         value = ".".join(str(item) for item in value)
+    elif optdict.get("type", None) == "per_file_ignores":
+        value = ",".join(str(item) for item in value)
     elif isinstance(value, (list, tuple)):
         value = ",".join(_format_option_value(optdict, item) for item in value)
     elif isinstance(value, dict):

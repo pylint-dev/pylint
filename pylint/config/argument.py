@@ -22,6 +22,7 @@ from pylint import interfaces
 from pylint import utils as pylint_utils
 from pylint.config.callback_actions import _CallbackAction
 from pylint.config.deprecation_actions import _NewNamesAction, _OldNamesAction
+from pylint.config.per_file_ignores import PerFileIgnore, _per_file_ignores_transformer
 
 _ArgumentTypes = (
     str
@@ -32,6 +33,7 @@ _ArgumentTypes = (
     | Sequence[str]
     | Sequence[Pattern[str]]
     | tuple[int, ...]
+    | tuple[PerFileIgnore, ...]
 )
 """List of possible argument types."""
 
@@ -142,6 +144,7 @@ _TYPE_TRANSFORMERS: dict[str, Callable[[str], _ArgumentTypes]] = {
     "confidence": _confidence_transformer,
     "non_empty_string": _non_empty_string_transformer,
     "path": _path_transformer,
+    "per_file_ignores": _per_file_ignores_transformer,
     "glob_paths_csv": _glob_paths_csv_transformer,
     "py_version": _py_version_transformer,
     "regexp": _regex_transformer,
