@@ -324,13 +324,13 @@ def terminating_call_in_one_nested_branch(condition, other):
 
 
 def terminating_call_on_every_short_circuit_path(condition):
-    """``condition and sys.exit(1)`` is falsy whenever it completes."""
+    """``condition and sys.exit(1)`` is false whenever it completes."""
     _ = condition and sys.exit(1) or sys.exit(2)
     print("Unreachable.")  # [unreachable]
 
 
 def terminating_call_on_every_short_circuit_path_and(condition):
-    """``condition or sys.exit(1)`` is truthy whenever it completes."""
+    """``condition or sys.exit(1)`` is true whenever it completes."""
     _ = (condition or sys.exit(1)) and sys.exit(2)
     print("Unreachable.")  # [unreachable]
 

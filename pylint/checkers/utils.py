@@ -2490,8 +2490,8 @@ def _never_completes(node: nodes.NodeNG) -> bool:
 def _may_short_circuit(op: str, operand: nodes.NodeNG) -> bool:
     """Return whether ``operand`` can stop ``op`` from evaluating what follows it.
 
-    ``and`` stops on a falsy operand and ``or`` on a truthy one. An ``and``
-    whose last operand never completes can only produce a falsy value, so it
+    ``and`` stops on a false operand and ``or`` on a true one. An ``and``
+    whose last operand never completes can only produce a false value, so it
     never stops an ``or``, and the other way around.
     """
     if operand.bool_value() is (op == "and"):
