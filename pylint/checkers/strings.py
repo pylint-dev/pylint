@@ -6,10 +6,12 @@
 
 from __future__ import annotations
 
+import ast
 import collections
 import re
 import sys
 import tokenize
+from bisect import bisect_left
 from collections import Counter
 from collections.abc import Iterable, Sequence
 from typing import TYPE_CHECKING, Literal
@@ -20,8 +22,15 @@ from astroid.typing import SuccessfulInferenceResult
 
 from pylint.checkers import BaseChecker, BaseRawFileChecker, BaseTokenChecker, utils
 from pylint.checkers.utils import only_required_for_messages
+from pylint.constants import WarningScope
 from pylint.interfaces import HIGH
 from pylint.typing import MessageDefinitionTuple
+
+if sys.version_info >= (3, 12):
+    from token import FSTRING_END, FSTRING_MIDDLE, FSTRING_START
+else:
+    # Before PEP 701, each f-string is a single STRING token.
+    FSTRING_START = tokenize.STRING
 
 if TYPE_CHECKING:
     from pylint.lint import PyLinter
@@ -180,12 +189,6 @@ MSGS: dict[str, MessageDefinitionTuple] = (
             "duplicate-string-formatting-argument",
             "Used when we detect that a string formatting is "
             "repeating an argument instead of using named string arguments",
-        ),
-        "W1309": (
-            "Using an f-string that does not have any interpolated variables",
-            "f-string-without-interpolation",
-            "Used when we detect an f-string that does not use any interpolation variables, "
-            "in which case it can be either a normal string or a bug in the code.",
         ),
         "W1310": (
             "Using formatting for a string that does not have any interpolated variables",
@@ -405,18 +408,6 @@ class StringFormatChecker(BaseChecker):
                             node=node,
                             args=(arg_type.pytype(), format_type),
                         )
-
-    @only_required_for_messages("f-string-without-interpolation")
-    def visit_joinedstr(self, node: nodes.JoinedStr) -> None:
-        self._check_interpolation(node)
-
-    def _check_interpolation(self, node: nodes.JoinedStr) -> None:
-        if isinstance(node.parent, (nodes.TemplateStr, nodes.FormattedValue)):
-            return
-        for value in node.values:
-            if isinstance(value, nodes.FormattedValue):
-                return
-        self.add_message("f-string-without-interpolation", node=node)
 
     def visit_call(self, node: nodes.Call) -> None:
         match func := utils.safe_infer(node.func):
@@ -646,6 +637,90 @@ class StringFormatChecker(BaseChecker):
                 except astroid.InferenceError:
                     # can't check further if we can't infer it
                     break
+
+
+class FStringChecker(BaseTokenChecker):
+    """Recover the literal boundaries lost when Python builds a JoinedStr."""
+
+    name = "string"
+    msgs = {
+        "W1309": (
+            "Using an f-string that does not have any interpolated variables",
+            "f-string-without-interpolation",
+            "Used when we detect an f-string that does not use any interpolation variables, "
+            "in which case it can be either a normal string or a bug in the code.",
+            {"scope": WarningScope.NODE},
+        ),
+    }
+    _plain_fstrings: Sequence[tuple[int, int, int, int]] = ()
+
+    def process_tokens(self, tokens: list[tokenize.TokenInfo]) -> None:
+        plain = []
+        for index, start in enumerate(tokens):
+            if start.type != FSTRING_START:
+                continue
+            if sys.version_info >= (3, 12):
+                # Escaped braces can produce several FSTRING_MIDDLE tokens.
+                index += 1
+                while tokens[index].type == FSTRING_MIDDLE:
+                    index += 1
+                end = tokens[index]
+                if end.type != FSTRING_END:
+                    continue
+            else:
+                if not start.string[:2].lower().startswith(("f", "rf")):
+                    continue
+                if "{" in start.string:
+                    # Only doubled braces or named Unicode escapes can hide a field.
+                    if "{{" not in start.string and r"\N{" not in start.string:
+                        continue
+                    if any(
+                        isinstance(part, ast.FormattedValue)
+                        for part in ast.walk(ast.parse(start.string, mode="eval"))
+                    ):
+                        continue
+                end = start
+            # tokenize counts characters, but the AST uses UTF-8 byte offsets.
+            first = len(start.line[: start.start[1]].encode())
+            last_line = end.line.rstrip("\r\n").rpartition("\n")[2]
+            last = len(last_line[: end.end[1]].encode())
+            plain.append((start.start[0], first, end.end[0], last))
+        self._plain_fstrings = plain
+
+    def leave_module(self, _node: nodes.Module) -> None:
+        self._plain_fstrings = ()
+
+    def visit_joinedstr(self, node: nodes.JoinedStr) -> None:
+        if isinstance(node.parent, (nodes.TemplateStr, nodes.FormattedValue)):
+            return
+        fields = [
+            part for part in node.values if isinstance(part, nodes.FormattedValue)
+        ]
+        if not fields:
+            self.add_message("f-string-without-interpolation", node=node)
+            return
+        # A field in one literal must not mask a missing field in its neighbours.
+        first = bisect_left(self._plain_fstrings, (node.lineno, node.col_offset))
+        last = bisect_left(
+            self._plain_fstrings, (node.end_lineno, node.end_col_offset), first
+        )
+        for line, col, end_line, end_col in self._plain_fstrings[first:last]:
+            if sys.version_info >= (3, 12) and any(
+                (part.lineno, part.col_offset)
+                <= (line, col)
+                < (part.end_lineno, part.end_col_offset)
+                for part in fields
+            ):
+                # Nested f-strings have their own JoinedStr.
+                continue
+            self.add_message(
+                "f-string-without-interpolation",
+                node=node,
+                line=line,
+                col_offset=col,
+                end_lineno=end_line,
+                end_col_offset=end_col,
+            )
 
 
 class StringConstantChecker(BaseTokenChecker, BaseRawFileChecker):
@@ -1038,6 +1113,7 @@ class StringConstantChecker(BaseTokenChecker, BaseRawFileChecker):
 
 def register(linter: PyLinter) -> None:
     linter.register_checker(StringFormatChecker(linter))
+    linter.register_checker(FStringChecker(linter))
     linter.register_checker(StringConstantChecker(linter))
 
 
