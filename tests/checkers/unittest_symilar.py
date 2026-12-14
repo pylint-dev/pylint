@@ -712,3 +712,150 @@ def test_close_updates_duplicated_lines_stats(tmp_path: Path) -> None:
     assert linter.stats.duplicated_lines["percent_duplicated_lines"] == pytest.approx(
         5 * 100 / 12
     )
+
+
+def test_scan_self_disabled_by_default(tmp_path: Path) -> None:
+    """Same-file duplicates are not reported unless ``--scan-self`` is enabled."""
+    block = "a = 1\nb = 2\nc = 3\nd = 4\ne = 5\n"
+    file_a = tmp_path / "a.py"
+    file_a.write_text(f"{block}sep = 0\n{block}", encoding="utf-8")
+
+    output = StringIO()
+    with redirect_stdout(output), pytest.raises(SystemExit) as ex:
+        symilar.Run([str(file_a)])
+    assert ex.value.code == 0
+    out = output.getvalue()
+    assert "similar lines" not in out
+    assert "TOTAL lines=11 duplicates=0 percent=0.00" in out
+
+
+def test_scan_self_single_file(tmp_path: Path) -> None:
+    """``--scan-self`` detects duplicated blocks within a single file and uses singular '1 file'."""
+    block = "a = 1\nb = 2\nc = 3\nd = 4\ne = 5\n"
+    file_a = tmp_path / "a.py"
+    file_a.write_text(f"{block}sep = 0\n{block}", encoding="utf-8")
+
+    output = StringIO()
+    with redirect_stdout(output), pytest.raises(SystemExit) as ex:
+        symilar.Run(["--scan-self", str(file_a)])
+    assert ex.value.code == 0
+    out = output.getvalue()
+    assert "5 similar lines in 1 file\n" in out
+    assert f"=={file_a}:[0:5]" in out
+    assert f"=={file_a}:[6:11]" in out
+    assert "TOTAL lines=11 duplicates=5" in out
+
+
+def test_scan_self_multiple_files(tmp_path: Path) -> None:
+    """``--scan-self`` merges same-file and cross-file duplicates and reports single-file groups."""
+    block = "a = 1\nb = 2\nc = 3\nd = 4\ne = 5\n"
+    file_a = tmp_path / "a.py"
+    file_b = tmp_path / "b.py"
+    file_a.write_text(f"{block}sep_a = 0\n{block}", encoding="utf-8")
+    file_b.write_text(f"{block}sep_b = 0\n", encoding="utf-8")
+
+    output = StringIO()
+    with redirect_stdout(output), pytest.raises(SystemExit) as ex:
+        symilar.Run(["--scan-self", str(file_a), str(file_b)])
+    assert ex.value.code == 0
+    out = output.getvalue()
+    assert "5 similar lines in 2 files\n" in out
+    assert f"=={file_a}:[0:5]" in out
+    assert f"=={file_a}:[6:11]" in out
+    assert f"=={file_b}:[0:5]" in out
+    assert "duplicates=10" in out
+
+    # When only one of the multiple files has internal duplication, the group reports "1 file".
+    file_b.write_text("unrelated = 42\n", encoding="utf-8")
+    output_single_group = StringIO()
+    with redirect_stdout(output_single_group), pytest.raises(SystemExit) as ex:
+        symilar.Run(["--scan-self", str(file_a), str(file_b)])
+    assert ex.value.code == 0
+    out_single = output_single_group.getvalue()
+    assert "5 similar lines in 1 file\n" in out_single
+    assert f"=={file_a}:[0:5]" in out_single
+    assert f"=={file_a}:[6:11]" in out_single
+    assert f"=={file_b}" not in out_single
+
+
+def test_scan_self_overlapping_repetitive_lines(tmp_path: Path) -> None:
+    """Repetitive lines must not match overlapping self-windows."""
+    file_10 = tmp_path / "ten.py"
+    file_10.write_text("x = 1\n" * 10, encoding="utf-8")
+
+    output = StringIO()
+    with redirect_stdout(output), pytest.raises(SystemExit) as ex:
+        symilar.Run(["--scan-self", str(file_10)])
+    assert ex.value.code == 0
+    out = output.getvalue()
+    # [0:6] and [4:10] overlap and must be skipped; only non-overlapping [0:5] and [5:10] remain.
+    assert "6 similar lines" not in out
+    assert "5 similar lines in 1 file\n" in out
+    assert f"=={file_10}:[0:5]" in out
+    assert f"=={file_10}:[5:10]" in out
+
+    file_9 = tmp_path / "nine.py"
+    file_9.write_text("x = 1\n" * 9, encoding="utf-8")
+
+    output_9 = StringIO()
+    with redirect_stdout(output_9), pytest.raises(SystemExit) as ex:
+        symilar.Run(["--scan-self", str(file_9)])
+    assert ex.value.code == 0
+    assert "similar lines" not in output_9.getvalue()
+
+
+def test_scan_self_min_similarity_lines_boundary(tmp_path: Path) -> None:
+    """Same-file detection requires strictly more than ``min_similarity_lines``."""
+    four_lines = "a = 1\nb = 2\nc = 3\nd = 4\n"
+    file_exact = tmp_path / "exact.py"
+    file_exact.write_text(f"{four_lines}sep = 0\n{four_lines}", encoding="utf-8")
+
+    output_exact = StringIO()
+    with redirect_stdout(output_exact), pytest.raises(SystemExit) as ex:
+        symilar.Run(["--scan-self", "--duplicates=4", str(file_exact)])
+    assert ex.value.code == 0
+    assert "similar lines" not in output_exact.getvalue()
+
+    five_lines = f"{four_lines}e = 5\n"
+    file_above = tmp_path / "above.py"
+    file_above.write_text(f"{five_lines}sep = 0\n{five_lines}", encoding="utf-8")
+
+    output_above = StringIO()
+    with redirect_stdout(output_above), pytest.raises(SystemExit) as ex:
+        symilar.Run(["--scan-self", "--duplicates=4", str(file_above)])
+    assert ex.value.code == 0
+    assert "5 similar lines in 1 file\n" in output_above.getvalue()
+
+
+def test_get_similarity_report_singular_and_plural_files() -> None:
+    """``_get_similarity_report`` formats '1 file' for single-file groups and '2 files' otherwise."""
+    runner = Symilar(scan_self=True)
+    ls1 = LineSet("one.py", ["a = 1\n"] * 12)
+    ls2 = LineSet("two.py", ["b = 2\n"] * 6)
+    runner.linesets = [ls1, ls2]
+
+    single_report = runner._get_similarity_report(
+        [
+            (
+                5,
+                {
+                    (ls1, symilar.LineNumber(0), symilar.LineNumber(5)),
+                    (ls1, symilar.LineNumber(6), symilar.LineNumber(11)),
+                },
+            )
+        ]
+    )
+    assert "5 similar lines in 1 file\n" in single_report
+
+    multi_report = runner._get_similarity_report(
+        [
+            (
+                5,
+                {
+                    (ls1, symilar.LineNumber(0), symilar.LineNumber(5)),
+                    (ls2, symilar.LineNumber(0), symilar.LineNumber(5)),
+                },
+            )
+        ]
+    )
+    assert "5 similar lines in 2 files\n" in multi_report
