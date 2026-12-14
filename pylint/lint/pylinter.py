@@ -1382,7 +1382,41 @@ class PyLinter(
             )
             return
 
-        # update stats
+        # get module and object
+        if node is None:
+            module, obj = self.current_name, ""
+            abspath = self.current_file
+        else:
+            module, obj = utils.get_module_and_frameid(node)
+            abspath = node.root().file
+        if abspath is not None:
+            path = abspath.replace(self.reporter.path_strip_prefix, "", 1)
+        else:
+            path = "configuration"
+        self._emit_message(
+            message_definition,
+            args,
+            confidence,
+            MessageLocationTuple(
+                abspath or "",
+                path,
+                module or "",
+                obj,
+                line or 1,
+                col_offset or 0,
+                end_lineno,
+                end_col_offset,
+            ),
+        )
+
+    def _emit_message(
+        self,
+        message_definition: MessageDefinition,
+        args: Any | None,
+        confidence: interfaces.Confidence,
+        location: MessageLocationTuple,
+    ) -> None:
+        """Count an enabled message and send it to the reporter."""
         msg_cat = MSG_TYPES[message_definition.msgid[0]]
         self.msg_status |= MSG_TYPES_STATUS[message_definition.msgid[0]]
         self.stats.increase_single_message_count(msg_cat, 1)
@@ -1395,32 +1429,11 @@ class PyLinter(
         msg = message_definition.msg
         if args is not None:
             msg %= args
-        # get module and object
-        if node is None:
-            module, obj = self.current_name, ""
-            abspath = self.current_file
-        else:
-            module, obj = utils.get_module_and_frameid(node)
-            abspath = node.root().file
-        if abspath is not None:
-            path = abspath.replace(self.reporter.path_strip_prefix, "", 1)
-        else:
-            path = "configuration"
-        # add the message
         self.reporter.handle_message(
             Message(
                 message_definition.msgid,
                 message_definition.symbol,
-                MessageLocationTuple(
-                    abspath or "",
-                    path,
-                    module or "",
-                    obj,
-                    line or 1,
-                    col_offset or 0,
-                    end_lineno,
-                    end_col_offset,
-                ),
+                location,
                 msg,
                 confidence,
             )
@@ -1458,6 +1471,55 @@ class PyLinter(
                 end_lineno,
                 end_col_offset,
             )
+
+    def add_message_at_location(
+        self,
+        msgid: str,
+        *,
+        module: str | None = None,
+        filepath: str | None = None,
+        lineno: int | None = None,
+        col_offset: int | None = None,
+        end_lineno: int | None = None,
+        end_col_offset: int | None = None,
+        args: Any | None = None,
+        confidence: interfaces.Confidence = interfaces.UNDEFINED,
+    ) -> None:
+        """Add a message at an explicit location instead of the one of a node.
+
+        ``module`` and ``filepath`` default to the module and file being checked.
+        """
+        if module is None:
+            module = self.current_name
+        abspath = filepath if filepath is not None else self.current_file
+        if abspath is not None:
+            path = abspath.replace(self.reporter.path_strip_prefix, "", 1)
+        else:
+            path = "configuration"
+        location = MessageLocationTuple(
+            abspath or "",
+            path,
+            module,
+            "",
+            lineno or 1,
+            col_offset or 0,
+            end_lineno,
+            end_col_offset,
+        )
+        for message_definition in self.msgs_store.get_message_definitions(msgid):
+            if (
+                confidence.name not in self.config.confidence
+                or not self._is_one_message_enabled(message_definition.msgid, lineno)
+            ):
+                self.file_state.handle_ignored_message(
+                    self._get_message_state_scope(
+                        message_definition.msgid, lineno, confidence
+                    ),
+                    message_definition.msgid,
+                    lineno,
+                )
+                continue
+            self._emit_message(message_definition, args, confidence, location)
 
     def add_ignored_message(
         self,

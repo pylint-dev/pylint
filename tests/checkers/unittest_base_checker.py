@@ -13,7 +13,9 @@ from pylint.checkers.typecheck import TypeChecker
 from pylint.exceptions import InvalidMessageError, UnknownMessageError
 from pylint.extensions.broad_try_clause import BroadTryClauseChecker
 from pylint.extensions.while_used import WhileChecker
+from pylint.interfaces import HIGH
 from pylint.lint.pylinter import PyLinter
+from pylint.testutils import MessageTest, UnittestLinter
 
 
 class OtherBasicChecker(BaseChecker):
@@ -241,3 +243,29 @@ def test_only_required_for_messages_names_registered_messages() -> None:
                 except UnknownMessageError:
                     unknown.append(f"{type(checker).__name__}.{attribute}: {message}")
     assert not unknown
+
+
+def test_add_message_at_location_goes_to_the_linter() -> None:
+    linter = UnittestLinter()
+    checker = OtherBasicChecker()
+    checker.linter = linter
+    checker.add_message_at_location(
+        "basic-checker-example",
+        module="other_module",
+        filepath="other.py",
+        lineno=42,
+        col_offset=3,
+        end_lineno=43,
+        end_col_offset=7,
+        confidence=HIGH,
+    )
+    assert linter.release_messages() == [
+        MessageTest(
+            "basic-checker-example",
+            line=42,
+            confidence=HIGH,
+            col_offset=3,
+            end_line=43,
+            end_col_offset=7,
+        )
+    ]
