@@ -1,0 +1,5 @@
+no-value-for-parameter:45:4:45:18:same_variable:No value for argument 'x' in lambda call:UNDEFINED
+no-value-for-parameter:73:4:73:19:use_shared:No value for argument 'x' in lambda call:UNDEFINED
+no-value-for-parameter:84:0:84:23::No value for argument 'x' in lambda call:UNDEFINED
+no-value-for-parameter:98:4:98:17:use_extra:No value for argument 'x' in lambda call:UNDEFINED
+no-value-for-parameter:112:8:112:28:Holder.replace:No value for argument 'x' in lambda call:UNDEFINED

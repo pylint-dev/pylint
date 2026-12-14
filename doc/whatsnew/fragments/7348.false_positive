@@ -1,0 +1,3 @@
+Fix false positives for ``no-value-for-parameter``, ``unexpected-keyword-arg`` and ``not-callable`` when a method is replaced on one instance (``obj.method = ...``) and called on a different instance of the same class or a subclass.
+
+Closes #7348
