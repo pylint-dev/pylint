@@ -226,6 +226,35 @@ def _make_linter_options(linter: PyLinter) -> Options:
             },
         ),
         (
+            "per-file-ignores",
+            {
+                "type": "per_file_ignores",
+                "metavar": "<pattern>:<msg id>",
+                "default": (),
+                "group": "Messages control",
+                "help": "Disable messages in the files matching a glob pattern, given as "
+                "comma separated <pattern>:<msg id> entries, like "
+                "'__init__.py:unused-import'. In a toml file, use a table mapping "
+                "each pattern to a list of messages. A message is anything accepted "
+                "by '--disable'. A pattern also matches the name of a file in any "
+                "directory, and a pattern with a directory is relative to the "
+                "configuration file, or to the current directory on the command "
+                "line. A wildcard also matches '/'. A pattern starting with '!' "
+                "applies to the files it does not match.",
+            },
+        ),
+        (
+            "extend-per-file-ignores",
+            {
+                "type": "per_file_ignores",
+                "metavar": "<pattern>:<msg id>",
+                "default": (),
+                "group": "Messages control",
+                "help": "Like 'per-file-ignores', but adds to the entries of "
+                "'per-file-ignores' instead of replacing them.",
+            },
+        ),
+        (
             "msg-template",
             {
                 "type": "string",

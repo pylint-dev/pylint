@@ -270,6 +270,10 @@ class _MessageStateHandler:
             confidence = interfaces.UNDEFINED
         if confidence.name not in self.linter.config.confidence:
             return MessageDisableReason.CONFIDENCE
+        if msgid in self.linter._per_file_ignored_msgids:
+            # Like a disable in the configuration: a pragma for this message
+            # suppresses nothing, so 'useless-suppression' can report it
+            return MessageDisableReason.CONFIG
         try:
             if line in self.linter.file_state._module_msgs_state[msgid]:
                 return MessageDisableReason.MODULE
@@ -283,6 +287,8 @@ class _MessageStateHandler:
         This function can't be cached as it depends on self.file_state which can
         change.
         """
+        if msgid in self.linter._per_file_ignored_msgids:
+            return False
         if line is None:
             return self._msgs_state.get(msgid, True)
         try:

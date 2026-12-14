@@ -29,6 +29,7 @@ from astroid import nodes
 from pylint import checkers, exceptions, interfaces, reporters
 from pylint.checkers.base_checker import BaseChecker
 from pylint.config.arguments_manager import _ArgumentsManager
+from pylint.config.per_file_ignores import PerFileIgnores
 from pylint.constants import (
     MAIN_CHECKER_NAME,
     MSG_TYPES,
@@ -439,6 +440,9 @@ class PyLinter(
         self.current_file: str | None = None
         self._ignore_file = False
         self._ignore_paths: list[Pattern[str]] = []
+        self._per_file_ignores = PerFileIgnores({})
+        self._per_file_ignored_msgids: frozenset[str] = frozenset()
+        """Message ids disabled by 'per-file-ignores' in the current file."""
         self.verbose = False
 
         self.register_checker(self)
@@ -735,11 +739,45 @@ class PyLinter(
         This method is called before any linting is done.
         """
         self._ignore_paths = self.config.ignore_paths
+        self._per_file_ignores = self._load_per_file_ignores()
         # initialize msgs_state now that all messages have been registered into
         # the store
         for msg in self.msgs_store.messages:
             if not msg.may_be_emitted(self.config.py_version):
                 self._msgs_state[msg.msgid] = False
+
+    def _load_per_file_ignores(self) -> PerFileIgnores:
+        """Resolve the messages of 'per-file-ignores' now that every checker is
+        registered.
+        """
+        msgids: defaultdict[tuple[str, str | None], set[str]] = defaultdict(set)
+        for option, entries in (
+            ("--per-file-ignores", self.config.per_file_ignores),
+            ("--extend-per-file-ignores", self.config.extend_per_file_ignores),
+        ):
+            for entry in entries:
+                try:
+                    if entry.message.lower().startswith("rp"):
+                        # A report is not attached to a file, and resolving it
+                        # below would disable it for the whole run.
+                        raise exceptions.UnknownMessageError(entry.message)
+                    definitions = self._get_messages_to_set(entry.message, False)
+                except (
+                    exceptions.DeletedMessageError,
+                    exceptions.MessageBecameExtensionError,
+                ) as e:
+                    self._stashed_messages[
+                        (self.current_name, "useless-option-value")
+                    ].append((option, str(e)))
+                    continue
+                except exceptions.UnknownMessageError:
+                    self._stashed_messages[
+                        (self.current_name, "unknown-option-value")
+                    ].append((option, entry.message))
+                    continue
+                msgids[entry.pattern, entry.root].update(d.msgid for d in definitions)
+        self._emit_stashed_messages()
+        return PerFileIgnores({k: frozenset(v) for k, v in msgids.items()})
 
     def _discover_files(self, files_or_modules: Sequence[str]) -> Iterator[str]:
         """Discover python modules and packages in sub-directory.
@@ -1071,6 +1109,9 @@ class PyLinter(
         self.current_name = modname
         self.current_file = filepath or modname
         self.stats.init_single_module(modname or "")
+        self._per_file_ignored_msgids = (
+            self._per_file_ignores.ignored_msgids(filepath) if filepath else frozenset()
+        )
 
         # If there is an actual filepath we might need to update the config attribute
         if filepath:
@@ -1101,6 +1142,8 @@ class PyLinter(
         The value in the context is callable accepting AST as its only argument.
         """
         walker = ASTWalker(self)
+        # The checkers to run must not depend on the ignores of the previous file
+        self._per_file_ignored_msgids = frozenset()
         _checkers = self.prepare_checkers()
         tokencheckers = [
             c for c in _checkers if isinstance(c, checkers.BaseTokenChecker)
