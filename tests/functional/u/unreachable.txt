@@ -20,3 +20,10 @@ unreachable:257:4:257:25:terminating_call_before_short_circuit:Unreachable code:
 unreachable:283:4:283:25:terminating_call_in_comprehension_first_iterable:Unreachable code:INFERENCE
 unreachable:301:4:301:25:terminating_call_as_first_comparator:Unreachable code:INFERENCE
 unreachable:307:4:307:25:terminating_call_in_assert_test:Unreachable code:INFERENCE
+unreachable:313:4:313:25:terminating_call_in_both_branches:Unreachable code:INFERENCE
+unreachable:318:4:318:25:terminating_call_in_both_nested_branches:Unreachable code:INFERENCE
+unreachable:329:4:329:25:terminating_call_on_every_short_circuit_path:Unreachable code:INFERENCE
+unreachable:335:4:335:25:terminating_call_on_every_short_circuit_path_and:Unreachable code:INFERENCE
+unreachable:348:4:348:25:terminating_calls_in_both_operands:Unreachable code:INFERENCE
+unreachable:354:4:354:25:terminating_call_in_lambda_default:Unreachable code:INFERENCE
+unreachable:360:4:360:25:terminating_call_in_generator_expression_first_iterable:Unreachable code:INFERENCE

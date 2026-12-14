@@ -305,3 +305,56 @@ def terminating_call_in_assert_test():
     """The test of an ``assert`` always runs."""
     assert sys.exit(1)
     print("Unreachable.")  # [unreachable]
+
+
+def terminating_call_in_both_branches(condition):
+    """Every path through the conditional expression terminates."""
+    _ = sys.exit(1) if condition else os._exit(2)
+    print("Unreachable.")  # [unreachable]
+
+
+def terminating_call_in_both_nested_branches(condition, other):
+    _ = sys.exit(1) if condition else (os._exit(2) if other else sys.exit(3))
+    print("Unreachable.")  # [unreachable]
+
+
+def terminating_call_in_one_nested_branch(condition, other):
+    _ = sys.exit(1) if condition else (os._exit(2) if other else 3)
+    print("Still reachable.")
+
+
+def terminating_call_on_every_short_circuit_path(condition):
+    """``condition and sys.exit(1)`` is falsy whenever it completes."""
+    _ = condition and sys.exit(1) or sys.exit(2)
+    print("Unreachable.")  # [unreachable]
+
+
+def terminating_call_on_every_short_circuit_path_and(condition):
+    """``condition or sys.exit(1)`` is truthy whenever it completes."""
+    _ = (condition or sys.exit(1)) and sys.exit(2)
+    print("Unreachable.")  # [unreachable]
+
+
+def terminating_call_on_some_short_circuit_paths(condition, other):
+    _ = condition and other or sys.exit(1)
+    print("Still reachable.")
+    _ = (condition and sys.exit(1)) and sys.exit(2)
+    print("Still reachable too.")
+
+
+def terminating_calls_in_both_operands():
+    """The first call terminates, the next statement is reported once."""
+    _ = sys.exit(1) or sys.exit(2)
+    print("Unreachable.")  # [unreachable]
+
+
+def terminating_call_in_lambda_default():
+    """The default value of a lambda runs when the lambda is created."""
+    _ = [lambda value=sys.exit(1): value]
+    print("Unreachable.")  # [unreachable]
+
+
+def terminating_call_in_generator_expression_first_iterable():
+    """The first iterable of a generator expression runs on creation."""
+    _ = (item for item in sys.exit(1))
+    print("Unreachable.")  # [unreachable]

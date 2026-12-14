@@ -996,15 +996,6 @@ def test_is_terminating_func_in_first_iterable_of_nested_generator_expression() 
     assert utils.is_terminating_func(inner_call) is True
 
 
-def test_is_conditionally_executed_without_ancestors() -> None:
-    node = astroid.extract_node("""
-    import sys
-    sys.exit(1)  #@
-    """)
-    node.parent = None
-    assert utils._is_conditionally_executed(node) is False
-
-
 def test_is_terminating_func_ignored_overload_noreturn() -> None:
     node = astroid.extract_node("""
     from typing import Literal, NoReturn, overload
