@@ -236,3 +236,40 @@ def iterate_leaves(leaves, current_node):
         else:
             results.append(leaf)
     return results
+
+def all_short_lines(split_lines, max_chars):
+    all_short = True
+    for line in split_lines:  # [consider-using-any-or-all]
+        if len(line) > max_chars:
+            all_short = False
+    return all_short
+
+def any_short_line(split_lines, max_chars):
+    found = False
+    for line in split_lines:  # [consider-using-any-or-all]
+        if not len(line) > max_chars:
+            found = True
+    return found
+
+def all_long_lines(split_lines, max_chars):
+    all_long = True
+    for line in split_lines:  # [consider-using-any-or-all]
+        if not len(line) > max_chars:
+            all_long = False
+    return all_long
+
+def reassigned_to_same_bool(split_lines, max_chars):
+    """The loop always returns False, it can't be rewritten with any()"""
+    found = False
+    for line in split_lines:
+        if len(line) > max_chars:
+            found = False
+    return found
+
+def reassigned_to_non_bool(split_lines, max_chars):
+    """The loop returns the last long line, not a boolean"""
+    found = False
+    for line in split_lines:
+        if len(line) > max_chars:
+            found = line
+    return found

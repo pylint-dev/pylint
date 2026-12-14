@@ -10,5 +10,8 @@ consider-using-any-or-all:66:4:68:24:complicated_condition_check:`for` loop coul
 consider-using-any-or-all:73:4:78:23:is_from_decorator1:`for` loop could be `any(ancestor.name in ('Exception', 'BaseException') and ancestor.root().name == 'Exception' for ancestor in node)`:HIGH
 consider-using-any-or-all:83:4:85:24:is_from_decorator2:`for` loop could be `all(item % 2 == 0 and (item % 3 == 0 or item > 15) for item in items)`:HIGH
 consider-using-any-or-all:90:4:95:23:is_from_decorator3:`for` loop could be `not all(ancestor.name in ('Exception', 'BaseException') and ancestor.root().name == 'Exception' for ancestor in node)`:HIGH
-consider-using-any-or-all:152:4:155:17:optimized_any_with_break:`for` loop could be `not any(len(line) > max_chars for line in split_lines)`:HIGH
-consider-using-any-or-all:160:4:162:48:optimized_any_without_break:`for` loop could be `not any(len(line) > max_chars for line in split_lines)`:HIGH
+consider-using-any-or-all:152:4:155:17:optimized_any_with_break:`for` loop could be `any(len(line) > max_chars for line in split_lines)`:HIGH
+consider-using-any-or-all:160:4:162:48:optimized_any_without_break:`for` loop could be `any(len(line) > max_chars for line in split_lines)`:HIGH
+consider-using-any-or-all:242:4:244:29:all_short_lines:`for` loop could be `not any(len(line) > max_chars for line in split_lines)`:HIGH
+consider-using-any-or-all:249:4:251:24:any_short_line:`for` loop could be `not all(len(line) > max_chars for line in split_lines)`:HIGH
+consider-using-any-or-all:256:4:258:28:all_long_lines:`for` loop could be `all(len(line) > max_chars for line in split_lines)`:HIGH
