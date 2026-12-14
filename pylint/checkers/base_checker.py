@@ -181,7 +181,8 @@ class BaseChecker(_ArgumentsProvider):
 
         For a message that belongs to another module than the one being checked,
         like ``duplicate-code``. ``module`` and ``filepath`` default to the module
-        and file being checked.
+        and file being checked. A message that must be given a node cannot be
+        added this way.
         """
         self.linter.add_message_at_location(
             msgid,

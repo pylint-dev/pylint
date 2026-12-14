@@ -1488,6 +1488,7 @@ class PyLinter(
         """Add a message at an explicit location instead of the one of a node.
 
         ``module`` and ``filepath`` default to the module and file being checked.
+        Raises ``InvalidMessageError`` for a message that must be given a node.
         """
         if module is None:
             module = self.current_name
@@ -1507,6 +1508,7 @@ class PyLinter(
             end_col_offset,
         )
         for message_definition in self.msgs_store.get_message_definitions(msgid):
+            message_definition.check_message_definition(lineno, None)
             if (
                 confidence.name not in self.config.confidence
                 or not self._is_one_message_enabled(message_definition.msgid, lineno)

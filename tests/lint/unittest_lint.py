@@ -651,6 +651,20 @@ def test_add_message_at_location_skips_disabled(linter: PyLinter) -> None:
     assert not linter.reporter.messages
 
 
+def test_add_message_at_location_checks_the_message_scope(linter: PyLinter) -> None:
+    linter.set_reporter(testutils.GenericTestReporter())
+    linter.open()
+    linter.set_current_module("current_module")
+    with pytest.raises(InvalidMessageError, match="W0612 must provide Node"):
+        linter.add_message_at_location("unused-variable", lineno=1, args=("apple",))
+    with pytest.raises(InvalidMessageError, match="C0301 must provide line"):
+        linter.add_message_at_location("line-too-long", args=(1, 2))
+    # A disabled message is checked too.
+    linter.disable("unused-variable")
+    with pytest.raises(InvalidMessageError, match="W0612 must provide Node"):
+        linter.add_message_at_location("unused-variable", lineno=1, args=("apple",))
+
+
 def test_addmessage_invalid(linter: PyLinter) -> None:
     linter.set_reporter(testutils.GenericTestReporter())
     linter.open()
