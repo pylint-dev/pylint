@@ -665,6 +665,20 @@ def test_add_message_at_location_checks_the_message_scope(linter: PyLinter) -> N
         linter.add_message_at_location("unused-variable", lineno=1, args=("apple",))
 
 
+def test_add_message_at_location_counts_in_reported_module(linter: PyLinter) -> None:
+    linter.set_reporter(testutils.GenericTestReporter())
+    linter.open()
+    linter.set_current_module("apple")
+    linter.set_current_module("banana")
+    linter.add_message_at_location("C0301", module="apple", lineno=1, args=(1, 2))
+    assert linter.stats.by_module["apple"]["convention"] == 1
+    assert linter.stats.by_module["banana"]["convention"] == 0
+    # A module this run did not check is not added to the per-module stats.
+    linter.add_message_at_location("C0301", module="cherry", lineno=1, args=(1, 2))
+    assert "cherry" not in linter.stats.by_module
+    assert linter.stats.by_module["banana"]["convention"] == 1
+
+
 def test_addmessage_invalid(linter: PyLinter) -> None:
     linter.set_reporter(testutils.GenericTestReporter())
     linter.open()

@@ -1407,6 +1407,7 @@ class PyLinter(
                 end_lineno,
                 end_col_offset,
             ),
+            self.current_name,
         )
 
     def _emit_message(
@@ -1415,12 +1416,13 @@ class PyLinter(
         args: Any | None,
         confidence: interfaces.Confidence,
         location: MessageLocationTuple,
+        stats_module: str,
     ) -> None:
-        """Count an enabled message and send it to the reporter."""
+        """Count an enabled message in ``stats_module`` and send it to the reporter."""
         msg_cat = MSG_TYPES[message_definition.msgid[0]]
         self.msg_status |= MSG_TYPES_STATUS[message_definition.msgid[0]]
         self.stats.increase_single_message_count(msg_cat, 1)
-        self.stats.increase_single_module_message_count(self.current_name, msg_cat, 1)
+        self.stats.increase_single_module_message_count(stats_module, msg_cat, 1)
         try:
             self.stats.by_msg[message_definition.symbol] += 1
         except KeyError:
@@ -1507,6 +1509,9 @@ class PyLinter(
             end_lineno,
             end_col_offset,
         )
+        # Count the message in the module it is reported in. A module this run
+        # did not check has no entry, and creating one would count it as checked.
+        stats_module = module if module in self.stats.by_module else self.current_name
         for message_definition in self.msgs_store.get_message_definitions(msgid):
             message_definition.check_message_definition(lineno, None)
             if (
@@ -1521,7 +1526,9 @@ class PyLinter(
                     lineno,
                 )
                 continue
-            self._emit_message(message_definition, args, confidence, location)
+            self._emit_message(
+                message_definition, args, confidence, location, stats_module
+            )
 
     def add_ignored_message(
         self,
