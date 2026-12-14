@@ -76,6 +76,33 @@ class UnittestLinter(PyLinter):
             )
         )
 
+    def add_message_at_location(
+        self,
+        msgid: str,
+        *,
+        module: str | None = None,
+        filepath: str | None = None,
+        lineno: int | None = None,
+        col_offset: int | None = None,
+        end_lineno: int | None = None,
+        end_col_offset: int | None = None,
+        args: Any = None,
+        confidence: Confidence = UNDEFINED,
+    ) -> None:
+        """Add a MessageTest to the _messages attribute of the linter class."""
+        self._messages.append(
+            MessageTest(
+                msgid,
+                lineno,
+                None,
+                args,
+                confidence,
+                col_offset,
+                end_lineno,
+                end_col_offset,
+            )
+        )
+
     @staticmethod
     def is_message_enabled(*unused_args: Any, **unused_kwargs: Any) -> Literal[True]:
         return True
