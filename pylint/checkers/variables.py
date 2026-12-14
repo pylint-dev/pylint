@@ -1893,6 +1893,23 @@ class VariablesChecker(BaseChecker):
                 comprehension_target_names,
             )
 
+        # An argument can be read even though its original value never is, for
+        # example when it is unconditionally replaced before the first read.
+        for argument in node.args.arguments:
+            name = argument.name
+            if name in not_consumed:
+                continue
+            if not self._is_argument_overwritten_before_use(node, name):
+                continue
+            self._check_is_unused(
+                name,
+                node,
+                argument,
+                global_names,
+                nonlocal_names,
+                comprehension_target_names,
+            )
+
     visit_asyncfunctiondef = visit_functiondef
     leave_asyncfunctiondef = leave_functiondef
 
@@ -3223,6 +3240,47 @@ class VariablesChecker(BaseChecker):
         # understand what this function return. Please do NOT use
         # this elsewhere, this is confusing for no benefit
         return regex and regex.match(name)
+
+    @staticmethod
+    def _mentions_name(stmt: nodes.NodeNG, name: str) -> bool:
+        """Return whether ``stmt`` mentions ``name`` in any way."""
+        return any(
+            isinstance(child, (nodes.Name, nodes.AssignName)) and child.name == name
+            for child in stmt.nodes_of_class((nodes.Name, nodes.AssignName))
+        )
+
+    @staticmethod
+    def _replaces_argument_value(stmt: nodes.NodeNG, name: str) -> bool:
+        """Return whether ``stmt`` replaces ``name`` without reading it first."""
+        if isinstance(stmt, nodes.Assign):
+            targets = stmt.targets
+            value = stmt.value
+        elif isinstance(stmt, nodes.AnnAssign) and stmt.value is not None:
+            targets = [stmt.target]
+            value = stmt.value
+        else:
+            return False
+        if not any(
+            name in utils.find_assigned_names_recursive(target) for target in targets
+        ):
+            return False
+        return not any(child.name == name for child in value.nodes_of_class(nodes.Name))
+
+    @classmethod
+    def _is_argument_overwritten_before_use(
+        cls, node: nodes.FunctionDef, name: str
+    ) -> bool:
+        """Return whether an argument is replaced before any of its reads.
+
+        Only a replacement at the top level of the function body is considered:
+        a conditional assignment could leave the original value in use on some
+        path, so those functions are left alone.
+        """
+        for stmt in node.body:
+            if not cls._mentions_name(stmt, name):
+                continue
+            return cls._replaces_argument_value(stmt, name)
+        return False
 
     def _check_unused_arguments(
         self,
