@@ -8,6 +8,11 @@ https://github.com/pylint-dev/pylint/issues/7348
 # pylint: disable=too-few-public-methods, attribute-defined-outside-init
 # pylint: disable=unnecessary-lambda-assignment, arguments-differ, method-hidden
 
+from collections import namedtuple
+from typing import Callable, NamedTuple
+
+import attrs  # pylint: disable=import-error
+
 
 class Foo:
     def method(self):
@@ -128,3 +133,23 @@ def set_none():
 def use_not_callable():
     second = NotCallable()
     second.method()
+
+
+# astroid brains add fake fields to ``instance_attrs``; calling them must not crash.
+Point = namedtuple("Point", "x y")
+Point(print, 2).x("x")
+
+
+class Handler(NamedTuple):
+    callback: Callable
+
+
+Handler(print).callback("x")
+
+
+@attrs.define
+class Job:
+    run: object = print
+
+
+Job().run("x")

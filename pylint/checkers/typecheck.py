@@ -700,7 +700,13 @@ def _is_overridden_on_another_instance(node: nodes.Call) -> bool:
         owner._proxied.getattr(node.func.attrname)
     except astroid.exceptions.AttributeInferenceError:
         return False
-    return not all(_is_same_receiver(assign, node.func.expr) for assign in assignments)
+    # Brains also store fake fields here (e.g. namedtuple, attrs): only
+    # ``obj.attr = ...`` written in the source can replace the method.
+    return any(
+        isinstance(assign, nodes.AssignAttr)
+        and not _is_same_receiver(assign, node.func.expr)
+        for assign in assignments
+    )
 
 
 def _determine_callable(
