@@ -39,3 +39,12 @@ def Function_F(
 LONG_CALL = len(
     "a string that is long enough to exceed the one hundred character line limit by a wide margin, really",
 )
+
+
+# pylint: disable-next=all
+def Function_G(
+    arg1,
+    arg2,
+):
+    X = 1  # [unused-variable, invalid-name]
+    return f"This should be a normal string"  # [f-string-without-interpolation]
