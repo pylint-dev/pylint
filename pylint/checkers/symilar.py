@@ -451,10 +451,13 @@ class Symilar:
                     report += f"   {line.rstrip()}\n" if line.rstrip() else "\n"
             duplicated_line_number += number * (len(couples_l) - 1)
         total_line_number: int = sum(len(lineset) for lineset in self.linesets)
+        percent = 0.0
+        if total_line_number:
+            percent = duplicated_line_number * 100.0 / total_line_number
         report += (
             f"TOTAL lines={total_line_number} "
             f"duplicates={duplicated_line_number} "
-            f"percent={duplicated_line_number * 100.0 / total_line_number:.2f}\n"
+            f"percent={percent:.2f}\n"
         )
         return report
 
