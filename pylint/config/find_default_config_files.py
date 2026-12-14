@@ -40,6 +40,39 @@ def _find_pyproject() -> Path:
     return current_dir
 
 
+def _minimum_from_requires_python(specifiers: str) -> tuple[int, ...] | None:
+    """Return the oldest version allowed by a ``requires-python`` value.
+
+    Only the clauses that pin a lower bound exactly are understood::
+
+        ">=3.10.0"       ->  (3, 10, 0)
+        ">=3.9, <4"      ->  (3, 9)
+        "~=3.11"         ->  (3, 11)
+        ">=3.10.0rc1"    ->  (3, 10, 0)
+        ">3.8"           ->  None
+        "<4"             ->  None
+
+    ``None`` means no lower bound could be read, in which case the caller
+    should fall back to its own default rather than guess.
+    """
+    # Imported here so that it does not slow down pylint's startup
+    # pylint: disable-next=import-outside-toplevel
+    from packaging.specifiers import InvalidSpecifier, SpecifierSet
+    from packaging.version import Version  # pylint: disable=import-outside-toplevel
+
+    try:
+        specifier_set = SpecifierSet(specifiers)
+    except InvalidSpecifier:
+        return None
+    lower_bounds = [
+        Version(specifier.version).release
+        for specifier in specifier_set
+        if specifier.operator in {">=", "~="}
+    ]
+    # I.e. ">=3.9, >=3.11" is as strict as ">=3.11"
+    return max(lower_bounds, default=None)
+
+
 def _toml_has_config(path: Path | str) -> bool:
     with open(path, mode="rb") as toml_handle:
         try:
@@ -115,6 +148,31 @@ def _find_config_in_home_or_environment() -> Iterator[Path]:
             home_rc = user_home / ".config" / "pylintrc"
             if home_rc.is_file():
                 yield home_rc.resolve()
+
+
+def find_default_py_version(pyproject: Path | None = None) -> tuple[int, ...] | None:
+    """Return the oldest Python version the project being linted supports.
+
+    It comes from ``requires-python`` in the given ``pyproject.toml``, or in the
+    one closest to the current working directory, which is a better guess than
+    the interpreter running pylint. ``None`` means there is nothing to read it
+    from, or that it is not a plain lower bound.
+    """
+    try:
+        pyproject = pyproject or _find_pyproject()
+        if not pyproject.is_file():
+            return None
+        with open(pyproject, mode="rb") as toml_handle:
+            content = tomllib.load(toml_handle)
+    except (OSError, tomllib.TOMLDecodeError):
+        return None
+    project = content.get("project")
+    requires_python = (
+        project.get("requires-python") if isinstance(project, dict) else None
+    )
+    if not isinstance(requires_python, str):
+        return None
+    return _minimum_from_requires_python(requires_python)
 
 
 def find_default_config_files() -> Iterator[Path]:
