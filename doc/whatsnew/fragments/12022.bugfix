@@ -1,0 +1,3 @@
+Fix a crash in ``not-async-context-manager`` when Astroid cannot infer ``__aenter__`` or ``__aexit__`` while looking it up through the class's metaclass.
+
+Closes #12022
