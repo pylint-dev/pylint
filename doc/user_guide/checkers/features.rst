@@ -607,6 +607,11 @@ Imports checker Messages
   Used when a module is importing itself.
 :preferred-module (W0407): *Prefer importing %r instead of %r*
   Used when a module imported has a preferred replacement module.
+:shadowed-submodule-import (W0408): *Importing %r shadows the submodule %r of the package*
+  Used when a name imported in a package's ``__init__.py`` has the same name as
+  one of the package's submodules, e.g. ``from .send import send`` next to a
+  ``send.py`` file. The package attribute then refers to the imported object,
+  not to the submodule.
 :misplaced-future (W0410): *__future__ import is not the first non docstring statement*
   Python 2.5 and greater require __future__ import to be the first non
   docstring statement in the module.

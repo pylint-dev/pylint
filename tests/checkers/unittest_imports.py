@@ -10,7 +10,7 @@ import astroid
 from pytest import CaptureFixture
 
 from pylint.checkers import imports
-from pylint.interfaces import UNDEFINED
+from pylint.interfaces import HIGH, UNDEFINED
 from pylint.lint import augmented_sys_path, discover_package_path
 from pylint.testutils import CheckerTestCase, MessageTest
 from pylint.testutils._run import _Run as Run
@@ -120,6 +120,74 @@ class TestImportsChecker(CheckerTestCase):
             )
             with self.assertAddsMessages(msg):
                 self.checker.visit_importfrom(import_from)
+
+    def test_shadowed_submodule_import(self) -> None:
+        context_file = os.path.join(REGR_DATA, "shadowed_submodule", "package")
+
+        with augmented_sys_path([os.path.dirname(context_file)]):
+            module = astroid.MANAGER.ast_from_module_name("package", context_file)
+            nodes = module.body
+            # ``from . import helper`` and ``from .helper import other as renamed``
+            for node in nodes[:2]:
+                with self.assertNoMessages():
+                    self.checker.visit_importfrom(node)
+            # ``from .helper import send as helper_send``: no submodule called that
+            with self.assertNoMessages():
+                self.checker.visit_importfrom(nodes[2])
+            # ``from .other import *``
+            with self.assertNoMessages():
+                self.checker.visit_importfrom(nodes[3])
+            for node, name in zip(nodes[4:6], ("other", "send")):
+                msg = MessageTest(
+                    msg_id="shadowed-submodule-import",
+                    node=node,
+                    args=(name, f"package.{name}"),
+                    confidence=HIGH,
+                    line=node.lineno,
+                    col_offset=0,
+                    end_line=node.lineno,
+                    end_col_offset=node.end_col_offset,
+                )
+                with self.assertAddsMessages(msg):
+                    self.checker.visit_importfrom(node)
+            # ``from .sibling import send as sibling`` shadows ``package.sibling``
+            sibling = nodes[6]
+            msg = MessageTest(
+                msg_id="shadowed-submodule-import",
+                node=sibling,
+                args=("sibling", "package.sibling"),
+                confidence=HIGH,
+                line=7,
+                col_offset=0,
+                end_line=7,
+                end_col_offset=sibling.end_col_offset,
+            )
+            with self.assertAddsMessages(msg):
+                self.checker.visit_importfrom(sibling)
+            # absolute import of a submodule through its full name
+            absolute = nodes[7]
+            msg = MessageTest(
+                msg_id="shadowed-submodule-import",
+                node=absolute,
+                args=("fetch", "package.fetch"),
+                confidence=HIGH,
+                line=8,
+                col_offset=0,
+                end_line=8,
+                end_col_offset=absolute.end_col_offset,
+            )
+            with self.assertAddsMessages(msg):
+                self.checker.visit_importfrom(absolute)
+
+    def test_shadowed_submodule_import_non_init(self) -> None:
+        context_file = os.path.join(REGR_DATA, "shadowed_submodule", "package")
+
+        with augmented_sys_path([os.path.dirname(context_file)]):
+            module = astroid.MANAGER.ast_from_module_name(
+                "package.not_init", context_file
+            )
+            with self.assertNoMessages():
+                self.checker.visit_importfrom(module.body[0])
 
     @staticmethod
     def test_preferred_module(capsys: CaptureFixture[str]) -> None:

@@ -13,6 +13,7 @@ import sys
 from collections import defaultdict
 from collections.abc import ItemsView, Sequence
 from functools import cached_property
+from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:
@@ -282,6 +283,15 @@ MSGS: dict[str, MessageDefinitionTuple] = {
         "Prefer importing %r instead of %r",
         "preferred-module",
         "Used when a module imported has a preferred replacement module.",
+    ),
+    "W0408": (
+        "Importing %r shadows the submodule %r of the package",
+        "shadowed-submodule-import",
+        "Used when a name imported in a package's ``__init__.py`` has the same "
+        "name as one of the package's submodules, e.g. ``from .send import send`` "
+        "next to a ``send.py`` file. The package attribute then refers to the "
+        "imported object, not to the submodule.",
+        {"default_enabled": False},
     ),
     "W0410": (
         "__future__ import is not the first non docstring statement",
@@ -595,6 +605,7 @@ class ImportsChecker(DeprecatedMixin, BaseChecker):
         self._check_reimport(node, basename=basename, level=node.level)
         self._check_toplevel(node)
         self._check_lazy_import(node)
+        self._check_shadowed_submodule(node, absolute_name)
 
         if isinstance(node.parent, nodes.Module):
             # Allow imports nested
@@ -1225,6 +1236,38 @@ class ImportsChecker(DeprecatedMixin, BaseChecker):
                     node=node,
                     args=(splitted_packages[0], import_name),
                 )
+
+    def _check_shadowed_submodule(self, node: nodes.ImportFrom, source: str) -> None:
+        """Check that an ``__init__.py`` import does not hide a submodule."""
+        if not self.linter.is_message_enabled("shadowed-submodule-import"):
+            return
+        root = node.root()
+        if not root.package or not isinstance(node.parent, nodes.Module):
+            return
+        for name, alias in node.names:
+            if name == "*":
+                continue
+            bound = alias or name
+            submodule = f"{root.name}.{bound}"
+            if f"{source}.{name}" == submodule:
+                # ``from . import x`` or ``from pkg import x`` binds the submodule
+                continue
+            try:
+                root.import_module(bound, relative_only=True)
+            except astroid.AstroidBuildingError:
+                continue
+            # Case-insensitive file systems resolve ``PyLinter`` to ``pylinter.py``
+            sibling_names = {
+                entry.name.split(".")[0] for entry in Path(root.file).parent.iterdir()
+            }
+            if bound not in sibling_names:
+                continue
+            self.add_message(
+                "shadowed-submodule-import",
+                node=node,
+                args=(bound, submodule),
+                confidence=HIGH,
+            )
 
     def _check_reimport(
         self,
