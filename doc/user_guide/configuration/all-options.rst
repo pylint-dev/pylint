@@ -451,6 +451,18 @@ Standard Checkers
 **Default:**  ``()``
 
 
+.. _trust-config-option:
+
+--trust-config
+""""""""""""""
+*Whether to honour the options of a configuration file that make pylint run code, such as 'init-hook' and 'load-plugins'. With 'never' each of them keeps its default value instead. This can only be set on the command line or with the PYLINT_TRUST_CONFIG environment variable, never in a configuration file.*
+
+**Default:**  ``None``
+
+
+**This option is only available on the command line.**
+
+
 .. _unsafe-load-any-extension-option:
 
 --unsafe-load-any-extension

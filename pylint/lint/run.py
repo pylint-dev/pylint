@@ -159,6 +159,7 @@ group are mutually exclusive.",
         self._rcfile: str | None = None
         self._output: str | None = None
         self._plugins: list[str] = []
+        self._trust_config: str | None = None
         self.verbose: bool = False
 
         # Pre-process certain options and remove them from args list
@@ -197,6 +198,7 @@ group are mutually exclusive.",
             config_file=self._rcfile,
             verbose_mode=self.verbose,
             positional_args=positional_args,
+            trust_config=self._trust_config,
         )
         # Without --output-format the default reporter never went through
         # _load_reporters, which handles NO_COLOR / FORCE_COLOR otherwise

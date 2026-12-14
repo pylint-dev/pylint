@@ -16,6 +16,13 @@ and tailored to a particular module, library or framework.
 In general, a plugin is a module which should have a function ``register``,
 which takes an instance of ``pylint.lint.PyLinter`` as input.
 
+.. note::
+
+    Loading a plugin imports it and calls its ``register`` function, so a
+    plugin runs whatever code it contains. Since ``load-plugins`` can be set in
+    a configuration file, a project's configuration can run code of its
+    choosing. See :ref:`security`.
+
 A plugin can optionally define a function, ``load_configuration``,
 which takes an instance of ``pylint.lint.PyLinter`` as input. This
 function is called after Pylint loads configuration from configuration

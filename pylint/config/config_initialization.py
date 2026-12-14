@@ -13,6 +13,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 from pylint import reporters
+from pylint.config import _trust
 from pylint.config.config_file_parser import _ConfigurationFileParser
 from pylint.config.exceptions import (
     ArgumentPreprocessingError,
@@ -32,6 +33,7 @@ def _config_initialization(  # pylint: disable=too-many-statements
     verbose_mode: bool = False,
     *,
     positional_args: Sequence[str] = (),
+    trust_config: str | None = None,
 ) -> None:
     """Parse all available options, read config files and command line arguments and
     set options accordingly.
@@ -52,6 +54,21 @@ def _config_initialization(  # pylint: disable=too-many-statements
     except OSError as ex:
         print(ex, file=sys.stderr)
         sys.exit(32)
+
+    # A configuration file cannot be the one to say whether it is trusted.
+    config_data, config_args = _trust.refuse_trust_config_from_a_file(
+        config_data, config_args, config_file
+    )
+
+    # Decide what to do with the settings that make pylint run code, before any
+    # of them is acted on: the exec() and the plugin imports are just below, and
+    # the rest is set by argparse from 'config_args' further down.
+    if _trust.resolve_mode(trust_config) is _trust.TrustMode.NEVER:
+        findings = _trust.find_executable_settings(config_data)
+        if findings:
+            config_data, config_args = _trust.refuse_executable_settings(
+                config_data, config_args, findings, config_file
+            )
 
     # Order --enable=all or --disable=all to come first.
     config_args = _order_all_first(config_args, joined=False)
