@@ -1,0 +1,3 @@
+Fix a crash in the method decorator check when a class used as a decorator has a metaclass that sets ``__get__`` or ``__set__`` to a value that cannot be inferred.
+
+Closes #12045
