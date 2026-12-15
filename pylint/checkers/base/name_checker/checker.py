@@ -435,9 +435,7 @@ class NameChecker(_BasicChecker):
                     node,
                 )
                 self._recursive_check_names(node.args.args, disallowed_only=True)
-                self._recursive_check_names(
-                    node.args.posonlyargs, disallowed_only=True
-                )
+                self._recursive_check_names(node.args.posonlyargs, disallowed_only=True)
                 return
             confidence = (
                 interfaces.INFERENCE
