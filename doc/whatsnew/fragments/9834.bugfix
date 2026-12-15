@@ -1,5 +1,0 @@
-Fix ``disable`` and ``enable`` pragmas written on a backslash continuation line
-so they apply to the whole logical statement instead of only its first
-physical line.
-
-Closes #9834
