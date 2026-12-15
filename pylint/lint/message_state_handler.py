@@ -353,11 +353,12 @@ class _MessageStateHandler:
         """
         self._pragma_lineno = {}
         prev_line = None
-        saw_newline = True
+        continued_from = None
         seen_newline = True
         for tok_type, content, start, _, _ in tokens:
             if prev_line and prev_line != start[0]:
-                saw_newline = seen_newline
+                # A backslash or a multiline string can span physical lines.
+                continued_from = None if seen_newline else prev_line
                 seen_newline = False
 
             prev_line = start[0]
@@ -408,13 +409,8 @@ class _MessageStateHandler:
                             self.linter.add_message("file-ignored", line=start[0])
                             self._ignore_file = True
                             return
-                            # If we did not see a newline between the previous line and now,
-                            # we saw a backslash so treat the two lines as one.
-                        l_start = start[0]
-                        if not saw_newline:
-                            l_start -= 1
                         try:
-                            meth(msgid, "module", l_start)
+                            meth(msgid, "module", continued_from or start[0])
                         except (
                             exceptions.DeletedMessageError,
                             exceptions.MessageBecameExtensionError,
