@@ -11,8 +11,9 @@ from collections import defaultdict
 from collections.abc import Iterator
 from typing import TYPE_CHECKING
 
-from astroid import nodes
+from astroid import bases, nodes, objects
 from astroid.brain.brain_attrs import ATTRS_NAMES
+from astroid.exceptions import AttributeInferenceError
 
 from pylint.checkers import BaseChecker
 from pylint.checkers.utils import (
@@ -20,6 +21,7 @@ from pylint.checkers.utils import (
     is_enum,
     is_module_member,
     only_required_for_messages,
+    safe_infer,
 )
 from pylint.interfaces import HIGH
 from pylint.typing import MessageDefinitionTuple
@@ -271,6 +273,43 @@ def _count_methods_in_class(node: nodes.ClassDef) -> int:
         if SPECIAL_OBJ.search(method.name) and method.name != "__init__":
             all_methods += 1
     return all_methods
+
+
+def _is_property_or_descriptor(node: nodes.AssignName) -> bool:
+    """Check if the value assigned to ``node`` is a property or a descriptor."""
+    inferred = safe_infer(node)
+    if isinstance(inferred, objects.Property):
+        return True
+    if not isinstance(inferred, bases.Instance):
+        return False
+    try:
+        inferred.getattr("__get__")
+    except AttributeInferenceError:
+        return False
+    return True
+
+
+def _count_descriptors_in_class(node: nodes.ClassDef) -> int:
+    """Count the public properties and descriptors assigned in a class body.
+
+    ``name = property(func)`` and ``name = Descriptor()`` give the class the
+    same interface as a method decorated with ``@property``.
+    """
+    seen = {method.name for method in node.methods()}
+    count = 0
+    for klass in (node, *node.ancestors()):
+        for name, assignments in klass.locals.items():
+            if name in seen:
+                continue
+            # The first class that binds a name hides it in the ancestors.
+            seen.add(name)
+            if (
+                not name.startswith("_")
+                and isinstance(assignments[-1], nodes.AssignName)
+                and _is_property_or_descriptor(assignments[-1])
+            ):
+                count += 1
+    return count
 
 
 def _get_parents_iter(
@@ -554,6 +593,9 @@ class MisdesignChecker(BaseChecker):
         # This checks all the methods defined by ancestors and
         # by the current class.
         all_methods = _count_methods_in_class(node)
+        if all_methods < self.linter.config.min_public_methods:
+            # Inferring the class attributes is costly, so only do it here.
+            all_methods += _count_descriptors_in_class(node)
         if all_methods < self.linter.config.min_public_methods:
             self.add_message(
                 "too-few-public-methods",
