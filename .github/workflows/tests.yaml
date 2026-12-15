@@ -39,9 +39,13 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # [diagnostic #9168] macOS only; reverted in the next commit
-        os: [macos-latest]
-        python-version: &matrix-python-version ["3.11"]
+        os: [ubuntu-latest]
+        python-version: &matrix-python-version ["3.11", "3.12", "3.13", "3.14", "3.15"]
+        include:
+          - os: macos-latest
+            python-version: "3.11"
+          - os: ubuntu-latest
+            python-version: "pypy-3.11-v7.3.20"
     runs-on: ${{ matrix.os }}
     outputs:
       python-key: ${{ steps.generate-python-key.outputs.key }}
@@ -97,9 +101,9 @@ jobs:
           . venv/bin/activate
           pip install . --no-deps
           pip list | grep 'astroid\|pylint'
-          python -m pytest -vv tests/test_cyclic_import_9168.py
+          python -m pytest --durations=10 --cov --cov-report= tests/
       - name: Run functional tests with minimal messages config
-        if: false
+        if: inputs.astroid_sha == ''
         run: |
           . venv/bin/activate
           pip list | grep 'astroid\|pylint'
@@ -115,7 +119,7 @@ jobs:
   coverage:
     name: process / coverage
     runs-on: ubuntu-latest
-    if: false
+    if: inputs.astroid_sha == ''
     timeout-minutes: 5
     needs: [tests]
     steps:
@@ -152,7 +156,6 @@ jobs:
   tests-windows:
     name: run / ${{ matrix.python-version }} / Windows
     runs-on: windows-latest
-    if: false
     timeout-minutes: 25
     needs: [tests]
     strategy:
