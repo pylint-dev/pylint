@@ -3350,7 +3350,7 @@ class VariablesChecker(BaseChecker):
         Such a call sits in ``function`` itself or in a later statement of the block
         that defines it, outside any generator expression, and no later statement
         of that block assigns ``variable``. Each call then reads the value
-        ``variable`` had at definition time. Decorators, coroutines, generators and
+        ``variable`` had at definition time. Decorators, async functions, generators and
         generator expressions can keep the function or its variables alive past
         the call, and code elsewhere can call a function defined at module or
         class level or declared ``global``.
