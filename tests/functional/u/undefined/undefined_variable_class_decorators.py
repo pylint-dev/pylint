@@ -26,6 +26,16 @@ class Container:
             pass
 
 
+class DefinedLater:
+    # False negative: ``later`` is not bound yet when the decorator runs, but
+    # the order is not checked, as for a base class or a method decorator.
+    @later
+    class Inner:
+        pass
+
+    later = identity
+
+
 # The decorator is evaluated before the body of the decorated class is run.
 @only_in_body  # [undefined-variable]
 class Decorated:
