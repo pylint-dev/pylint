@@ -1,0 +1,3 @@
+Fix a regression from 4.2.0 for ``line-too-long`` on indented lines that are only a comment. The text in front of a pragma counts for the line length again, so a needed suppression is no longer reported as ``useless-suppression``.
+
+Refs #12044
