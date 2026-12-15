@@ -64,7 +64,6 @@ MSG_TYPES: dict[str, MessageTypesFullName] = {
     "E": "error",
     "F": "fatal",
 }
-MSG_TYPES_LONG: dict[str, str] = {v: k for k, v in MSG_TYPES.items()}
 
 MSG_TYPES_STATUS = {"I": 0, "C": 16, "R": 8, "W": 4, "E": 2, "F": 1}
 
