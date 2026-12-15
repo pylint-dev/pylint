@@ -43,11 +43,6 @@ class ConsiderUsingAnyOrAllChecker(BaseChecker):
             return
 
         if_children = list(node.body[0].get_children())
-        if any(isinstance(child, nodes.If) for child in if_children):
-            # an if node within the if-children indicates an elif clause,
-            # suggesting complex logic.
-            return
-
         node_after_loop = node.next_sibling()
 
         if self._assigned_reassigned_returned(node, node_after_loop):
