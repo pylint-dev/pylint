@@ -1,1 +1,3 @@
 Make the ``simplifiable-if-statement`` documentation examples equivalent before and after the suggested refactoring.
+
+Refs #11995
