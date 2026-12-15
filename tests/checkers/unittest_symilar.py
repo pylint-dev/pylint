@@ -712,3 +712,23 @@ def test_close_updates_duplicated_lines_stats(tmp_path: Path) -> None:
     assert linter.stats.duplicated_lines["percent_duplicated_lines"] == pytest.approx(
         5 * 100 / 12
     )
+
+
+@pytest.mark.parametrize(
+    "filenames",
+    [("__init__.py",), ("__init__.py", "empty.py")],
+    ids=["one-empty-module", "multiple-empty-modules"],
+)
+def test_run_with_empty_files(tmp_path: Path, filenames: tuple[str, ...]) -> None:
+    """Empty modules still produce a summary without crashing."""
+    paths = []
+    for filename in filenames:
+        path = tmp_path / filename
+        path.write_text("", encoding="utf-8")
+        paths.append(str(path))
+
+    output = StringIO()
+    with redirect_stdout(output), pytest.raises(SystemExit) as ex:
+        symilar.Run(paths)
+    assert ex.value.code == 0
+    assert output.getvalue().strip() == "TOTAL lines=0 duplicates=0 percent=0.00"
