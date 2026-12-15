@@ -282,11 +282,12 @@ class CodeStyleChecker(BaseChecker):
 
             # Build suggestion string. Check length of suggestion
             # does not exceed max-line-length-suggestions
-            test_str = node.test.as_string().replace(
-                node_name.name,
-                f"({node_name.name} := {prev_sibling.value.as_string()})",
-                1,
-            )
+            walrus = f"({node_name.name} := {prev_sibling.value.as_string()})"
+            if isinstance(node.test, nodes.UnaryOp):
+                # Don't replace the name inside the ``not`` keyword
+                test_str = f"not {walrus}"
+            else:
+                test_str = node.test.as_string().replace(node_name.name, walrus, 1)
             suggestion = f"if {test_str}:"
             if (
                 node.col_offset is not None
