@@ -111,3 +111,15 @@ class OverriddenByData(PropertyCalls):  # [too-few-public-methods]
 
 class PropertyOverridingMethod(Aaaa):  # [too-few-public-methods]
     meth1 = property(_getter)
+
+
+class ReboundToData:  # [too-few-public-methods]
+    first = property(_getter)
+    second = property(_getter)
+    first = None
+
+
+class ReboundToProperty:
+    first = None
+    second = property(_getter)
+    first = property(_getter)
