@@ -1,0 +1,3 @@
+Fix remaining false negatives for ``disallowed-name``: names on paths that skip the ``invalid-name`` check (un-inferable assignments, imports redefined in ``except ImportError`` handlers in function scope, ``global`` assignments, inherited class attributes, inherited or ``Final`` instance attributes, overriding methods and their arguments, and module-level ``for``/``with`` targets) are now still checked against ``bad-names``. The module-level non-constant case is handled separately in #11241.
+
+Refs #10679
