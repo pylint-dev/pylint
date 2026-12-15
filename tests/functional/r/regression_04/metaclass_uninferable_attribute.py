@@ -100,3 +100,17 @@ class SlotsClass(metaclass=SlotsMeta):
 
     def __init__(self):
         self.x = 1
+
+
+class ReversedMeta(type):
+    pass
+
+
+ReversedMeta.__reversed__, _ = foo
+
+
+class ReversedClass(metaclass=ReversedMeta):
+    pass
+
+
+reversed(ReversedClass)
