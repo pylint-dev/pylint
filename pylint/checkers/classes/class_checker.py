@@ -2660,7 +2660,6 @@ a metaclass class method.",
         ) or (
             _keyword_only_parameters_with_defaults(refmethod)
             - _keyword_only_parameters_with_defaults(method1)
-            and not method1.args.kwarg
         ):
             class_type = "overridden"
             self.add_message(

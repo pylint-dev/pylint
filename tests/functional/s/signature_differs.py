@@ -58,5 +58,15 @@ class ChildKwonlyWithSwappedDefault(ParentKwonlyWithRequired):
 
 
 class ChildKwonlyWithKwargs(ParentKwonly):
-    def statement(self, *, future, **kwargs):
+    def statement(self, *, future=None, **kwargs):
+        pass
+
+
+class ParentPositionalAndKwonlyDefaults:
+    def statement(self, context=None, *, future=None):
+        pass
+
+
+class ChildRequiredKwonlyWithKwargs(ParentPositionalAndKwonlyDefaults):
+    def statement(self, context=None, *, future, **kwargs):  # [signature-differs]
         pass
