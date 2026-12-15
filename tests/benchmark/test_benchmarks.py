@@ -187,6 +187,7 @@ class OneCheckerTest(LintModuleTest):
         self._linter.check([self._test_file.source])
 
 
+@pytest.mark.one_checker
 @pytest.mark.parametrize(
     ("checker", "path"),
     [

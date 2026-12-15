@@ -37,7 +37,14 @@ jobs:
           # Counts the instructions of the test process: stable on any runner.
           - name: simulation
             mode: simulation
-            markers: not wall_clock and not workers and not numpy_pandas
+            markers:
+              not wall_clock and not workers and not numpy_pandas and not one_checker
+            track-subprocess: false
+          # One benchmark per checker, in their own job: with the others they
+          # went over the timeout.
+          - name: simulation (one checker)
+            mode: simulation
+            markers: one_checker
             track-subprocess: false
           # The slowest benchmarks in simulation, in their own job to stay far
           # from the timeout.

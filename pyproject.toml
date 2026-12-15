@@ -277,6 +277,7 @@ ini_options.addopts = "--strict-markers"
 ini_options.markers = [
   "needs_two_cores: Checks that need 2 or more cores to be meaningful",
   "numpy_pandas: Benchmarks linting code that uses numpy and pandas, installed",
+  "one_checker: Benchmarks linting a functional test with a single checker enabled",
   "primer_stdlib: Checks for crashes and errors when running pylint on stdlib",
   "timeout: Marks from pytest-timeout.",
   "wall_clock: Benchmarks CodSpeed measures in wall time instead of counting instructions",
