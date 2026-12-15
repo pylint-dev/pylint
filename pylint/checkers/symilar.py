@@ -237,6 +237,11 @@ def _count_files(couples: set[LinesChunkLimits_T]) -> int:
     return len({lineset for lineset, _, _ in couples})
 
 
+def _percent_duplicated(duplicated: int, total: int) -> float:
+    """Return the percentage of duplicated lines, 0 when there are no lines."""
+    return float(total and duplicated * 100.0 / total)
+
+
 def remove_successive(all_couples: CplIndexToCplLines_T) -> None:
     """Removes all successive entries in the dictionary in argument.
 
@@ -451,10 +456,11 @@ class Symilar:
                     report += f"   {line.rstrip()}\n" if line.rstrip() else "\n"
             duplicated_line_number += number * (len(couples_l) - 1)
         total_line_number: int = sum(len(lineset) for lineset in self.linesets)
+        percent = _percent_duplicated(duplicated_line_number, total_line_number)
         report += (
             f"TOTAL lines={total_line_number} "
             f"duplicates={duplicated_line_number} "
-            f"percent={duplicated_line_number * 100.0 / total_line_number:.2f}\n"
+            f"percent={percent:.2f}\n"
         )
         return report
 
@@ -895,7 +901,7 @@ class SimilaritiesChecker(BaseRawFileChecker, Symilar):
             self.add_message("R0801", args=(_count_files(couples), "\n".join(msg)))
             duplicated += num * (len(couples) - 1)
         nb_duplicated_lines = int(duplicated)
-        percent_duplicated_lines = float(total and duplicated * 100.0 / total)
+        percent_duplicated_lines = _percent_duplicated(duplicated, total)
         stats.nb_duplicated_lines += nb_duplicated_lines
         stats.percent_duplicated_lines += percent_duplicated_lines
         stats.duplicated_lines["nb_duplicated_lines"] += nb_duplicated_lines
