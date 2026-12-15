@@ -2082,6 +2082,23 @@ def _assignment_linenos_by_name(
     return {name: tuple(lines) for name, lines in linenos.items()}
 
 
+@lru_cache(maxsize=1024)
+def name_reads_and_globals(
+    scope: nodes.LocalsDictNodeNG,
+) -> dict[str, tuple[nodes.Name | nodes.Global, ...]]:
+    """Map each name read or declared ``global`` in ``scope``, nested scopes
+    included, to the nodes that do so.
+
+    Cached because ``cell-var-from-loop`` needs this for every closure defined in
+    a loop, and collecting it walks the whole scope.
+    """
+    found: defaultdict[str, list[nodes.Name | nodes.Global]] = defaultdict(list)
+    for node in scope.nodes_of_class((nodes.Name, nodes.Global)):
+        for name in node.names if isinstance(node, nodes.Global) else [node.name]:
+            found[name].append(node)
+    return {name: tuple(found_nodes) for name, found_nodes in found.items()}
+
+
 def _is_reassigned_relative_to_current(
     node: nodes.NodeNG, varname: str, before: bool | None
 ) -> bool:
