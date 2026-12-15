@@ -162,3 +162,17 @@ if A.var:
 i: int
 if i:  # pylint: disable=used-before-assignment
     pass
+
+
+# The name must not be replaced inside the 'not' keyword
+n = 2
+if not n:  # [consider-using-assignment-expr]
+    pass
+
+o = 2
+if not o:  # [consider-using-assignment-expr]
+    pass
+
+no = 2
+if not no:  # [consider-using-assignment-expr]
+    pass
