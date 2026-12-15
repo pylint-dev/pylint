@@ -450,6 +450,10 @@ class _OutputFormatAction(_AccessLinterObjectAction):
                 self,
                 f"unknown reporter '{e}'. Run 'pylint --help' to see the available ones.",
             ) from e
+        except OSError as e:
+            raise argparse.ArgumentError(
+                self, f"cannot write to reporter output file: {e}"
+            ) from e
 
 
 class _AccessParserAction(_CallbackAction):
