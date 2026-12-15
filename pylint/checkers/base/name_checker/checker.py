@@ -415,6 +415,10 @@ class NameChecker(_BasicChecker):
                 node.instance_attr_ancestors(attr)
             ) and not utils.is_assign_name_annotated_with(anodes[0], "Final"):
                 self._check_name("attr", attr, anodes[0])
+            else:
+                # The attribute is inherited or annotated ``Final``, so skip
+                # ``invalid-name``; still report a disallowed name.
+                self._check_disallowed_name("attr", attr, anodes[0])
 
     @utils.only_required_for_messages("disallowed-name", "invalid-name")
     def visit_functiondef(self, node: nodes.FunctionDef) -> None:
@@ -423,6 +427,17 @@ class NameChecker(_BasicChecker):
         confidence = interfaces.HIGH
         if node.is_method():
             if utils.overrides_a_method(node.parent.frame(), node.name):
+                # The name and signature are dictated by the base class, so
+                # skip ``invalid-name``; still report disallowed names.
+                self._check_disallowed_name(
+                    _determine_function_name_type(node, config=self.linter.config),
+                    node.name,
+                    node,
+                )
+                self._recursive_check_names(node.args.args, disallowed_only=True)
+                self._recursive_check_names(
+                    node.args.posonlyargs, disallowed_only=True
+                )
                 return
             confidence = (
                 interfaces.INFERENCE
@@ -528,6 +543,9 @@ class NameChecker(_BasicChecker):
                         return
 
                 elif inferred_assign_type in (None, util.Uninferable):
+                    # Without an inferred type we cannot pick a naming style,
+                    # but a disallowed name is still worth reporting.
+                    self._check_disallowed_name("variable", node.name, node)
                     return
 
                 # Check classes (TypeVar's are classes so they need to be excluded first)
@@ -571,6 +589,7 @@ class NameChecker(_BasicChecker):
                         util.Uninferable in iattrs
                         and self._name_regexps["const"].match(node.name) is not None
                     ):
+                        self._check_disallowed_name(node_type, node.name, node)
                         return
                     # Do the exclusive assignment analysis on attrs, not iattrs.
                     # iattrs locations could be anywhere (inference result).
@@ -592,23 +611,36 @@ class NameChecker(_BasicChecker):
                             disallowed_check_only=redefines_import,
                         )
 
+            else:
+                # Names bound by ``for``/``with``/``except``/walrus targets
+                # are not checked against a naming style at module level,
+                # but a disallowed name is still worth reporting.
+                self._check_disallowed_name("variable", node.name, node)
+
         # Check names defined in function scopes
         elif isinstance(frame, nodes.FunctionDef):
             # global introduced variable aren't in the function locals
             if node.name in frame and node.name not in frame.argnames():
-                if not _redefines_import(node):
-                    if isinstance(
-                        assign_type, nodes.AnnAssign
-                    ) and self._assigns_typealias(assign_type.annotation):
-                        self._check_name("typealias", node.name, node)
-                    else:
-                        self._check_name("variable", node.name, node)
+                if _redefines_import(node):
+                    self._check_disallowed_name("variable", node.name, node)
+                elif isinstance(
+                    assign_type, nodes.AnnAssign
+                ) and self._assigns_typealias(assign_type.annotation):
+                    self._check_name("typealias", node.name, node)
+                else:
+                    self._check_name("variable", node.name, node)
+            elif node.name not in frame.argnames():
+                # Introduced via ``global``: not a function local, so skip
+                # ``invalid-name``; still report a disallowed name.
+                self._check_disallowed_name("variable", node.name, node)
 
         # Check names defined in class scopes
-        elif isinstance(frame, nodes.ClassDef) and not any(
-            frame.local_attr_ancestors(node.name)
-        ):
-            if isinstance(assign_type, nodes.AnnAssign) and self._assigns_typealias(
+        elif isinstance(frame, nodes.ClassDef):
+            if any(frame.local_attr_ancestors(node.name)):
+                # The name is inherited from a base class, so skip
+                # ``invalid-name``; still report a disallowed name.
+                self._check_disallowed_name("class_attribute", node.name, node)
+            elif isinstance(assign_type, nodes.AnnAssign) and self._assigns_typealias(
                 assign_type.annotation
             ):
                 self._check_name("typealias", node.name, node)
@@ -674,10 +706,15 @@ class NameChecker(_BasicChecker):
             return True
         return False
 
-    def _recursive_check_names(self, args: list[nodes.AssignName]) -> None:
+    def _recursive_check_names(
+        self, args: list[nodes.AssignName], disallowed_only: bool = False
+    ) -> None:
         """Check names in a possibly recursive list <arg>."""
         for arg in args:
-            self._check_name("argument", arg.name, arg)
+            if disallowed_only:
+                self._check_disallowed_name("argument", arg.name, arg)
+            else:
+                self._check_name("argument", arg.name, arg)
 
     def _find_name_group(self, node_type: str) -> str:
         return self._name_group.get(node_type, node_type)
@@ -719,6 +756,28 @@ class NameChecker(_BasicChecker):
             pattern.match(name) for pattern in self._bad_names_rgxs_compiled
         )
 
+    def _check_disallowed_name(
+        self, node_type: str, name: str, node: nodes.NodeNG
+    ) -> bool:
+        """Emit ``disallowed-name`` for *name* if it is disallowed.
+
+        Return True when no further name checks should run for this name:
+        either it is explicitly allowed, or it was just reported. Used on
+        paths that skip the ``invalid-name`` check (for example names that
+        redefine an import or override a base class member), where the
+        naming style may be dictated by other code but a disallowed name
+        is still worth reporting.
+        """
+        if self._name_allowed_by_regex(name=name):
+            return True
+        if self._name_disallowed_by_regex(name=name):
+            self.linter.stats.increase_bad_name(node_type, 1)
+            self.add_message(
+                "disallowed-name", node=node, args=name, confidence=interfaces.HIGH
+            )
+            return True
+        return False
+
     def _check_name(
         self,
         node_type: str,
@@ -736,13 +795,7 @@ class NameChecker(_BasicChecker):
                     return True
             return False
 
-        if self._name_allowed_by_regex(name=name):
-            return
-        if self._name_disallowed_by_regex(name=name):
-            self.linter.stats.increase_bad_name(node_type, 1)
-            self.add_message(
-                "disallowed-name", node=node, args=name, confidence=interfaces.HIGH
-            )
+        if self._check_disallowed_name(node_type, name, node):
             return
         regexp = self._name_regexps[node_type]
         match = regexp.match(name)
