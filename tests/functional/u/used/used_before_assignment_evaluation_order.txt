@@ -1,0 +1,7 @@
+used-before-assignment:26:29:26:33:assigned_in_target:Using variable 'key1' before assignment:HIGH
+used-before-assignment:27:38:27:42:assigned_in_target:Using variable 'key2' before assignment:HIGH
+used-before-assignment:28:32:28:35:assigned_in_target:Using variable 'obj' before assignment:HIGH
+used-before-assignment:33:9:33:13:used_in_value_before_assignment:Using variable 'key1' before assignment:HIGH
+used-before-assignment:34:9:34:13:used_in_value_before_assignment:Using variable 'key2' before assignment:HIGH
+used-before-assignment:38:9:38:13:target_is_evaluated_first:Using variable 'key1' before assignment:HIGH
+used-before-assignment:44:26:44:31::Using variable 'OTHER' before assignment:HIGH

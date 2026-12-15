@@ -463,6 +463,29 @@ def _is_assigned_in_comprehension_condition(
     return any(element is node or element.parent_of(node) for element in elements)
 
 
+def _is_assigned_before_use(
+    node: nodes.Name, defnode: nodes.NamedExpr, stmt: _base_nodes.Statement
+) -> bool:
+    """Checks if defnode is evaluated before node, when both are in ``stmt``.
+
+    This is the order in the source code, except that the value of an assignment is
+    evaluated before its targets: ``data[key] = data.get(key := "name")``
+    """
+    if not isinstance(stmt, (nodes.Assign, nodes.AnnAssign)) or stmt.value is None:
+        return _is_before(defnode, node)
+    value = stmt.value
+    is_assigned_in_value = value is defnode or value.parent_of(defnode)
+    if is_assigned_in_value == (value is node or value.parent_of(node)):
+        return _is_before(defnode, node)
+    # The value can also use the name before it is assigned: ``data[key] = (key := key)``
+    return is_assigned_in_value and not any(
+        name.name == node.name
+        and (defnode.parent_of(name) or _is_before(name, defnode))
+        and not _is_assigned_in_comprehension_condition(name, defnode)
+        for name in value.nodes_of_class(nodes.Name)
+    )
+
+
 def _is_nonlocal_name(node: nodes.Name, frame: nodes.LocalsDictNodeNG) -> bool:
     """Checks if name node has a nonlocal declaration in the given frame."""
     if not isinstance(frame, nodes.FunctionDef):
@@ -2718,7 +2741,7 @@ class VariablesChecker(BaseChecker):
                     and frame is defframe
                     and defframe.parent_of(stmt)
                     and stmt is defstmt
-                    and _is_before(defnode, node)
+                    and _is_assigned_before_use(node, defnode, stmt)
                 ):
                     # Relation of a name to the same name in a named expression
                     # Could be used before assignment if self-referencing:
