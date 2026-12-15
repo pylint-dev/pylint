@@ -40,3 +40,23 @@ class ParentKwonly:
 class ChildKwonly(ParentKwonly):
     def statement(self, *, future):  # [signature-differs]
         pass
+
+
+class ChildKwonlyWithNewDefault(ParentKwonly):
+    def statement(self, *, future, context=None):  # [signature-differs]
+        pass
+
+
+class ParentKwonlyWithRequired:
+    def statement(self, *, future=None, context):
+        pass
+
+
+class ChildKwonlyWithSwappedDefault(ParentKwonlyWithRequired):
+    def statement(self, *, future, context=None):  # [signature-differs]
+        pass
+
+
+class ChildKwonlyWithKwargs(ParentKwonly):
+    def statement(self, *, future, **kwargs):
+        pass

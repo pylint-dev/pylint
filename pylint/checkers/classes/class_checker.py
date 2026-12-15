@@ -302,6 +302,14 @@ def _has_different_parameters(
     return result
 
 
+def _keyword_only_parameters_with_defaults(method: nodes.FunctionDef) -> set[str]:
+    return {
+        parameter.name
+        for parameter, default in zip(method.args.kwonlyargs, method.args.kw_defaults)
+        if default is not None
+    }
+
+
 def _has_different_keyword_only_parameters(
     original: list[nodes.AssignName],
     overridden: list[nodes.AssignName],
@@ -2650,8 +2658,8 @@ a metaclass class method.",
             len(method1.args.defaults) < len(refmethod.args.defaults)
             and not method1.args.vararg
         ) or (
-            sum(1 for d in method1.args.kw_defaults if d is not None)
-            < sum(1 for d in refmethod.args.kw_defaults if d is not None)
+            _keyword_only_parameters_with_defaults(refmethod)
+            - _keyword_only_parameters_with_defaults(method1)
             and not method1.args.kwarg
         ):
             class_type = "overridden"
