@@ -58,6 +58,22 @@ with WithUninferableEnter:
     pass
 
 
+class AsyncEnterMeta(type):
+    pass
+
+
+AsyncEnterMeta.__aenter__, _ = foo
+
+
+class WithUninferableAsyncEnter(metaclass=AsyncEnterMeta):
+    pass
+
+
+async def use_uninferable_async_enter():
+    async with WithUninferableAsyncEnter:
+        pass
+
+
 class FormatMeta(type):
     pass
 
