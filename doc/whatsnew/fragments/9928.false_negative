@@ -1,0 +1,3 @@
+Emit ``no-member`` when accessing ``__annotations__`` on classes or instances without annotations under ``py-version < 3.10``.
+
+Closes #9928
