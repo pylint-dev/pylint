@@ -14,6 +14,7 @@ import numbers
 import re
 import string
 import warnings
+from collections import defaultdict
 from collections.abc import Callable, Iterable, Iterator
 from functools import lru_cache, partial
 from re import Match
@@ -1194,6 +1195,9 @@ def _supports_protocol_method(value: nodes.NodeNG, attr: str) -> bool:
         attributes = value.getattr(attr)
     except astroid.NotFoundError:
         return False
+    except astroid.InferenceError:
+        # A failed lookup cannot establish that the protocol method is absent.
+        return True
 
     first = attributes[0]
 
@@ -1290,7 +1294,12 @@ def _supports_protocol(
         case astroid.BaseInstance():
             if not has_known_bases(value):
                 return True
-            if value.has_dynamic_getattr():
+            try:
+                if value.has_dynamic_getattr():
+                    return True
+            except astroid.InferenceError:
+                # The __getattr__ lookup through the metaclass failed, so
+                # the protocol method may exist at runtime.
                 return True
             if protocol_callback(value):
                 return True
@@ -1474,17 +1483,42 @@ def has_known_bases(
         return klass._all_bases_known  # type: ignore[no-any-return]
     except AttributeError:
         pass
+    # A class can be reached again through its own bases, for example when a
+    # base is bound to a subclass under ``TYPE_CHECKING``. The bases of such a
+    # class are not known, and this mark ends the walk.
+    klass._all_bases_known = False
     for base in klass.bases:
         result = safe_infer(base, context=context)
-        if (
-            not isinstance(result, nodes.ClassDef)
-            or result is klass
-            or not has_known_bases(result, context=context)
+        if not isinstance(result, nodes.ClassDef) or not has_known_bases(
+            result, context=context
         ):
-            klass._all_bases_known = False
             return False
     klass._all_bases_known = True
     return True
+
+
+def inferred_display_name(inferred: SuccessfulInferenceResult) -> str:
+    """Return a name for ``inferred`` that is safe to show in a message.
+
+    Only read ``name`` from nodes known to define it; any other inferred result
+    (e.g. a ``Slice`` from ``slice(...)``) has no ``name``, so fall back to the
+    inferred type's name to keep the message informative without risking an
+    ``AttributeError``.
+    """
+    if isinstance(
+        inferred,
+        (
+            nodes.ClassDef,
+            nodes.FunctionDef,
+            nodes.Lambda,
+            nodes.Module,
+            bases.BaseInstance,
+        ),
+    ):
+        name: str = inferred.name
+    else:
+        name = inferred.pytype().rsplit(".", 1)[-1]
+    return name
 
 
 def safe_mro(node: nodes.ClassDef | bases.Instance) -> list[nodes.ClassDef]:
@@ -2029,11 +2063,33 @@ def _is_node_in_same_scope(
     return candidate.scope() is node_scope
 
 
+@lru_cache(maxsize=1024)
+def _assignment_linenos_by_name(
+    scope: nodes.LocalsDictNodeNG,
+) -> dict[str, tuple[int, ...]]:
+    """Map each name assigned, or defined as a class or function, directly in
+    ``scope`` to the line numbers where that happens.
+
+    Cached because the reassignment checks below need this for every name
+    assigned in a scope, and collecting it walks the whole scope.
+    """
+    linenos: defaultdict[str, list[int]] = defaultdict(list)
+    for a in scope.nodes_of_class(
+        (nodes.AssignName, nodes.ClassDef, nodes.FunctionDef)
+    ):
+        if a.lineno is not None and _is_node_in_same_scope(a, scope):
+            linenos[a.name].append(a.lineno)
+    return {name: tuple(lines) for name, lines in linenos.items()}
+
+
 def _is_reassigned_relative_to_current(
-    node: nodes.NodeNG, varname: str, before: bool
+    node: nodes.NodeNG, varname: str, before: bool | None
 ) -> bool:
     """Check if the given variable name is reassigned in the same scope relative to
     the current node.
+
+    ``before=True`` only considers assignments on earlier lines, ``before=False``
+    only later lines, and ``before=None`` either.
     """
     node_scope = (
         node.parent.scope()
@@ -2043,18 +2099,12 @@ def _is_reassigned_relative_to_current(
     node_lineno = node.lineno
     if node_lineno is None:
         return False
-    for a in node_scope.nodes_of_class(
-        (nodes.AssignName, nodes.ClassDef, nodes.FunctionDef)
-    ):
-        if a.name == varname and a.lineno is not None:
-            if before:
-                if a.lineno < node_lineno:
-                    if _is_node_in_same_scope(a, node_scope):
-                        return True
-            elif a.lineno > node_lineno:
-                if _is_node_in_same_scope(a, node_scope):
-                    return True
-    return False
+    linenos = _assignment_linenos_by_name(node_scope).get(varname, ())
+    if before is None:
+        return any(lineno != node_lineno for lineno in linenos)
+    if before:
+        return any(lineno < node_lineno for lineno in linenos)
+    return any(lineno > node_lineno for lineno in linenos)
 
 
 def is_reassigned_before_current(node: nodes.NodeNG, varname: str) -> bool:
@@ -2069,6 +2119,16 @@ def is_reassigned_after_current(node: nodes.NodeNG, varname: str) -> bool:
     current node.
     """
     return _is_reassigned_relative_to_current(node, varname, before=False)
+
+
+def is_reassigned_before_or_after_current(node: nodes.NodeNG, varname: str) -> bool:
+    """Check if the given variable name is reassigned in the same scope before or
+    after the current node.
+
+    Equivalent to ``is_reassigned_before_current(...) or
+    is_reassigned_after_current(...)``.
+    """
+    return _is_reassigned_relative_to_current(node, varname, before=None)
 
 
 def is_deleted_after_current(node: nodes.NodeNG, varname: str) -> bool:
@@ -2357,30 +2417,26 @@ def is_singleton_const(node: nodes.NodeNG) -> bool:
     )
 
 
-def _is_in_lambda_body(node: nodes.NodeNG) -> bool:
-    """Return whether ``node`` only runs when an enclosing lambda is called.
-
-    Default values run when the lambda is created, so a node in the defaults
-    of a lambda only counts if that lambda is itself inside a lambda body.
-    """
-    expression_ancestors = itertools.takewhile(
-        lambda ancestor: not ancestor.is_statement, node.node_ancestors()
-    )
-    return any(
-        isinstance(parent, nodes.Lambda) and child is parent.body
-        for child, parent in itertools.pairwise(
-            itertools.chain((node,), expression_ancestors)
-        )
-    )
-
-
 def is_terminating_func(node: nodes.Call) -> bool:
     """Detect call to exit(), quit(), os._exit(), sys.exit(), or
     functions annotated with `typing.NoReturn` or `typing.Never`.
+
+    A call that does not always run when its statement runs, such as a call
+    in a lambda body or in one branch of a conditional expression, does not
+    count.
     """
-    if not isinstance(node.func, (nodes.Attribute, nodes.Name)) or _is_in_lambda_body(
-        node
-    ):
+    if _is_conditionally_executed(node):
+        return False
+    return _calls_terminating_func(node)
+
+
+def _calls_terminating_func(node: nodes.Call) -> bool:
+    """Return whether ``node`` calls a function that never returns.
+
+    Unlike ``is_terminating_func``, this does not check whether the call
+    always runs when its statement runs.
+    """
+    if not isinstance(node.func, (nodes.Attribute, nodes.Name)):
         return False
     try:
         inferred_funcs = list(node.func.infer())
@@ -2423,12 +2479,114 @@ def is_terminating_func(node: nodes.Call) -> bool:
     return False
 
 
+def _never_completes(node: nodes.NodeNG) -> bool:
+    """Return whether evaluating ``node`` always ends the program.
+
+    Only a call to a terminating function, or a conditional expression whose
+    branches both never complete, is recognized.
+    """
+    match node:
+        case nodes.Call():
+            return _calls_terminating_func(node)
+        case nodes.IfExp(body=body, orelse=orelse):
+            return _never_completes(body) and _never_completes(orelse)
+    return False
+
+
+def _may_short_circuit(op: str, operand: nodes.NodeNG) -> bool:
+    """Return whether ``operand`` can stop ``op`` from evaluating what follows it.
+
+    ``and`` stops on a false operand and ``or`` on a true one. An ``and``
+    whose last operand never completes can only produce a false value, so it
+    never stops an ``or``, and the other way around.
+    """
+    if operand.bool_value() is (op == "and"):
+        return False
+    return not (
+        isinstance(operand, nodes.BoolOp)
+        and operand.op != op
+        and _never_completes(operand.values[-1])
+    )
+
+
+def _is_conditionally_executed(node: nodes.NodeNG) -> bool:
+    """Return whether ``node`` may not run when its statement runs.
+
+    A terminating call in a lambda body, in a branch of a conditional
+    expression, behind a short-circuit operator, in a comprehension element
+    or condition, in a later operand of a chained comparison, or in the
+    message of an ``assert`` only terminates the program on some paths, so
+    the following statement is still reachable. Constant conditions that
+    always select the branch containing ``node`` do not count.
+    """
+    child = node
+    while not child.is_statement:
+        parent = child.parent
+        match parent:
+            case nodes.Lambda():
+                # Default values run when the lambda is created, the body
+                # only when it is called.
+                if child is parent.body:
+                    return True
+            case nodes.IfExp(test=test):
+                # When both branches never complete, the call in the body
+                # counts, so that the next statement is reported only once.
+                if (
+                    child is parent.body
+                    and test.bool_value() is not True
+                    and not _never_completes(parent.orelse)
+                ):
+                    return True
+                if child is parent.orelse and test.bool_value() is not False:
+                    return True
+            case nodes.BoolOp(op=op, values=values):
+                index = values.index(child)
+                if any(_may_short_circuit(op, value) for value in values[:index]):
+                    return True
+            case (
+                nodes.ListComp()
+                | nodes.SetComp()
+                | nodes.DictComp()
+                | nodes.GeneratorExp()
+            ):
+                # The element (and key/value) only runs once per item, and
+                # not at all for an empty iterable. A generator expression
+                # runs it even later, when it is iterated. The generators
+                # are handled by the Comprehension case below.
+                if not isinstance(child, nodes.Comprehension):
+                    return True
+            case nodes.Comprehension():
+                # Only the iterable of the first ``for`` runs
+                # unconditionally; targets, conditions and the iterables
+                # of later ``for`` clauses run once per item.
+                if (
+                    child is not parent.iter
+                    or parent is not parent.parent.generators[0]
+                ):
+                    return True
+            case nodes.Compare(ops=ops):
+                # Operands after the first comparator only run when every
+                # earlier comparison holds.
+                if any(child is comparator for _, comparator in ops[1:]):
+                    return True
+            case nodes.Assert():
+                if child is parent.fail:
+                    return True
+        child = parent
+    return False
+
+
 def is_class_attr(name: str, klass: nodes.ClassDef) -> bool:
     try:
         klass.getattr(name)
         return True
     except astroid.NotFoundError:
         return False
+    except astroid.InferenceError:
+        # The lookup through the metaclass hit an attribute that cannot
+        # be inferred, so the name may be a class attribute; callers use
+        # this to suppress warnings, so do not emit a false positive.
+        return True
 
 
 def get_inverse_comparator(op: str) -> str:

@@ -26,7 +26,7 @@ import pytest
 from astroid import nodes
 from pytest import CaptureFixture
 
-from pylint import checkers, constants, exceptions, interfaces, lint, testutils
+from pylint import checkers, constants, interfaces, lint, testutils
 from pylint.checkers.utils import only_required_for_messages
 from pylint.constants import (
     MSG_STATE_CONFIDENCE,
@@ -407,19 +407,21 @@ def test_report_output_format_aliased(linter: PyLinter) -> None:
     assert linter.reporter.__class__.__name__ == "TextReporter"
 
 
-def test_set_unsupported_reporter(linter: PyLinter) -> None:
+@pytest.mark.parametrize(
+    "reporter_name",
+    [
+        pytest.param("missing.module.Class", id="ImportError"),
+        pytest.param("lint.unittest_lint._CustomPyLinter", id="AssertionError"),
+        pytest.param("lint.unittest_lint.MyReporter", id="AttributeError"),
+    ],
+)
+def test_set_unsupported_reporter(
+    linter: PyLinter, reporter_name: str, capsys: CaptureFixture[str]
+) -> None:
     text.register(linter)
-    # ImportError
-    with pytest.raises(exceptions.InvalidReporterError):
-        linter.set_option("output-format", "missing.module.Class")
-
-    # AssertionError
-    with pytest.raises(exceptions.InvalidReporterError):
-        linter.set_option("output-format", "lint.unittest_lint._CustomPyLinter")
-
-    # AttributeError
-    with pytest.raises(exceptions.InvalidReporterError):
-        linter.set_option("output-format", "lint.unittest_lint.MyReporter")
+    with pytest.raises(SystemExit):
+        linter.set_option("output-format", reporter_name)
+    assert f"unknown reporter '{reporter_name}'" in capsys.readouterr().err
 
 
 def test_set_option_1(initialized_linter: PyLinter) -> None:

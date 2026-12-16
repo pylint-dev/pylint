@@ -6,6 +6,7 @@
 
 from __future__ import annotations
 
+import functools
 from collections import defaultdict
 from collections.abc import Callable, Mapping, Sequence
 from functools import cached_property
@@ -26,6 +27,7 @@ from pylint.checkers.utils import (
     decorated_with_property,
     get_outer_class,
     has_known_bases,
+    infer_all,
     is_attr_private,
     is_attr_protected,
     is_builtin_object,
@@ -505,6 +507,13 @@ def _called_in_methods(
             inferred = klass.getattr(method)
         except astroid.NotFoundError:
             continue
+        except astroid.InferenceError:
+            # The metaclass lookup cannot be inferred: look only at the class
+            # and its ancestors.
+            try:
+                inferred = klass.getattr(method, class_context=False)
+            except astroid.NotFoundError:
+                continue
         for infer_method in inferred:
             if not isinstance(infer_method, nodes.NodeNG):
                 continue
@@ -584,6 +593,24 @@ def _setattr_names_in_defining_methods(
     return names
 
 
+def _has_uninferable_base(klass: nodes.ClassDef) -> bool:
+    """Whether a base of *klass*, or of one of its ancestors, cannot be inferred.
+
+    Such a base may define any attribute in its own ``__init__``. This is
+    narrower than ``not has_known_bases(klass)``, which also gives up on a base
+    that infers to more than one value: every ``Enum`` subclass, because the
+    ``enum`` module binds ``Enum`` to ``None`` before defining it.
+    """
+    for cls in chain((klass,), klass.ancestors()):
+        for base in cls.bases:
+            inferred = infer_all(base)
+            if not inferred or any(
+                isinstance(value, util.UninferableBase) for value in inferred
+            ):
+                return True
+    return False
+
+
 def _is_attribute_property(name: str, klass: nodes.ClassDef) -> bool:
     """Check if the given attribute *name* is a property in the given *klass*.
 
@@ -596,6 +623,10 @@ def _is_attribute_property(name: str, klass: nodes.ClassDef) -> bool:
     try:
         attributes = klass.getattr(name)
     except astroid.NotFoundError:
+        return False
+    except astroid.InferenceError:
+        # Like an attribute that cannot be inferred below, this is not
+        # known to be a property.
         return False
     property_name = "builtins.property"
     for attr in attributes:
@@ -900,6 +931,58 @@ MSGS: dict[str, MessageDefinitionTuple] = {
 def _scope_default() -> defaultdict[str, list[_AccessNodes]]:
     # It's impossible to nest defaultdicts so we must use a function
     return defaultdict(list)
+
+
+class _ClassUsages(NamedTuple):
+    """Where names are used inside a class, collected in one walk of it."""
+
+    names: frozenset[str]
+    """The names of every ``Name`` node in the class."""
+    attributes_by_name: dict[str, list[nodes.Attribute]]
+    """Every ``Attribute`` node in the class, grouped by ``attrname``."""
+    has_attribute_of_non_name: bool
+    """Whether the class has an ``Attribute`` whose ``expr`` is not a ``Name``."""
+
+
+def _collect_class_usages(klass: nodes.ClassDef) -> _ClassUsages:
+    names: set[str] = set()
+    attributes_by_name: defaultdict[str, list[nodes.Attribute]] = defaultdict(list)
+    has_attribute_of_non_name = False
+    for child in klass.nodes_of_class((nodes.Name, nodes.Attribute)):
+        if isinstance(child, nodes.Name):
+            names.add(child.name)
+        else:
+            attributes_by_name[child.attrname].append(child)
+            if not isinstance(child.expr, nodes.Name):
+                has_attribute_of_non_name = True
+    return _ClassUsages(
+        frozenset(names), dict(attributes_by_name), has_attribute_of_non_name
+    )
+
+
+def _is_private_function_used(
+    function_def: nodes.FunctionDef, klass: nodes.ClassDef, usages: _ClassUsages
+) -> bool:
+    # The function is used as a variable instead of as a method call
+    if function_def.name in usages.names:
+        return True
+    for attribute in usages.attributes_by_name.get(function_def.name, ()):
+        # Ignore recursive calls
+        if attribute.scope() == function_def:
+            continue
+        # Check self.__attrname, cls.__attrname, node_name.__attrname
+        if isinstance(attribute.expr, nodes.Name) and attribute.expr.name in {
+            "self",
+            "cls",
+            klass.name,
+        }:
+            return True
+        # Check type(self).__attrname
+        if isinstance(attribute.expr, nodes.Call):
+            inferred = safe_infer(attribute.expr)
+            if isinstance(inferred, nodes.ClassDef) and inferred.name == klass.name:
+                return True
+    return False
 
 
 class ScopeAccessMap:
@@ -1222,12 +1305,18 @@ a metaclass class method.",
         check that instance attributes are defined in __init__ and check
         access to existent members
         """
-        self._check_unused_private_functions(node)
-        self._check_unused_private_variables(node)
-        self._check_unused_private_attributes(node)
+        # Walked at most once, and only if the class has a private member, then
+        # shared by the three checks instead of each private member walking the
+        # class again.
+        usages = functools.cache(functools.partial(_collect_class_usages, node))
+        self._check_unused_private_functions(node, usages)
+        self._check_unused_private_variables(node, usages)
+        self._check_unused_private_attributes(node, usages)
         self._check_attribute_defined_outside_init(node)
 
-    def _check_unused_private_functions(self, node: nodes.ClassDef) -> None:
+    def _check_unused_private_functions(
+        self, node: nodes.ClassDef, usages: Callable[[], _ClassUsages]
+    ) -> None:
         for function_def in node.nodes_of_class(nodes.FunctionDef):
             if not is_attr_private(function_def.name):
                 continue
@@ -1238,36 +1327,7 @@ a metaclass class method.",
                     n.name for n in parent_scope.nodes_of_class(nodes.Name)
                 ):
                     continue
-            for child in node.nodes_of_class((nodes.Name, nodes.Attribute)):
-                # Check for cases where the functions are used as a variable instead of as a
-                # method call
-                if isinstance(child, nodes.Name) and child.name == function_def.name:
-                    break
-                if isinstance(child, nodes.Attribute):
-                    # Ignore recursive calls
-                    if (
-                        child.attrname != function_def.name
-                        or child.scope() == function_def
-                    ):
-                        continue
-
-                    # Check self.__attrname, cls.__attrname, node_name.__attrname
-                    if isinstance(child.expr, nodes.Name) and child.expr.name in {
-                        "self",
-                        "cls",
-                        node.name,
-                    }:
-                        break
-
-                    # Check type(self).__attrname
-                    if isinstance(child.expr, nodes.Call):
-                        inferred = safe_infer(child.expr)
-                        if (
-                            isinstance(inferred, nodes.ClassDef)
-                            and inferred.name == node.name
-                        ):
-                            break
-            else:
+            if not _is_private_function_used(function_def, node, usages()):
                 name_stack = []
                 curr = parent_scope
                 # Generate proper names for nested functions
@@ -1283,30 +1343,36 @@ a metaclass class method.",
                     args=(node.name, function_repr.lstrip(".")),
                 )
 
-    def _check_unused_private_variables(self, node: nodes.ClassDef) -> None:
+    def _check_unused_private_variables(
+        self, node: nodes.ClassDef, usages: Callable[[], _ClassUsages]
+    ) -> None:
         """Check if private variables are never used within a class."""
         for assign_name in node.nodes_of_class(nodes.AssignName):
             if isinstance(assign_name.parent, nodes.Arguments):
                 continue  # Ignore function arguments
             if not is_attr_private(assign_name.name):
                 continue
-            for child in node.nodes_of_class((nodes.Name, nodes.Attribute)):
-                if isinstance(child, nodes.Name) and child.name == assign_name.name:
-                    break
-                if isinstance(child, nodes.Attribute):
-                    if not isinstance(child.expr, nodes.Name):
-                        break
-                    if child.attrname == assign_name.name and child.expr.name in (
-                        "self",
-                        "cls",
-                        node.name,
-                    ):
-                        break
-            else:
-                args = (node.name, assign_name.name)
-                self.add_message("unused-private-member", node=assign_name, args=args)
+            class_usages = usages()
+            if (
+                assign_name.name in class_usages.names
+                # Any attribute access on something other than a plain name
+                # counts as a possible use.
+                or class_usages.has_attribute_of_non_name
+                or any(
+                    isinstance(attribute.expr, nodes.Name)
+                    and attribute.expr.name in {"self", "cls", node.name}
+                    for attribute in class_usages.attributes_by_name.get(
+                        assign_name.name, ()
+                    )
+                )
+            ):
+                continue
+            args = (node.name, assign_name.name)
+            self.add_message("unused-private-member", node=assign_name, args=args)
 
-    def _check_unused_private_attributes(self, node: nodes.ClassDef) -> None:
+    def _check_unused_private_attributes(
+        self, node: nodes.ClassDef, usages: Callable[[], _ClassUsages]
+    ) -> None:
         for assign_attr in node.nodes_of_class(nodes.AssignAttr):
             if not (
                 is_attr_private(assign_attr.attrname)
@@ -1328,10 +1394,7 @@ a metaclass class method.",
                     ]
                 )
 
-            for attribute in node.nodes_of_class(nodes.Attribute):
-                if attribute.attrname != assign_attr.attrname:
-                    continue
-
+            for attribute in usages().attributes_by_name.get(assign_attr.attrname, ()):
                 if not isinstance(attribute.expr, nodes.Name):
                     continue
 
@@ -1374,8 +1437,12 @@ a metaclass class method.",
         accessed = self._accessed.accessed(cnode)
         if cnode.type != "metaclass":
             self._check_accessed_members(cnode, accessed)
-        # checks attributes are defined in an allowed method such as __init__
-        if not self.linter.is_message_enabled("attribute-defined-outside-init"):
+        # checks attributes are defined in an allowed method such as __init__.
+        # A base we cannot infer may define any attribute in its own __init__:
+        # we cannot tell, so nothing is reported for that class.
+        if not self.linter.is_message_enabled(
+            "attribute-defined-outside-init"
+        ) or _has_uninferable_base(cnode):
             return
         defining_methods = self.linter.config.defining_attr_methods
         current_module = cnode.root()
@@ -2216,9 +2283,8 @@ a metaclass class method.",
         # Check if we are inside the scope of a class or nested inner class
         inside_klass = True
         outer_klass = klass
-        callee = node.expr.as_string()
-        parents_callee = callee.split(".")
-        for callee in reversed(parents_callee):
+        callee = full_callee = node.expr.as_string()
+        for callee in reversed(full_callee.split(".")):
             if not (outer_klass and callee == outer_klass.name):
                 inside_klass = False
                 break
@@ -2234,7 +2300,8 @@ a metaclass class method.",
             for base in klass.bases
             if isinstance(base, nodes.Subscript)
         }.union(klass.basenames)
-        if not (inside_klass or callee in base_names):
+        # Also compare the whole expression, for a qualified base like mod.Parent.
+        if not (inside_klass or callee in base_names or full_callee in base_names):
             # Detect property assignments in the body of the class.
             # This is acceptable:
             #
@@ -2635,6 +2702,13 @@ a metaclass class method.",
             return
         # Ignore overload stubs, only the implementation overrides the method.
         if is_overload_stub(method1):
+            return
+        # Ignore methods decorated with one of the ``signature-mutators``, on
+        # either side: their definition does not show the signature they end up with.
+        if self.linter.config.signature_mutators and any(
+            decorated_with(method, self.linter.config.signature_mutators)
+            for method in (method1, refmethod)
+        ):
             return
 
         arg_differ_output = _different_parameters(

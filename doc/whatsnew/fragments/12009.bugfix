@@ -1,0 +1,4 @@
+Report an unwritable reporter output file in ``--output-format`` as a usage error instead of
+crashing with a traceback, for example when its directory does not exist.
+
+Closes #12009

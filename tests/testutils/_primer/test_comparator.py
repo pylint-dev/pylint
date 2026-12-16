@@ -13,6 +13,7 @@ from pylint.testutils._primer.comparator import (
     ChangedMessage,
     Comparator,
     _caret_hint,
+    _is_same_subject,
     _is_symbol_rename,
     format_span,
     message_diff,
@@ -101,6 +102,46 @@ def test_is_symbol_rename(old_symbol: str, new_symbol: str, expected: bool) -> N
     old = _msg(symbol=old_symbol)
     new = _msg(symbol=new_symbol)
     assert _is_symbol_rename(old, new) is expected
+
+
+@pytest.mark.parametrize(
+    ("old", "new", "expected"),
+    [
+        (
+            ("undefined-variable", "Undefined variable 'offset'"),
+            (
+                "possibly-used-before-assignment",
+                "Possibly using variable 'offset' before assignment",
+            ),
+            True,
+        ),
+        (
+            ("undefined-variable", "Undefined variable 'offset'"),
+            (
+                "possibly-used-before-assignment",
+                "Possibly using variable 'size' before assignment",
+            ),
+            False,
+        ),
+        (
+            ("too-many-locals", "Too many local variables (20/15)"),
+            ("too-many-branches", "Too many branches (20/12)"),
+            False,
+        ),
+        # Pragma bookkeeping quotes the symbol it is about, not the code.
+        (
+            ("useless-suppression", "Useless suppression of 'no-member'"),
+            ("suppressed-message", "Suppressed 'no-member' (from line 3)"),
+            False,
+        ),
+    ],
+)
+def test_is_same_subject(
+    old: tuple[str, str], new: tuple[str, str], expected: bool
+) -> None:
+    old_msg = _msg(symbol=old[0], message=old[1])
+    new_msg = _msg(symbol=new[0], message=new[1])
+    assert _is_same_subject(old_msg, new_msg) is expected
 
 
 def test_message_diff_field_on_one_side_only() -> None:

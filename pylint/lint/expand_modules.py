@@ -204,7 +204,10 @@ def expand_modules(
             is_namespace = not os.path.exists(filepath)
             is_directory = os.path.isdir(something)
         else:
-            is_namespace = modutils.is_namespace(spec)
+            # A module found by name may shadow an explicitly supplied directory.
+            is_namespace = modutils.is_namespace(spec) or (
+                os.path.isdir(something) and not os.path.exists(filepath)
+            )
             is_directory = modutils.is_directory(spec)
         if not is_namespace:
             default: ModuleDescriptionDict = {

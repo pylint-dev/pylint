@@ -16,6 +16,7 @@ from astroid.brain.brain_attrs import ATTRS_NAMES
 
 from pylint.checkers import BaseChecker
 from pylint.checkers.utils import (
+    has_known_bases,
     is_enum,
     is_module_member,
     only_required_for_messages,
@@ -542,6 +543,11 @@ class MisdesignChecker(BaseChecker):
         # Stop here for exception, metaclass, interface classes and other
         # classes for which we don't need to count the methods.
         if node.type != "class" or _is_exempt_from_public_methods(node):
+            return
+
+        # Methods inherited from a base that cannot be inferred are unknown,
+        # for example a generic ``pydantic`` model subscripted as a base.
+        if not has_known_bases(node):
             return
 
         # Does the class contain more than n public methods ?

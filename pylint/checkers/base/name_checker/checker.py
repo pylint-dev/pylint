@@ -440,6 +440,7 @@ class NameChecker(_BasicChecker):
         args = node.args.args
         if args is not None:
             self._recursive_check_names(args)
+        self._recursive_check_names(node.args.posonlyargs)
 
     visit_asyncfunctiondef = visit_functiondef
 
@@ -549,8 +550,7 @@ class NameChecker(_BasicChecker):
                     and not isinstance(
                         inferred_assign_type, (nodes.FunctionDef, nodes.Lambda)
                     )
-                    and not utils.is_reassigned_before_current(node, node.name)
-                    and not utils.is_reassigned_after_current(node, node.name)
+                    and not utils.is_reassigned_before_or_after_current(node, node.name)
                     and not utils.get_node_first_ancestor_of_type(
                         node, (nodes.For, nodes.While)
                     )
@@ -790,6 +790,15 @@ class NameChecker(_BasicChecker):
                 # or as a type annotation. We only want to check the former.
                 assert node is not None
                 return not isinstance(node.parent, nodes.AnnAssign)
+        elif isinstance(inferred, bases.Instance):
+            # A 'type' statement or a 'TypeAliasType()' call. Used as an
+            # annotation, it is the type of a variable, not a new type alias.
+            if inferred.qname() == "typing.TypeAliasType":
+                assert node is not None
+                return not (
+                    isinstance(node.parent, nodes.AnnAssign)
+                    and node.parent.annotation is node
+                )
         elif isinstance(inferred, nodes.FunctionDef):
             # TODO: when py3.12 is minimum, remove this condition
             # TypeAlias became a class in python 3.12

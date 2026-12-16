@@ -398,7 +398,7 @@ Standard Checkers
 
 --py-version
 """"""""""""
-*Minimum Python version to use for version dependent checks. Will default to the version used to run pylint.*
+*Minimum Python version to use for version dependent checks. Will default to the lower bound ('>=' or '~=') of 'requires-python' in the configuration file given with --rcfile, or without --rcfile in the pyproject.toml closest to the current working directory. When there is no such lower bound to read, it defaults to the version used to run pylint.*
 
 **Default:**  ``sys.version_info[:2]``
 
@@ -803,7 +803,7 @@ Standard Checkers
 
 --no-docstring-rgx
 """"""""""""""""""
-*Regular expression which should only match function or class names that do not require a docstring.*
+*Regular expression matching function or class names that do not require a docstring. For matching functions, the docparams extension also skips all its checks, even when a docstring is present.*
 
 **Default:**  ``re.compile('^_')``
 

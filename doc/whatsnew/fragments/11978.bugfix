@@ -1,0 +1,4 @@
+Fix a crash in ``unspecified-encoding`` when ``Path.read_text`` or ``Path.write_text`` is called
+through a name, such as after ``read_text = Path.read_text``.
+
+Refs #11978

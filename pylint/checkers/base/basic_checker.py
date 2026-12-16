@@ -582,7 +582,7 @@ class BasicChecker(_BasicChecker):
                 # return something else (but we don't check that, yet).
                 return
 
-        ordinary_args = list(node.args.args)
+        ordinary_args = [*node.args.args, *node.args.posonlyargs]
         new_call_args = list(self._filter_vararg(node, call.args))
         if node.args.kwarg:
             if self._has_variadic_argument(call.keywords, node.args.kwarg):
@@ -904,6 +904,10 @@ class BasicChecker(_BasicChecker):
                     for meth in methods:
                         try:
                             argument.getattr(meth)
+                        except astroid.InferenceError:
+                            # The lookup through the metaclass hit an attribute
+                            # that cannot be inferred, so the method may exist.
+                            return
                         except astroid.NotFoundError:
                             break
                     else:

@@ -1,0 +1,3 @@
+``consider-using-any-or-all`` now suggests ``any()`` instead of ``not any()`` (and ``not all()`` instead of ``all()``) for a loop that flips a boolean and returns it, and no longer reports such a loop when it assigns the same boolean or a non-boolean value.
+
+Refs #12001

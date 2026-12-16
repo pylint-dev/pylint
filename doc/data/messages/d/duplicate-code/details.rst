@@ -7,3 +7,25 @@ trying to understand the logic and flow of the code if they come across multiple
 identical or nearly identical blocks of code. The reader can then skim and
 think something is identical when it actually isn't. This is particularly true
 during review.
+
+To exclude an intentional duplicate from the comparison, put
+``# pylint: disable=duplicate-code`` on its own line before the repeated
+block in one of the two files. Use ``# pylint: enable=duplicate-code``
+after the block to resume checking in the same scope.
+
+.. code-block:: python
+
+    def reset(record):
+        # pylint: disable=duplicate-code
+        record.name = ""
+        record.email = ""
+        record.city = ""
+        record.country = ""
+        record.phone = ""
+        record.age = 0
+        # pylint: enable=duplicate-code
+        record.save()
+
+A ``disable`` comment at the end of a statement excludes only that line.
+The remaining lines can still match. See :ref:`message-control` for more
+on the scope of these comments.

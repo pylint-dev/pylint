@@ -57,9 +57,8 @@ Creating a pull request
 Got a change for Pylint?  Below are a few steps you should take to make sure
 your patch gets accepted:
 
-- You must use at least Python 3.8 for development of Pylint as it gives
-  you access to the latest ``ast`` parser and some pre-commit hooks do not
-  support python 3.7.
+- Use a Python version that pylint supports for development, see
+  ``requires-python`` in ``pyproject.toml``.
 
 - Install the dev dependencies, see :ref:`contributor_install`.
 

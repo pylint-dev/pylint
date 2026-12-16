@@ -48,7 +48,8 @@ class ConsiderUsingAnyOrAllChecker(BaseChecker):
         node_after_loop = node.next_sibling()
 
         if self._assigned_reassigned_returned(node, if_children, node_after_loop):
-            final_return_bool = node_after_loop.value.name
+            # The value returned if no item matches is the one assigned before the loop
+            final_return_bool = node.previous_sibling().value.value
             suggested_string = self._build_suggested_string(node, final_return_bool)
             self.add_message(
                 "consider-using-any-or-all",
@@ -118,7 +119,14 @@ class ConsiderUsingAnyOrAllChecker(BaseChecker):
             return False
 
         # We only care for the first assign node of the if-children. Otherwise it breaks the pattern.
-        first_target = assign_children[0].targets[0]
+        first_assign = assign_children[0]
+        if not (
+            assigned_bool(first_assign)
+            and first_assign.value.value is not node_before_loop.value.value
+        ):
+            # The if-node must flip the boolean assigned before the loop
+            return False
+        first_target = first_assign.targets[0]
         target_before_loop = node_before_loop.targets[0]
 
         if not (
