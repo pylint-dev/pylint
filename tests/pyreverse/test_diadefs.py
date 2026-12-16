@@ -9,6 +9,7 @@
 from __future__ import annotations
 
 import re
+import sys
 from collections.abc import Callable, Iterator, Sequence
 from pathlib import Path
 from textwrap import indent
@@ -731,3 +732,28 @@ def test_get_leaf_nodes(generator_factory: GeneratorFactory) -> None:
 
     generator = generator_factory(args=specified_packeges)
     assert len(corr.difference(generator.get_leaf_nodes())) == 0
+
+
+def test_extract_classes_deep_association_chain() -> None:
+    """Deep association chains should not hit RecursionError when extracting classes."""
+    chain_len = sys.getrecursionlimit() + 50
+    lines = [
+        (
+            f"class C{i}:\n    def __init__(self):\n        self.nxt = C{i + 1}()"
+            if i + 1 < chain_len
+            else f"class C{i}:\n    pass"
+        )
+        for i in range(chain_len)
+    ]
+    mod = parse("\n".join(lines), module_name="deep_chain")
+    project = Project("deep_chain")
+    project.modules = [mod]
+
+    config = PyreverseConfig(classes=["C0"])
+    handler = DiadefsHandler(config=config, args=[])
+    linker = Linker(project)
+    linker.visit(project)
+
+    diadefs = handler.get_diadefs(project, linker)
+    assert len(diadefs) == 1
+    assert len(diadefs[0].objects) == chain_len
