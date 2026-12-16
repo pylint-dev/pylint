@@ -5,6 +5,8 @@
 """Unit tests for the imports checker."""
 
 import os
+from pathlib import Path
+from unittest.mock import patch
 
 import astroid
 from pytest import CaptureFixture
@@ -188,6 +190,21 @@ class TestImportsChecker(CheckerTestCase):
             )
             with self.assertNoMessages():
                 self.checker.visit_importfrom(module.body[0])
+
+    def test_shadowed_submodule_import_name_not_a_sibling_file(self) -> None:
+        """A name that resolves to a module only through case-folding is not reported.
+
+        On a case-insensitive file system ``PyLinter`` resolves to ``pylinter.py``,
+        so the directory listing is what tells the two apart.
+        """
+        context_file = os.path.join(REGR_DATA, "shadowed_submodule", "package")
+
+        with augmented_sys_path([os.path.dirname(context_file)]):
+            module = astroid.MANAGER.ast_from_module_name("package", context_file)
+            # ``from .other import other`` would shadow ``package.other``
+            with patch.object(Path, "iterdir", return_value=iter(())):
+                with self.assertNoMessages():
+                    self.checker.visit_importfrom(module.body[4])
 
     @staticmethod
     def test_preferred_module(capsys: CaptureFixture[str]) -> None:
