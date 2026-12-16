@@ -466,7 +466,7 @@ def _is_assigned_in_comprehension_condition(
 def _is_assigned_before_use(
     node: nodes.Name, defnode: nodes.NamedExpr, stmt: _base_nodes.Statement
 ) -> bool:
-    """Checks if defnode is evaluated before node, when both are in ``stmt``.
+    """Checks if ``defnode`` is evaluated before ``node``, when both are in ``stmt``.
 
     This is the order in the source code, except that the value of an assignment is
     evaluated before its targets: ``data[key] = data.get(key := "name")``
