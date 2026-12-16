@@ -70,3 +70,13 @@ class ParentPositionalAndKwonlyDefaults:
 class ChildRequiredKwonlyWithKwargs(ParentPositionalAndKwonlyDefaults):
     def statement(self, context=None, *, future, **kwargs):  # [signature-differs]
         pass
+
+
+class ChildKwonlyForwardedByVariadics(ParentKwonly):
+    def statement(self, *args, **kwargs):
+        pass
+
+
+class ChildKwonlyMadeOptionalPositional(ParentKwonly):
+    def statement(self, future=None, **kwargs):
+        pass
