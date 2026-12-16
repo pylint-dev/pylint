@@ -18,27 +18,31 @@ change touches imports or startup, a change it reports is noise.
 
 from __future__ import annotations
 
+import functools
 import importlib
 import subprocess
 import sys
+from collections import Counter
+from pathlib import Path
 from typing import TYPE_CHECKING
 
 import pytest
 from astroid import MANAGER, nodes
 
+from pylint import checkers, extensions
 from pylint.checkers import BaseRawFileChecker
 from pylint.lint import PyLinter
 from pylint.testutils._primer import PackageToLint
 from pylint.testutils._run import _Run as Run
-from pylint.testutils.lint_module_test import PYLINTRC
+from pylint.testutils.functional import FunctionalTestFile
+from pylint.testutils.lint_module_test import PYLINTRC, LintModuleTest
 from pylint.testutils.reporter_for_tests import GenericTestReporter
 
 if TYPE_CHECKING:
-    from pathlib import Path
-
     from pytest_codspeed import BenchmarkFixture
 
 ALL_CHECKS = ["--enable=all", "--enable-all-extensions"]
+FUNCTIONAL_DIR = Path(__file__).parent.parent / "functional"
 
 
 class NoWorkChecker(BaseRawFileChecker):
@@ -147,6 +151,161 @@ def test_bench_cyclic_import(
     runner = benchmark(_lint_one_check, cyclic_import_package, "cyclic-import")
     symbols = [m.symbol for m in runner.linter.reporter.messages]
     assert symbols == ["cyclic-import"], symbols
+
+
+@functools.cache
+def _checker_messages() -> dict[str, frozenset[str]]:
+    """The messages of each checker class, extensions included."""
+    linter = PyLinter()
+    checkers.initialize(linter)
+    linter.load_plugin_modules(
+        f"pylint.extensions.{path.stem}"
+        for path in Path(extensions.__file__).parent.glob("*.py")
+        if not path.stem.startswith("_")
+    )
+    return {
+        type(checker).__name__: frozenset(msg[1] for msg in checker.msgs.values())
+        for checker in linter.get_checkers()
+    }
+
+
+class OneCheckerTest(LintModuleTest):
+    """A functional test where only the messages of one checker are enabled."""
+
+    def __init__(self, test_file: FunctionalTestFile, messages: frozenset[str]):
+        super().__init__(test_file)
+        # The messages the test's configuration disabled stay disabled.
+        self.messages = {m for m in messages if self._linter.is_message_enabled(m)}
+        self._linter.disable("all")
+        for message in self.messages:
+            self._linter.enable(message)
+
+    def lint(self) -> None:
+        """Lint from a cold cache, keeping only the messages of the last round."""
+        MANAGER.clear_cache()
+        self._linter.reporter.messages.clear()
+        self._linter.check([self._test_file.source])
+
+
+@pytest.mark.one_checker
+@pytest.mark.parametrize(
+    ("checker", "path"),
+    [
+        ("AsyncChecker", "n/not_async_context_manager.py"),
+        ("BadBuiltinChecker", "ext/bad_builtin/bad_builtin_extension.py"),
+        ("BadChainedComparisonChecker", "b/bad_chained_comparison.py"),
+        ("BasicChecker", "u/unreachable.py"),
+        ("BasicErrorChecker", "a/abstract/abstract_class_instantiated.py"),
+        ("BroadTryClauseChecker", "ext/broad_try_clause/broad_try_clause_extension.py"),
+        ("ByIdManagedMessagesChecker", "u/use/use_symbolic_message_instead.py"),
+        ("ClassChecker", "u/useless/useless_parent_delegation.py"),
+        ("CodeStyleChecker", "ext/code_style/cs_consider_using_assignment_expr.py"),
+        ("CommentChecker", "ext/empty_comment/empty_comment.py"),
+        ("ComparisonChecker", "c/comparison_with_callable.py"),
+        ("ConfusingConsecutiveElifChecker", "ext/confusing_elif/confusing_elif.py"),
+        (
+            "ConsiderRefactorIntoWhileConditionChecker",
+            "ext/consider_refactoring_into_while_condition/consider_refactoring_into_while_condition.py",
+        ),
+        (
+            "ConsiderTernaryExpressionChecker",
+            "ext/consider_ternary_expression/consider_ternary_expression.py",
+        ),
+        ("ConsiderUsingAnyOrAllChecker", "ext/for_any_all/for_any_all.py"),
+        ("DataclassChecker", "i/invalid/invalid_field_call.py"),
+        ("DictInitMutateChecker", "ext/dict_init_mutate.py"),
+        ("DocStringChecker", "m/missing/missing_function_docstring_min_length.py"),
+        ("DocStringStyleChecker", "ext/docstyle/docstyle_quotes.py"),
+        (
+            "DocstringParameterChecker",
+            "ext/docparams/parameter/missing_param_doc_required_Sphinx.py",
+        ),
+        ("DunderCallChecker", "u/unnecessary/unnecessary_dunder_call.py"),
+        ("DunderChecker", "ext/bad_dunder/bad_dunder_name.py"),
+        ("EllipsisChecker", "u/unnecessary/unnecessary_ellipsis.py"),
+        ("ElseifUsedChecker", "ext/check_elif/check_elif.py"),
+        ("EncodingChecker", "f/fixme_docstring.py"),
+        ("EqWithoutHash", "ext/eq_without_hash/eq_without_hash.py"),
+        ("ExceptionsChecker", "r/raise_missing_from.py"),
+        ("FormatChecker", "t/too/too_many_lines_disabled.py"),
+        ("FunctionChecker", "c/contextmanager_generator_missing_cleanup.py"),
+        (
+            "ImplicitBooleanessChecker",
+            "u/use/use_implicit_booleaness_not_comparison.py",
+        ),
+        ("ImportsChecker", "i/import_error.py"),
+        ("LambdaExpressionChecker", "u/unnecessary/unnecessary_lambda_assignment.py"),
+        ("LoggingChecker", "l/logging/logging_format_interpolation.py"),
+        ("MagicValueChecker", "ext/magic_value_comparison/magic_value_comparison.py"),
+        ("MatchStatementChecker", "b/bare_name_capture_pattern.py"),
+        ("McCabeMethodChecker", "ext/mccabe/mccabe.py"),
+        ("MethodArgsChecker", "m/missing/missing_timeout.py"),
+        ("MisdesignChecker", "t/too/too_many_positional_arguments.py"),
+        (
+            "MisplacedComparisonConstantChecker",
+            "ext/comparison_placement/misplaced_comparison_constant.py",
+        ),
+        ("ModifiedIterationChecker", "m/modified_iterating.py"),
+        (
+            "MultipleTypesChecker",
+            "ext/redefined_variable_type/redefined_variable_type.py",
+        ),
+        ("NameChecker", "i/invalid/invalid_name.py"),
+        ("NestedMinMaxChecker", "n/nested_min_max.py"),
+        ("NoSelfUseChecker", "ext/no_self_use/no_self_use.py"),
+        (
+            "NonAsciiNameChecker",
+            "n/non_ascii_name_class/non_ascii_name_class_attribute.py",
+        ),
+        ("NotChecker", "u/unnecessary/unnecessary_negation.py"),
+        (
+            "OverlappingExceptionsChecker",
+            "ext/overlapping_exceptions/overlapping_exceptions.py",
+        ),
+        ("PassChecker", "u/unnecessary/unnecessary_pass.py"),
+        ("PrivateImportChecker", "ext/private_import/private_import.py"),
+        ("RecommendationChecker", "u/use/use_maxsplit_arg.py"),
+        ("RedefinedLoopNameChecker", "ext/redefined_loop_name/redefined_loop_name.py"),
+        ("RefactoringChecker", "c/consider/consider_using_with.py"),
+        ("RepeatedIteratorLoopChecker", "l/looping_iterator.py"),
+        ("SetMembershipChecker", "ext/set_membership/use_set_membership.py"),
+        ("SpecialMethodsChecker", "u/unexpected_special_method_signature.py"),
+        ("StdlibChecker", "u/unspecified_encoding_py38.py"),
+        ("StringConstantChecker", "i/implicit/implicit_str_concat.py"),
+        ("StringFormatChecker", "b/bad_string_format_type.py"),
+        ("ThreadingChecker", "u/useless/useless_with_lock.py"),
+        ("TypeChecker", "u/unexpected_keyword_arg.py"),
+        ("TypingChecker", "ext/typing/redundant_typehint_argument_py310.py"),
+        ("UnicodeChecker", "u/unicode/unicode_bidi_early_return.py"),
+        ("UnsupportedVersionChecker", "u/unsupported/unsupported_version_for_final.py"),
+        ("VariablesChecker", "u/undefined/undefined_variable.py"),
+        ("WhileChecker", "ext/while_used/while_used.py"),
+    ],
+)
+def test_bench_one_checker(
+    benchmark: BenchmarkFixture, checker: str, path: str
+) -> None:
+    """Lint the biggest functional test of a checker with only that checker enabled.
+
+    The test file was picked once and is fixed: a pull request making a test
+    bigger must not change what its checker's benchmark measures.
+
+    Shows which checker got slower, where the other benchmarks only show that
+    linting did. The test's own configuration is used, like in the functional
+    tests, and the messages are checked against the ones the test expects from
+    this checker.
+    """
+    source = FUNCTIONAL_DIR / path
+    test_file = FunctionalTestFile(str(source.parent), source.name)
+    test = OneCheckerTest(test_file, _checker_messages()[checker])
+    test.setUp()
+    benchmark(test.lint)
+    # Messages that cannot be disabled, like 'syntax-error', are left out.
+    expected, actual = (
+        Counter({key: n for key, n in counter.items() if key[1] in test.messages})
+        for counter in (test._get_expected()[0], test._get_actual()[0])
+    )
+    assert actual == expected, test.error_msg_for_unequal_messages(actual, expected, [])
 
 
 @pytest.mark.numpy_pandas
