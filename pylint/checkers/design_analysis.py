@@ -275,8 +275,8 @@ def _count_methods_in_class(node: nodes.ClassDef) -> int:
     return all_methods
 
 
-def _is_property_or_descriptor(node: nodes.AssignName) -> bool:
-    """Check if the value assigned to ``node`` is a property or a descriptor."""
+def _is_property_or_descriptor(node: nodes.NodeNG) -> bool:
+    """Check if ``node`` binds a property or a descriptor."""
     inferred = safe_infer(node)
     if isinstance(inferred, objects.Property):
         return True
@@ -303,11 +303,7 @@ def _count_descriptors_in_class(node: nodes.ClassDef) -> int:
                 continue
             # The first class that binds a name hides it in the ancestors.
             seen.add(name)
-            if (
-                not name.startswith("_")
-                and isinstance(assignments[-1], nodes.AssignName)
-                and _is_property_or_descriptor(assignments[-1])
-            ):
+            if not name.startswith("_") and _is_property_or_descriptor(assignments[-1]):
                 count += 1
     return count
 

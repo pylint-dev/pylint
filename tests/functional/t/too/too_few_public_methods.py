@@ -123,3 +123,12 @@ class ReboundToProperty:
     first = None
     second = property(_getter)
     first = property(_getter)
+
+
+class PropertyDefinedAfterData:
+    first = None
+    second = property(_getter)
+
+    @property
+    def first(self):  # pylint: disable=function-redefined
+        return self
