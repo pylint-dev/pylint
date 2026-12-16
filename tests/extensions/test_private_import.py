@@ -4,6 +4,8 @@
 
 """Tests the package comparison logic for private imports."""
 
+from unittest.mock import MagicMock, patch
+
 import astroid
 import pytest
 
@@ -17,27 +19,46 @@ class TestPrivateImport(CheckerTestCase):
 
     CHECKER_CLASS = private_import.PrivateImportChecker
 
-    @pytest.mark.parametrize(
-        "module_name, imported_module",
-        [
-            ("module", "module"),
-            ("module.module_files.util", "module"),
-            ("outer.inner.module_files.util", "outer.inner"),
-            ("outer.extensions", "outer.inner"),
-        ],
-    )
-    def test_internal_module(self, module_name: str, imported_module: str) -> None:
-        import_from = astroid.extract_node(
-            f"from {imported_module} import _file", module_name=module_name
-        )
+    @patch("pathlib.Path.parent")
+    def test_internal_module(self, parent: MagicMock) -> None:
+        parent.parts = ("", "dir", "module")
+        import_from = astroid.extract_node("""from module import _file""")
 
         with self.assertNoMessages():
             self.checker.visit_importfrom(import_from)
 
-    def test_external_module(self) -> None:
-        import_from = astroid.extract_node(
-            "from module import _file", module_name="other"
-        )
+    @patch("pathlib.Path.parent")
+    def test_external_module_nested(self, parent: MagicMock) -> None:
+        parent.parts = ("", "dir", "module", "module_files", "util")
+
+        import_from = astroid.extract_node("""from module import _file""")
+
+        with self.assertNoMessages():
+            self.checker.visit_importfrom(import_from)
+
+    @patch("pathlib.Path.parent")
+    def test_external_module_dot_import(self, parent: MagicMock) -> None:
+        parent.parts = ("", "dir", "outer", "inner", "module_files", "util")
+
+        import_from = astroid.extract_node("""from outer.inner import _file""")
+
+        with self.assertNoMessages():
+            self.checker.visit_importfrom(import_from)
+
+    @patch("pathlib.Path.parent")
+    def test_external_module_dot_import_outer_only(self, parent: MagicMock) -> None:
+        parent.parts = ("", "dir", "outer", "extensions")
+
+        import_from = astroid.extract_node("""from outer.inner import _file""")
+
+        with self.assertNoMessages():
+            self.checker.visit_importfrom(import_from)
+
+    @patch("pathlib.Path.parent")
+    def test_external_module(self, parent: MagicMock) -> None:
+        parent.parts = ("", "dir", "other")
+
+        import_from = astroid.extract_node("""from module import _file""")
 
         msg = MessageTest(
             msg_id="import-private-name",
@@ -50,6 +71,52 @@ class TestPrivateImport(CheckerTestCase):
             confidence=HIGH,
         )
         with self.assertAddsMessages(msg):
+            self.checker.visit_importfrom(import_from)
+
+    @pytest.mark.parametrize(
+        "imported_module", ["p1", "p1.subpackage", "_internal", "_internal.subpackage"]
+    )
+    def test_configured_internal_package(self, imported_module: str) -> None:
+        """Configured package roots allow private imports across a multi-root project."""
+        self.linter.set_option("private-import-internal-packages", "p1,p2,_internal")
+        module = astroid.parse(
+            f"from {imported_module} import _Dummy",
+            module_name="p2",
+            path="project/p2/__init__.py",
+        )
+
+        with self.assertNoMessages():
+            self.checker.visit_importfrom(module.body[0])
+
+    @pytest.mark.parametrize(
+        "internal_packages, imported_module",
+        [
+            ("", "p1"),
+            ("p2", "p1"),
+            ("p1,p2", "p10"),
+            ("p1,p2", "p10.subpackage"),
+            ("p1,p2", "external"),
+            ("p1.subpackage", "p1"),
+        ],
+    )
+    def test_unconfigured_external_package(
+        self, internal_packages: str, imported_module: str
+    ) -> None:
+        """Only exact top-level package names in the option are accepted."""
+        self.linter.set_option("private-import-internal-packages", internal_packages)
+        module = astroid.parse(
+            f"from {imported_module} import _Dummy",
+            module_name="p2",
+            path="project/p2/__init__.py",
+        )
+        import_from = module.body[0]
+        msg = MessageTest(
+            msg_id="import-private-name",
+            node=import_from,
+            args=("object", "_Dummy"),
+            confidence=HIGH,
+        )
+        with self.assertAddsMessages(msg, ignore_position=True):
             self.checker.visit_importfrom(import_from)
 
     def test_type_annotations_are_collected_per_module(self) -> None:

@@ -6,6 +6,7 @@
 
 from __future__ import annotations
 
+from pathlib import Path
 from typing import TYPE_CHECKING
 
 from astroid import nodes
@@ -28,6 +29,18 @@ class PrivateImportChecker(BaseChecker):
             "leading underscores should be considered private.",
         ),
     }
+    options = (
+        (
+            "private-import-internal-packages",
+            {
+                "default": [],
+                "type": "csv",
+                "metavar": "<comma-separated package names>",
+                "help": "List of top-level packages whose private names may be "
+                "imported from other packages in the same project.",
+            },
+        ),
+    )
 
     def __init__(self, linter: PyLinter) -> None:
         BaseChecker.__init__(self, linter)
@@ -259,20 +272,22 @@ class PrivateImportChecker(BaseChecker):
                 return False
         return True
 
-    @staticmethod
     def same_root_dir(
-        node: nodes.Import | nodes.ImportFrom, import_mod_name: str
+        self, node: nodes.Import | nodes.ImportFrom, import_mod_name: str
     ) -> bool:
-        """Do the importing and imported modules share a top-level package?"""
+        """Is the imported package internal by its path or configuration?"""
         if not import_mod_name:  # from . import ...
             return True
         if node.level:  # from .foo import ..., from ..bar import ...
             return True
 
         base_import_package = import_mod_name.split(".")[0]
-        base_node_package: str = node.root().name.split(".")[0]
 
-        return base_import_package == base_node_package
+        return (
+            base_import_package in Path(node.root().file).parent.parts
+            or base_import_package
+            in self.linter.config.private_import_internal_packages
+        )
 
 
 def register(linter: PyLinter) -> None:
