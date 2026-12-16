@@ -76,9 +76,20 @@ class NotChecker(checkers.BaseChecker):
                     _type.is_subtype_of(qname) for qname in self.skipped_classnames
                 ):
                     return
-            suggestion = (
-                f"{left.as_string()} {self.reverse_op[operator]} {right.as_string()}"
-            )
+
+            def format_operand(expr: nodes.NodeNG) -> str:
+                text: str = expr.as_string()
+                # Equal precedence would turn a nested comparison into a chain.
+                if expr.op_precedence() <= operand.op_precedence():
+                    return f"({text})"
+                return text
+
+            lhs, rhs = format_operand(left), format_operand(right)
             self.add_message(
-                "unnecessary-negation", node=node, args=(node.as_string(), suggestion)
+                "unnecessary-negation",
+                node=node,
+                args=(
+                    f"not {lhs} {operator} {rhs}",
+                    f"{lhs} {self.reverse_op[operator]} {rhs}",
+                ),
             )

@@ -85,3 +85,14 @@ def tolerated_set_subclass_statements():
         pass
     if not FrozenSetSubclass('bar') < FrozenSetSubclass('foobaz'):
         pass
+
+
+def grouped_operands():
+    """Keep the grouping of operands when reversing the comparison."""
+    left, right = 1, 2
+    if not (left or right) == 1:  # [unnecessary-negation]
+        pass
+    if not 2 == (left if left else right):  # [unnecessary-negation]
+        pass
+    if not (left < right) == False:  # [unnecessary-negation]
+        pass
