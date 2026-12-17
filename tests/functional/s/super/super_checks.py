@@ -58,7 +58,7 @@ class SuperDifferentScope:
         class FalsePositive(Empty):
             """The following super is in another scope than `test`."""
             def __init__(self, arg):
-                super(FalsePositive, self).__init__(arg)
+                super(FalsePositive, self).__init__(arg)  # [too-many-function-args]
         super(object, 1).__init__()
 
 

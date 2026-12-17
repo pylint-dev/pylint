@@ -1610,6 +1610,35 @@ accessed. Python regular expressions are accepted.",
                 confidence=INFERENCE,
             )
 
+    def _check_object_init_args(self, node: nodes.Call, callable_name: str) -> None:
+        if not isinstance(node.func, nodes.Attribute):
+            return
+        owner = safe_infer(node.func.expr)
+        if not (
+            isinstance(owner, objects.Super)
+            and isinstance(owner.type, bases.Instance)
+            and has_known_bases(owner.type)
+        ):
+            return
+        initializer = safe_infer(owner.type.local_attr("__init__")[-1])
+        if (
+            not isinstance(
+                initializer, (nodes.FunctionDef, nodes.Lambda, bases.UnboundMethod)
+            )
+            or initializer.qname() == "builtins.object.__init__"
+        ):
+            return
+        # An overriding __init__ cannot pass arguments to object.__init__.
+        # If only __new__ is overridden, object.__init__ does accept arguments.
+        call_site = arguments.CallSite.from_call(node)
+        if not call_site.has_invalid_arguments() and call_site.positional_arguments:
+            self.add_message(
+                "too-many-function-args",
+                node=node,
+                args=(callable_name,),
+                confidence=INFERENCE,
+            )
+
     # pylint: disable = too-many-branches, too-many-locals, too-many-statements
     def visit_call(self, node: nodes.Call) -> None:
         """Check that called functions/methods are inferred to callable objects,
@@ -1630,6 +1659,8 @@ accessed. Python regular expressions are accepted.",
             if called.name == "isinstance":
                 # Verify whether second argument of isinstance is a valid type
                 self._check_isinstance_args(node, callable_name)
+            elif called.qname() == "builtins.object.__init__":
+                self._check_object_init_args(node, callable_name)
             # Built-in functions have no argument information.
             return
 
