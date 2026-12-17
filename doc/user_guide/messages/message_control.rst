@@ -45,9 +45,9 @@ The pragma controls can disable / enable:
     # pylint: disable-next=unbalanced-tuple-unpacking
     a, b = ...
 
-  If the following line starts a statement that spans several lines, the
-  violations on all the lines of that statement are disabled. For example, a
-  function signature split over several lines is covered as a whole:
+If the following line starts a statement that spans several lines, the
+violations on all the lines of that statement are disabled. For example, a
+function signature split over several lines is covered as a whole:
 
 .. sourcecode:: python
 
@@ -58,14 +58,14 @@ The pragma controls can disable / enable:
     ):
         ...
 
-  The pragma covers the statement that begins on the following line. A statement
-  is one logical line: it starts with the first token after a newline and ends at
-  the next newline. For a compound statement this is its header, so the signature
-  of a function or the condition of an ``if`` is covered, but its body is not.
-  Only the messages named in the pragma are affected. A blank line or a comment
-  on the following line does not extend the pragma to the code after it, and
-  decorators are separate statements: place the pragma below them to cover the
-  decorated definition's header.
+The pragma covers the statement that begins on the following line. A statement
+is one logical line: it starts with the first token after a newline and ends at
+the next newline. For a compound statement this is its header, so the signature
+of a function or the condition of an ``if`` is covered, but its body is not.
+Only the messages named in the pragma are affected. A blank line or a comment
+on the following line does not extend the pragma to the code after it, and
+decorators are separate statements: place the pragma below them to cover the
+decorated definition's header.
 
 * All the violations in a single scope
 
