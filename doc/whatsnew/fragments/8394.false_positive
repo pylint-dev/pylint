@@ -1,0 +1,4 @@
+Fix a false positive for ``undefined-loop-variable`` when the loop follows
+``if not iterable: return`` (or ``raise``) or ``assert iterable``.
+
+Closes #8394
