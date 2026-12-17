@@ -1,3 +1,3 @@
 ``using-constant-test`` is now emitted when a template string (``t"..."``) is used as a condition. A template string evaluates to a ``Template`` object, which is always true, so the test usually means an f-string was intended.
 
-Refs #9999
+Refs #12061
