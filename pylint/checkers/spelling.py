@@ -325,6 +325,16 @@ class SpellingChecker(BaseTokenChecker):
                 "and should not be checked.",
             },
         ),
+        (
+            "spelling-ignore-line-rgx",
+            {
+                "type": "regexp",
+                "metavar": "<regexp>",
+                "default": None,
+                "help": "Regexp for a comment or docstring line that should not be "
+                "checked for spelling errors.",
+            },
+        ),
     )
 
     def open(self) -> None:
@@ -371,6 +381,11 @@ class SpellingChecker(BaseTokenChecker):
 
     # pylint: disable = too-many-statements
     def _check_spelling(self, msgid: str, line: str, line_num: int) -> None:
+        if (
+            self.linter.config.spelling_ignore_line_rgx
+            and self.linter.config.spelling_ignore_line_rgx.search(line)
+        ):
+            return
         original_line = line
         try:
             # The mypy warning is caught by the except statement
