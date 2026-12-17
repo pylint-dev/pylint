@@ -1111,6 +1111,8 @@ Stdlib checker
 
 Verbatim name of the checker is ``stdlib``.
 
+See also :ref:`stdlib checker's options' documentation <stdlib-options>`
+
 Stdlib checker Messages
 ^^^^^^^^^^^^^^^^^^^^^^^
 :invalid-envvar-value (E1507): *%s does not support %s type argument*
@@ -1171,6 +1173,12 @@ Stdlib checker Messages
   instance will never need to be garbage collected (singleton) it is
   recommended to refactor code to avoid this pattern or add a maxsize to the
   cache. The default value for maxsize is 128.
+:path-join-with-absolute-path (W1519): *Path joining with an absolute path discards the previous path*
+  Joining a path with an absolute path silently discards the previous path:
+  'os.path.join("x", "/foo")' returns '/foo' and 'Path("x") / "/foo"' returns
+  'PosixPath("/foo")'. Only POSIX-style absolute paths, i.e. strings starting
+  with '/', are detected; Windows drive letters and paths starting with a
+  backslash are not reported.
 :deprecated-method (W4902): *Using deprecated method %s()*
   The method is marked as deprecated and will be removed in the future.
 :deprecated-argument (W4903): *Using deprecated argument %s of method %s()*
