@@ -1620,7 +1620,13 @@ accessed. Python regular expressions are accepted.",
             and has_known_bases(owner.type)
         ):
             return
-        initializer = safe_infer(owner.type.local_attr("__init__")[-1])
+        # A mixin's super() can resolve to a sibling's initializer at runtime.
+        if self._mixin_class_rgx.match(owner.type.name):
+            return
+        initializers = owner.type.local_attr("__init__")
+        if len(initializers) != 1:
+            return
+        initializer = safe_infer(initializers[0])
         if (
             not isinstance(
                 initializer, (nodes.FunctionDef, nodes.Lambda, bases.UnboundMethod)

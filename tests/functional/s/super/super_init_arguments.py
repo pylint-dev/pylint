@@ -66,3 +66,33 @@ class ClassBasedSuper:
 object.__init__(Empty())
 initialize = object.__init__
 initialize(Empty())
+
+
+class CooperativeMixin:
+    def __init__(self, value):
+        # The next initializer belongs to a sibling in a combined class's MRO.
+        super().__init__(value)
+
+
+class CooperativeParent:
+    def __init__(self, value):
+        self.value = value
+
+
+class Combined(CooperativeMixin, CooperativeParent):
+    pass
+
+
+class ConditionalInit(CustomNew):
+    if True:
+        __init__ = object.__init__
+    else:
+        def __init__(self, value):
+            self.value = value
+
+    def initialize(self):
+        super().__init__(42)
+
+
+assert Combined(42).value == 42
+ConditionalInit(42).initialize()
