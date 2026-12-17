@@ -258,6 +258,13 @@ def all_long_lines(split_lines, max_chars):
             all_long = False
     return all_long
 
+def any_positive(left, right, use_left):
+    """A conditional iterable needs parentheses in a generator expression."""
+    for item in left if use_left else right:  # [consider-using-any-or-all]
+        if item > 0:
+            return True
+    return False
+
 def reassigned_to_same_bool(split_lines, max_chars):
     """The loop always returns False, it can't be rewritten with any()"""
     found = False
