@@ -221,7 +221,7 @@ PEP263_COOKIE_REGEX_COMPILED = re.compile(
     rb"^[ \t\f]*#.*?coding[:=][ \t]*([-_.a-zA-Z0-9]+)"
 )
 
-# A coding declaration on the second line is only honoured when the first line is
+# A coding declaration on the second line is only honored when the first line is
 # blank or a comment, mirroring ``tokenize.detect_encoding``.
 FIRST_LINE_ALLOWS_COOKIE_REGEX_COMPILED = re.compile(rb"^[ \t\f]*(?:[#\r\n]|$)")
 
