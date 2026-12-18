@@ -1237,7 +1237,9 @@ class ImportsChecker(DeprecatedMixin, BaseChecker):
                     args=(splitted_packages[0], import_name),
                 )
 
-    def _check_shadowed_submodule(self, node: nodes.ImportFrom, source: str) -> None:
+    def _check_shadowed_submodule(
+        self, node: nodes.ImportFrom, source: str | None
+    ) -> None:
         """Check that an ``__init__.py`` import does not hide a submodule."""
         if not self.linter.is_message_enabled("shadowed-submodule-import"):
             return
