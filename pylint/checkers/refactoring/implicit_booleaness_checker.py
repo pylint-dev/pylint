@@ -20,7 +20,7 @@ def _is_constant_zero(node: nodes.NodeNG) -> bool:
 
 def _suggestion_as_string(node: nodes.NodeNG) -> str:
     """Return an operand string with parentheses when required for precedence."""
-    value: str = node.as_string()
+    value = str(node.as_string())
     if isinstance(node, (nodes.BoolOp, nodes.IfExp, nodes.Lambda)) or (
         isinstance(node, nodes.UnaryOp) and node.op == "not"
     ):
