@@ -157,6 +157,29 @@ def test_parse_format_method_string() -> None:
         assert keyword_args + num_args + pos_args == count
 
 
+def test_parse_format_method_string_indexed_fields() -> None:
+    parse = utils.parse_format_method_string
+    assert parse("{1}") == ([], 0, 2)
+    assert parse("{2} {0} {2}") == ([], 0, 3)
+    assert parse("{0:>{2}}") == ([], 0, 3)
+    assert parse("{1} {name}") == ([("name", [])], 0, 2)
+    assert parse("{2[key]} {2.attr}") == (
+        [(2, [(False, "key")]), (2, [(True, "attr")])],
+        0,
+        3,
+    )
+    assert parse("{[key]} {}") == ([("", [(False, "key")])], 1, 0)
+    # Decimal indices can have leading zeros or non-ASCII digits.
+    assert parse("{01} {1} {\u0661}") == ([], 0, 2)
+    assert parse("{²}") == ([("²", [])], 0, 0)
+
+
+@pytest.mark.parametrize("fmt", ["{0.}", "{999999999999999999999999}"])
+def test_parse_format_method_string_invalid_field(fmt: str) -> None:
+    with pytest.raises(utils.IncompleteFormatString):
+        utils.parse_format_method_string(fmt)
+
+
 def test_inherit_from_std_ex_recursive_definition() -> None:
     node = astroid.extract_node("""
       import datetime
