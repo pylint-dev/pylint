@@ -1,1 +1,8 @@
 too-few-public-methods:7:0:7:10:Aaaa:Too few public methods (1/2):UNDEFINED
+too-few-public-methods:62:0:62:17:_Descriptor:Too few public methods (1/2):UNDEFINED
+too-few-public-methods:93:0:93:17:OneProperty:Too few public methods (1/2):UNDEFINED
+too-few-public-methods:97:0:97:23:PrivateProperties:Too few public methods (0/2):UNDEFINED
+too-few-public-methods:102:0:102:20:NotDescriptors:Too few public methods (0/2):UNDEFINED
+too-few-public-methods:107:0:107:22:OverriddenByData:Too few public methods (0/2):UNDEFINED
+too-few-public-methods:112:0:112:30:PropertyOverridingMethod:Too few public methods (1/2):UNDEFINED
+too-few-public-methods:116:0:116:19:ReboundToData:Too few public methods (1/2):UNDEFINED

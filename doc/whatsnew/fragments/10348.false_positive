@@ -1,0 +1,3 @@
+Fix a false positive for ``too-few-public-methods`` when a class body assigns a ``property`` or a descriptor, such as ``name = property(func)`` or ``name = Descriptor()``. These attributes now count as public methods, like a method decorated with ``@property``.
+
+Closes #10348
