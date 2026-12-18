@@ -17,3 +17,21 @@ TEXT = "a # pylint: disable=line-too-long in a string, not a comment"  # [line-t
 # A short line with a # in its string does not need it.
 # +1: [useless-suppression]
 SHORT = "a#b"  # pylint: disable=line-too-long
+
+# The ordinary comment counts toward the limit (#7911).
+# +1: [line-too-long]
+PLAIN = "a#b"  # Keep this inline comment in the line length.
+MUTED = "a#b"  # Keep this inline comment in the line length.  # pylint: disable=line-too-long
+# +1: [useless-suppression]
+LIMIT = "a#b"  # Keep this inline comment in the line length  # pylint: disable=line-too-long
+
+# Both tool pragmas are excluded from the length.
+# +1: [useless-suppression]
+TOOL = "this string is just short enough"  # pragma: no cover  # pylint: disable=line-too-long
+
+# An issue reference does not start a separate directive.
+# +1: [useless-suppression]
+ISSUE = "a#b"  # See discussion of this exception under issue #7911 pylint: disable=line-too-long
+
+# Other Pylint directives do not count toward the limit.
+OTHER = "a#b"  # Keep this inline comment in the line length  # pylint: enable=line-too-long
