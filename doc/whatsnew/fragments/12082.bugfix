@@ -1,0 +1,5 @@
+Fix two crashes of the ``docparams`` extension when looking for the property of a setter:
+when the metaclass has an attribute of the same name that cannot be inferred,
+and when the setter is defined inside a method.
+
+Refs #12082
