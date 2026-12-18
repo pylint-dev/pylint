@@ -1,0 +1,6 @@
+Fixed a false positive ``too-many-function-args`` when calling the ``__new__`` of a
+C type, such as ``super().__new__(...)`` in a ``datetime.datetime`` subclass on Python 3.11.
+
+Fixed by upgrading astroid to 4.4.0.
+
+Closes #10670
