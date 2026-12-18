@@ -251,6 +251,22 @@ def _is_exempt_from_public_methods(node: nodes.ClassDef) -> bool:
     return False
 
 
+# Values that never infer to a property or to a descriptor.
+_NOT_DESCRIPTOR_VALUES = (
+    nodes.Const,
+    nodes.Dict,
+    nodes.DictComp,
+    nodes.GeneratorExp,
+    nodes.JoinedStr,
+    nodes.Lambda,
+    nodes.List,
+    nodes.ListComp,
+    nodes.Set,
+    nodes.SetComp,
+    nodes.Tuple,
+)
+
+
 def _count_boolean_expressions(bool_op: nodes.BoolOp) -> int:
     """Counts the number of boolean expressions in BoolOp `bool_op` (recursive).
 
@@ -277,6 +293,12 @@ def _count_methods_in_class(node: nodes.ClassDef) -> int:
 
 def _is_property_or_descriptor(node: nodes.NodeNG) -> bool:
     """Check if ``node`` binds a property or a descriptor."""
+    if isinstance(node.parent, (nodes.Assign, nodes.AnnAssign)) and (
+        node.parent.value is None
+        or isinstance(node.parent.value, _NOT_DESCRIPTOR_VALUES)
+    ):
+        # Inferring is costly, and none of these values is a descriptor.
+        return False
     inferred = safe_infer(node)
     if isinstance(inferred, objects.Property):
         return True
@@ -289,22 +311,36 @@ def _is_property_or_descriptor(node: nodes.NodeNG) -> bool:
     return True
 
 
-def _count_descriptors_in_class(node: nodes.ClassDef) -> int:
+def _count_descriptors_in_class(node: nodes.ClassDef, needed: int) -> int:
     """Count the public properties and descriptors assigned in a class body.
 
     ``name = property(func)`` and ``name = Descriptor()`` give the class the
-    same interface as a method decorated with ``@property``.
+    same interface as a method decorated with ``@property``. Stops counting at
+    ``needed``.
     """
-    seen = {method.name for method in node.methods()}
+    # A private name is never counted, whichever class binds it.
+    public = [
+        (name, assignments)
+        for klass in (node, *node.ancestors())
+        for name, assignments in klass.locals.items()
+        if not name.startswith("_")
+    ]
+    # The names that ``node.methods()`` gives, already counted as methods.
+    seen = {
+        name
+        for name, assignments in public
+        if isinstance(assignments[0], nodes.FunctionDef)
+    }
     count = 0
-    for klass in (node, *node.ancestors()):
-        for name, assignments in klass.locals.items():
-            if name in seen:
-                continue
-            # The first class that binds a name hides it in the ancestors.
-            seen.add(name)
-            if not name.startswith("_") and _is_property_or_descriptor(assignments[-1]):
-                count += 1
+    for name, assignments in public:
+        if name in seen:
+            continue
+        # The first class that binds a name hides it in the ancestors.
+        seen.add(name)
+        if _is_property_or_descriptor(assignments[-1]):
+            count += 1
+            if count == needed:
+                break
     return count
 
 
@@ -591,7 +627,9 @@ class MisdesignChecker(BaseChecker):
         all_methods = _count_methods_in_class(node)
         if all_methods < self.linter.config.min_public_methods:
             # Inferring the class attributes is costly, so only do it here.
-            all_methods += _count_descriptors_in_class(node)
+            all_methods += _count_descriptors_in_class(
+                node, self.linter.config.min_public_methods - all_methods
+            )
         if all_methods < self.linter.config.min_public_methods:
             self.add_message(
                 "too-few-public-methods",
