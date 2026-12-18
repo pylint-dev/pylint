@@ -1,0 +1,2 @@
+used-global-in-annotation:7:20:7:25:pep695_bound:Name 'Alias' is used in annotation prior to global declaration:UNDEFINED
+used-global-in-annotation:14:22:14:27:pep695_alias:Name 'Alias' is used in annotation prior to global declaration:UNDEFINED
