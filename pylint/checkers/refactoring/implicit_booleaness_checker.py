@@ -18,6 +18,16 @@ def _is_constant_zero(node: nodes.NodeNG) -> bool:
     return isinstance(node, nodes.Const) and node.value == 0 and node.value is not False
 
 
+def _suggestion_as_string(node: nodes.NodeNG) -> str:
+    """Return an operand string with parentheses when required for precedence."""
+    value = node.as_string()
+    if isinstance(node, (nodes.BoolOp, nodes.IfExp, nodes.Lambda)) or (
+        isinstance(node, nodes.UnaryOp) and node.op == "not"
+    ):
+        return f"({value})"
+    return value
+
+
 class ImplicitBooleanessChecker(checkers.BaseChecker):
     """Checks for incorrect usage of comparisons or len() inside conditions.
 
@@ -216,7 +226,10 @@ class ImplicitBooleanessChecker(checkers.BaseChecker):
                     f"{left_operand.as_string()} {operator} {right_operand.as_string()}"
                 )
                 suggestion = self._get_suggestion(
-                    node, operand.as_string(), operator, negation_redundant_ops
+                    node,
+                    _suggestion_as_string(operand),
+                    operator,
+                    negation_redundant_ops,
                 )
                 self.add_message(
                     "use-implicit-booleaness-not-comparison-to-zero",
@@ -230,10 +243,10 @@ class ImplicitBooleanessChecker(checkers.BaseChecker):
             node_name = None
             # x ?? ""
             if utils.is_empty_str_literal(left_operand):
-                node_name = right_operand.as_string()
+                node_name = _suggestion_as_string(right_operand)
             # '' ?? X
             elif utils.is_empty_str_literal(right_operand):
-                node_name = left_operand.as_string()
+                node_name = _suggestion_as_string(left_operand)
             if node_name is not None:
                 suggestion = self._get_suggestion(
                     node, node_name, operator, negation_redundant_ops
