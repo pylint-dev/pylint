@@ -1037,18 +1037,14 @@ class ImportsChecker(DeprecatedMixin, BaseChecker):
                     ", ".join(
                         [
                             f'"{self._get_full_import_name(tpi)}"'
-                            for tpi in local_imports[
-                                : MAX_NUMBER_OF_IMPORT_SHOWN // 2
-                            ]
+                            for tpi in local_imports[: MAX_NUMBER_OF_IMPORT_SHOWN // 2]
                         ]
                     )
                     + " (...) "
                     + ", ".join(
                         [
                             f'"{self._get_full_import_name(tpi)}"'
-                            for tpi in local_imports[
-                                -MAX_NUMBER_OF_IMPORT_SHOWN // 2 :
-                            ]
+                            for tpi in local_imports[-MAX_NUMBER_OF_IMPORT_SHOWN // 2 :]
                         ]
                     )
                 )

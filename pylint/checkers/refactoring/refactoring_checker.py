@@ -2304,7 +2304,9 @@ class RefactoringChecker(checkers.BaseTokenChecker):
 
     @staticmethod
     def _is_guaranteed_exact_type(node: nodes.NodeNG, target_qname: str) -> bool:
-        """Return True if ``node`` is guaranteed to evaluate to exact ``target_qname``."""
+        """Return True if ``node`` is guaranteed to evaluate to exact
+        ``target_qname``.
+        """
         if target_qname == "builtins.str" and isinstance(node, nodes.JoinedStr):
             return True
         if (
@@ -2329,7 +2331,9 @@ class RefactoringChecker(checkers.BaseTokenChecker):
                 and not node.keywords
                 and not isinstance(node.args[0], nodes.Starred)
             ):
-                allowed = _GUARANTEED_CALL_RETURN_TYPES[target_qname] | {"builtins.round"}
+                allowed = _GUARANTEED_CALL_RETURN_TYPES[target_qname] | {
+                    "builtins.round"
+                }
             else:
                 allowed = _GUARANTEED_CALL_RETURN_TYPES[target_qname]
             func_inferred = utils.infer_all(node.func)
@@ -2344,7 +2348,11 @@ class RefactoringChecker(checkers.BaseTokenChecker):
 
     def _check_redundant_type_conversion(self, node: nodes.Call) -> None:
         """Check for redundant 1-arg scalar conversions such as ``int(1)``."""
-        if len(node.args) != 1 or node.keywords or isinstance(node.args[0], nodes.Starred):
+        if (
+            len(node.args) != 1
+            or node.keywords
+            or isinstance(node.args[0], nodes.Starred)
+        ):
             return
         func_inferred = utils.safe_infer(node.func)
         if not isinstance(func_inferred, nodes.ClassDef):
