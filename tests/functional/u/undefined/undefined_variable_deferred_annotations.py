@@ -22,4 +22,7 @@ def factory():
     def annotated(value: Unknown) -> None:  # [undefined-variable]
         print(value)
 
-    return Local, Nested, Parameter, annotated
+    class Eager:
+        value: type = Eager  # [undefined-variable]
+
+    return Local, Nested, Parameter, annotated, Eager
