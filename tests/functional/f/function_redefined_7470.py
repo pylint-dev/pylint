@@ -58,6 +58,8 @@ def classes_in_different_cases(choice: int) -> None:
 
 def twice_in_the_same_case(choice: int) -> None:
     match choice:
+        case 0:
+            f = function_a
         case 1:
             def f():
                 return 1
@@ -91,5 +93,16 @@ def assignment_outside_a_case(flag: int) -> None:
         case 1:
             def name():  # [function-redefined]
                 return 2
+
+    name()
+
+
+def binding_in_guarded_case(value: object) -> None:
+    match value:
+        case name if name is None:
+            pass
+        case _:
+            def name():  # [function-redefined]
+                return 1
 
     name()

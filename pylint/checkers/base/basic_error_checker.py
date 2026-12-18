@@ -160,36 +160,19 @@ def _is_singledispatchmethod_registration(node: nodes.FunctionDef) -> bool:
     return False
 
 
-def _enclosing_match_case(
-    node: nodes.NodeNG, match: nodes.Match
-) -> nodes.MatchCase | None:
-    """Return the case of ``match`` that holds ``node``, if any."""
-    child = node
-    for parent in node.node_ancestors():
-        if parent is match:
-            return child if isinstance(child, nodes.MatchCase) else None
-        child = parent
-    return None
-
-
 def _in_exclusive_match_cases(node: nodes.NodeNG, other: nodes.NodeNG) -> bool:
-    """Return True if the two nodes are in different cases of the same match.
-
-    The cases of a match statement are mutually exclusive, like the branches of
-    an if statement, but ``astroid.are_exclusive`` only knows about if and try
-    statements.
-    """
-    for ancestor in node.node_ancestors():
-        if not isinstance(ancestor, nodes.Match):
+    """Check for mutually exclusive case bodies not handled by astroid."""
+    for case in node.node_ancestors():
+        if not isinstance(case, nodes.MatchCase):
             continue
-        node_case = _enclosing_match_case(node, ancestor)
-        other_case = _enclosing_match_case(other, ancestor)
-        if (
-            node_case is not None
-            and other_case is not None
-            and node_case is not other_case
-        ):
-            return True
+        # A pattern or guard can bind a name even if a later case runs.
+        # Start at its statement (the match itself) to skip those bindings.
+        for other_case in other.statement().node_ancestors():
+            if (
+                isinstance(other_case, nodes.MatchCase)
+                and other_case.parent is case.parent
+            ):
+                return other_case is not case
     return False
 
 
@@ -629,14 +612,15 @@ class BasicErrorChecker(_BasicChecker):
             if not (isinstance(i.parent, nodes.AnnAssign) and i.parent.simple)
         ]
         defined_self = next(
-            (local for local in redefinitions if not utils.is_overload_stub(local)),
+            (
+                local
+                for local in redefinitions
+                if not utils.is_overload_stub(local)
+                and (local is node or not _in_exclusive_match_cases(node, local))
+            ),
             node,
         )
-        if (
-            defined_self is not node
-            and not astroid.are_exclusive(node, defined_self)
-            and not _in_exclusive_match_cases(node, defined_self)
-        ):
+        if defined_self is not node and not astroid.are_exclusive(node, defined_self):
             # Additional checks for methods which are not considered
             # redefined, since they are already part of the base API.
             if (
