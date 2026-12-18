@@ -1,7 +1,7 @@
 """Test PEP 604 - Alternative Union syntax"""
 
 # pylint: disable=missing-function-docstring,unused-argument,invalid-name,missing-class-docstring
-# pylint: disable=inherit-non-class,too-few-public-methods,unnecessary-direct-lambda-call,superfluous-parens
+# pylint: disable=inherit-non-class,too-few-public-methods,unnecessary-direct-lambda-call,superfluous-parens,redundant-type-conversion
 
 import dataclasses
 import typing

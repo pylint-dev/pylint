@@ -1,5 +1,5 @@
 """Tests for used-before-assignment false positive from ternary expression with walrus operator"""
-# pylint: disable=unnecessary-lambda-assignment, unused-variable, disallowed-name, invalid-name
+# pylint: disable=unnecessary-lambda-assignment, unused-variable, disallowed-name, invalid-name, redundant-type-conversion
 
 def invalid():
     """invalid cases that will trigger used-before-assignment"""

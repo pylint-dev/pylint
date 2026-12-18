@@ -972,7 +972,7 @@ class ImportsChecker(DeprecatedMixin, BaseChecker):
                         [
                             f'"{self._get_full_import_name(tpi)}"'
                             for tpi in third_party_imports[
-                                : int(MAX_NUMBER_OF_IMPORT_SHOWN // 2)
+                                : MAX_NUMBER_OF_IMPORT_SHOWN // 2
                             ]
                         ]
                     )
@@ -981,7 +981,7 @@ class ImportsChecker(DeprecatedMixin, BaseChecker):
                         [
                             f'"{self._get_full_import_name(tpi)}"'
                             for tpi in third_party_imports[
-                                int(-MAX_NUMBER_OF_IMPORT_SHOWN // 2) :
+                                -MAX_NUMBER_OF_IMPORT_SHOWN // 2 :
                             ]
                         ]
                     )
@@ -1005,7 +1005,7 @@ class ImportsChecker(DeprecatedMixin, BaseChecker):
                         [
                             f'"{self._get_full_import_name(tpi)}"'
                             for tpi in first_party_imports[
-                                : int(MAX_NUMBER_OF_IMPORT_SHOWN // 2)
+                                : MAX_NUMBER_OF_IMPORT_SHOWN // 2
                             ]
                         ]
                     )
@@ -1014,7 +1014,7 @@ class ImportsChecker(DeprecatedMixin, BaseChecker):
                         [
                             f'"{self._get_full_import_name(tpi)}"'
                             for tpi in first_party_imports[
-                                int(-MAX_NUMBER_OF_IMPORT_SHOWN // 2) :
+                                -MAX_NUMBER_OF_IMPORT_SHOWN // 2 :
                             ]
                         ]
                     )
@@ -1038,7 +1038,7 @@ class ImportsChecker(DeprecatedMixin, BaseChecker):
                         [
                             f'"{self._get_full_import_name(tpi)}"'
                             for tpi in local_imports[
-                                : int(MAX_NUMBER_OF_IMPORT_SHOWN // 2)
+                                : MAX_NUMBER_OF_IMPORT_SHOWN // 2
                             ]
                         ]
                     )
@@ -1047,7 +1047,7 @@ class ImportsChecker(DeprecatedMixin, BaseChecker):
                         [
                             f'"{self._get_full_import_name(tpi)}"'
                             for tpi in local_imports[
-                                int(-MAX_NUMBER_OF_IMPORT_SHOWN // 2) :
+                                -MAX_NUMBER_OF_IMPORT_SHOWN // 2 :
                             ]
                         ]
                     )

@@ -140,7 +140,7 @@ def get_rst_section(
             )
             result += f"{formatted_help}\n"
         if value and optname != "py-version":
-            value = str(_format_option_value(optdict, value))
+            value = _format_option_value(optdict, value)
             result += f"\n  Default: ``{value.replace('`` ', '```` ``')}``\n"
     return result
 
@@ -336,9 +336,9 @@ def _ini_format(stream: TextIO, options: list[tuple[str, OptionDict, Any]]) -> N
             print(f"#{optname}=", file=stream)
         else:
             value = str(value).strip()
-            if re.match(r"^([\w-]+,)+[\w-]+$", str(value)):
+            if re.match(r"^([\w-]+,)+[\w-]+$", value):
                 separator = "\n " + " " * len(optname)
-                value = separator.join(x + "," for x in str(value).split(","))
+                value = separator.join(x + "," for x in value.split(","))
                 # remove trailing ',' from last element of the list
                 value = value[:-1]
             print(f"{optname}={value}", file=stream)
