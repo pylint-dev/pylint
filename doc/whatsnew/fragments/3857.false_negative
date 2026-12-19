@@ -1,0 +1,4 @@
+Fix a false negative for ``f-string-without-interpolation`` when an adjacent
+f-string contains a replacement field.
+
+Closes #3857
