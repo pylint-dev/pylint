@@ -315,6 +315,7 @@ class BasicChecker(_BasicChecker):
             astroid.UnboundMethod,
             astroid.BoundMethod,
             nodes.Module,
+            nodes.TemplateStr,
         )
         structs = (nodes.Dict, nodes.Tuple, nodes.Set, nodes.List)
 
