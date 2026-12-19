@@ -364,6 +364,11 @@ Eq-Without-Hash checker Messages
 :eq-without-hash (W1641): *Implementing __eq__ without also implementing __hash__*
   Used when a class implements __eq__ but not __hash__. Objects get None as
   their default __hash__ implementation if they also implement __eq__.
+:dataclass-field-hash-mismatch (W1664): *Dataclass field %r is included in __hash__ but excluded from __eq__*
+  Used when a dataclass field sets compare=False and hash=True while the
+  dataclass generates both __eq__ and __hash__. The generated __eq__ ignores
+  the field but the generated __hash__ includes it, so two equal instances can
+  end up with different hashes.
 
 
 .. _pylint.extensions.private_import:
