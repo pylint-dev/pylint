@@ -1,0 +1,3 @@
+Fix a false negative for ``implicit-str-concat`` when the concatenated strings are the only argument of a call. The call's own parentheses were mistaken for an explicit grouping, so with ``check-str-concat-over-line-jumps`` enabled a forgotten comma in a single-argument call went unreported. Parentheses that belong to a call no longer count as explicit grouping; wrapping the strings in their own parentheses still suppresses the message.
+
+Closes #10371
