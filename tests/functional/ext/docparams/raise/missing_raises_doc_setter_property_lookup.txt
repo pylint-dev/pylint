@@ -1,0 +1,2 @@
+missing-raises-doc:18:4:18:12:Parent.arg1:"""AttributeError"" not documented as being raised":HIGH
+missing-raises-doc:53:4:53:12:Other.arg1:"""AttributeError"" not documented as being raised":HIGH
