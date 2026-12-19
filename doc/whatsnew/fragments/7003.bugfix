@@ -1,0 +1,3 @@
+Fix a crash in ``pyreverse`` when ``--`` separates the options from the modules to analyze.
+
+Refs #7003

@@ -331,6 +331,13 @@ class Run(_ArgumentsManager, _ArgumentsProvider):
     name = "pyreverse"
 
     def __init__(self, args: Sequence[str]) -> None:
+        # Everything after the first "--" is a module or package, never an option
+        positional_args: Sequence[str] = ()
+        if "--" in args:
+            separator_index = args.index("--")
+            positional_args = args[separator_index + 1 :]
+            args = args[:separator_index]
+
         # Immediately exit if user asks for version
         if "--version" in args:
             print("pyreverse is included in pylint:")
@@ -342,7 +349,7 @@ class Run(_ArgumentsManager, _ArgumentsProvider):
 
         # Parse options
         insert_default_options()
-        self.args = self._parse_command_line_configuration(args)
+        self.args = [*self._parse_command_line_configuration(args), *positional_args]
 
         if self.config.output_format not in DIRECTLY_SUPPORTED_FORMATS:
             check_graphviz_availability()
