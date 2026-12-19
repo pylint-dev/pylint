@@ -15,7 +15,7 @@ import sys
 from collections.abc import Callable, Iterable
 from functools import cached_property, lru_cache, singledispatch
 from re import Pattern
-from typing import TYPE_CHECKING, Any, Literal, TypeAlias
+from typing import TYPE_CHECKING, Any, Literal, TypeAlias, TypeGuard
 
 import astroid
 import astroid.context
@@ -880,6 +880,13 @@ def _is_c_extension(module_node: InferenceResult) -> bool:
     )
 
 
+def _is_functional_enum_class(
+    node: InferenceResult | None,
+) -> TypeGuard[astroid.Instance]:
+    """Return True if *node* is an astroid-synthesized functional ``Enum`` class."""
+    return isinstance(node, astroid.Instance) and node.is_subtype_of(".EnumMeta")
+
+
 def _is_invalid_isinstance_type(arg: nodes.NodeNG) -> bool:
     # Return True if we are sure that arg is not a type
     if isinstance(arg, nodes.BinOp) and arg.op == "|":
@@ -889,6 +896,15 @@ def _is_invalid_isinstance_type(arg: nodes.NodeNG) -> bool:
         )
     match inferred := utils.safe_infer(arg):
         case _ if not inferred:
+            # Functional Enum members (e.g. ``Direction.Left``) are modeled as
+            # ``EmptyNode`` in ``instance_attrs`` and infer to ``Uninferable``.
+            if isinstance(arg, nodes.Attribute):
+                owner = utils.safe_infer(arg.expr)
+                if (
+                    _is_functional_enum_class(owner)
+                    and arg.attrname in owner._proxied.instance_attrs
+                ):
+                    return True
             # Cannot infer it so skip it.
             return False
         case nodes.Tuple():
@@ -896,6 +912,8 @@ def _is_invalid_isinstance_type(arg: nodes.NodeNG) -> bool:
         case nodes.ClassDef():
             return False
         case astroid.Instance() if inferred.qname() == BUILTIN_TUPLE:
+            return False
+        case _ if _is_functional_enum_class(inferred):
             return False
         case bases.UnionType():
             return any(

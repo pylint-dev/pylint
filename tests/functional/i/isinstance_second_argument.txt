@@ -1,5 +1,9 @@
-isinstance-second-argument-not-valid-type:27:0:27:23::Second argument of isinstance is not a type:INFERENCE
-isinstance-second-argument-not-valid-type:28:0:28:19::Second argument of isinstance is not a type:INFERENCE
-isinstance-second-argument-not-valid-type:29:0:29:34::Second argument of isinstance is not a type:INFERENCE
-isinstance-second-argument-not-valid-type:30:0:30:54::Second argument of isinstance is not a type:INFERENCE
-isinstance-second-argument-not-valid-type:31:0:31:18::Second argument of isinstance is not a type:INFERENCE
+no-member:33:14:33:35::Instance of 'Direction' has no 'NonExistent' member:INFERENCE
+isinstance-second-argument-not-valid-type:36:0:36:23::Second argument of isinstance is not a type:INFERENCE
+isinstance-second-argument-not-valid-type:37:0:37:19::Second argument of isinstance is not a type:INFERENCE
+isinstance-second-argument-not-valid-type:38:0:38:34::Second argument of isinstance is not a type:INFERENCE
+isinstance-second-argument-not-valid-type:39:0:39:54::Second argument of isinstance is not a type:INFERENCE
+isinstance-second-argument-not-valid-type:40:0:40:18::Second argument of isinstance is not a type:INFERENCE
+isinstance-second-argument-not-valid-type:41:0:41:29::Second argument of isinstance is not a type:INFERENCE
+isinstance-second-argument-not-valid-type:42:0:42:42::Second argument of isinstance is not a type:INFERENCE
+isinstance-second-argument-not-valid-type:43:0:43:36::Second argument of isinstance is not a type:INFERENCE

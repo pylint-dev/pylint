@@ -1,0 +1,3 @@
+Fix false positives and false negatives for ``isinstance-second-argument-not-valid-type`` when using functional ``Enum`` classes and their members.
+
+Closes #8327
