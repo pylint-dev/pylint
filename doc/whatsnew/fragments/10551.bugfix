@@ -1,0 +1,7 @@
+The McCabe rating used by ``too-complex`` is now accurate in three more cases:
+a ``match`` ending with an unguarded wildcard or capture name no longer counts
+a path where no case applies (like an ``if`` chain ending with ``else``), each
+``except*`` handler counts like an ``except`` handler instead of being ignored,
+and a function containing only a docstring is rated 1 instead of 2.
+
+Refs #10551
