@@ -176,6 +176,34 @@ It can also be unexpectedly different when the file set changes because the new
 slicing can change the inference. So, don't do this if correctness and determinism
 are important to you.
 
+.. _checks-across-modules:
+
+Checks across multiple files
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+Two checks bundled with Pylint combine information from the files passed to
+the same run:
+
+* :ref:`cyclic-import` uses import relationships to find cycles between modules.
+* :ref:`duplicate-code` compares source lines to find similar code in different files.
+
+Third-party plugins may provide additional checks that combine information
+across checked modules.
+
+Checking files in separate invocations can miss these messages. To run just
+these checks on a package::
+
+   pylint --disable=all --enable=cyclic-import,duplicate-code mypackage
+
+Other checks use inference to inspect imported modules, even if those modules
+are not passed to Pylint on the command line. For example, :ref:`no-member` can
+inspect an object defined in an imported module. Changing that object's
+attributes can affect diagnostics in an unchanged module that uses it.
+
+If you check only changed files for quick feedback, keep a normal whole-project
+run as well, for example in continuous integration. Running only the two messages
+above on the whole project does not replace running all enabled checks on it.
+
 Exit codes
 ----------
 
