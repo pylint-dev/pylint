@@ -1,2 +1,7 @@
 preferred-module:4:0:4:11::Prefer importing 'ujson' instead of 'json':UNDEFINED
 preferred-module:5:0:5:21::Prefer importing 'regex' instead of 're':UNDEFINED
+preferred-module:6:0:6:9::Prefer importing 'regex' instead of 're':UNDEFINED
+preferred-module:7:0:7:19::Prefer importing 'ujson' instead of 'json':UNDEFINED
+preferred-module:10:0:10:14::Prefer importing 'pathlib' instead of 'os.path':UNDEFINED
+preferred-module:11:0:11:19::Prefer importing 'pathlib' instead of 'os.path':UNDEFINED
+preferred-module:12:0:12:24::Prefer importing 'pathlib' instead of 'os.path':UNDEFINED
