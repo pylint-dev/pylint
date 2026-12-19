@@ -160,6 +160,22 @@ def _is_singledispatchmethod_registration(node: nodes.FunctionDef) -> bool:
     return False
 
 
+def _in_exclusive_match_cases(node: nodes.NodeNG, other: nodes.NodeNG) -> bool:
+    """Check for mutually exclusive case bodies not handled by astroid."""
+    for case in node.node_ancestors():
+        if not isinstance(case, nodes.MatchCase):
+            continue
+        # A pattern or guard can bind a name even if a later case runs.
+        # Start at its statement (the match itself) to skip those bindings.
+        for other_case in other.statement().node_ancestors():
+            if (
+                isinstance(other_case, nodes.MatchCase)
+                and other_case.parent is case.parent
+            ):
+                return other_case is not case
+    return False
+
+
 class BasicErrorChecker(_BasicChecker):
     msgs = {
         "E0100": (
@@ -608,7 +624,12 @@ class BasicErrorChecker(_BasicChecker):
             if not (isinstance(i.parent, nodes.AnnAssign) and i.parent.simple)
         ]
         defined_self = next(
-            (local for local in redefinitions if not utils.is_overload_stub(local)),
+            (
+                local
+                for local in redefinitions
+                if not utils.is_overload_stub(local)
+                and (local is node or not _in_exclusive_match_cases(node, local))
+            ),
             node,
         )
         if defined_self is not node and not astroid.are_exclusive(node, defined_self):
