@@ -333,6 +333,20 @@ def _has_different_parameters(
     return result
 
 
+def _keyword_only_defaults_made_required(
+    original: nodes.FunctionDef, overridden: nodes.FunctionDef
+) -> bool:
+    """Check whether the override makes an optional keyword-only parameter required."""
+    for parameter, default in zip(original.args.kwonlyargs, original.args.kw_defaults):
+        if default is None or overridden.args.find_argname(parameter.name)[1] is None:
+            continue
+        try:
+            overridden.args.default_value(parameter.name)
+        except astroid.NoDefault:
+            return True
+    return False
+
+
 def _has_different_keyword_only_parameters(
     original: list[nodes.AssignName],
     overridden: list[nodes.AssignName],
@@ -2767,7 +2781,7 @@ a metaclass class method.",
         elif (
             len(method1.args.defaults) < len(refmethod.args.defaults)
             and not method1.args.vararg
-        ):
+        ) or _keyword_only_defaults_made_required(refmethod, method1):
             class_type = "overridden"
             self.add_message(
                 "signature-differs", args=(class_type, method1.name), node=method1
