@@ -108,16 +108,9 @@ Let's get started. If we run this:
     simplecaesar.py:1:0: C0114: Missing module docstring (missing-module-docstring)
     simplecaesar.py:5:0: C0103: Constant name "shift" doesn't conform to UPPER_CASE naming style (invalid-name)
     simplecaesar.py:8:0: C0103: Constant name "letters" doesn't conform to UPPER_CASE naming style (invalid-name)
-    simplecaesar.py:9:0: C0103: Constant name "encoded" doesn't conform to UPPER_CASE naming style (invalid-name)
-    simplecaesar.py:13:12: C0103: Constant name "encoded" doesn't conform to UPPER_CASE naming style (invalid-name)
-    simplecaesar.py:15:12: C0103: Constant name "x" doesn't conform to UPPER_CASE naming style (invalid-name)
-    simplecaesar.py:16:12: C0103: Constant name "encoded" doesn't conform to UPPER_CASE naming style (invalid-name)
-    simplecaesar.py:20:12: C0103: Constant name "encoded" doesn't conform to UPPER_CASE naming style (invalid-name)
-    simplecaesar.py:22:12: C0103: Constant name "x" doesn't conform to UPPER_CASE naming style (invalid-name)
-    simplecaesar.py:23:12: C0103: Constant name "encoded" doesn't conform to UPPER_CASE naming style (invalid-name)
 
-    -----------------------------------
-    Your code has been rated at 4.74/10
+    ----------------------------------------------------------------------
+    Your code has been rated at 8.42/10 -- below fail-under threshold (10)
 
 
 We can see the second line is: ::
@@ -135,8 +128,8 @@ command line and try this:
 
   tutor Desktop$ pylint --help-msg=missing-module-docstring
   :missing-module-docstring (C0114): *Missing module docstring*
-    Used when a module has no docstring.Empty modules do not require a docstring.
-    This message belongs to the basic checker.
+    Used when a module has no docstring. Empty modules do not require a
+    docstring. This message belongs to the basic checker.
 
 That one was a bit of a no-brainer, but we can also run into error messages
 where we are unfamiliar with the underlying code theory.
@@ -188,16 +181,9 @@ Here is what happens when we run it:
     ************* Module simplecaesar
     simplecaesar.py:8:0: C0103: Constant name "shift" doesn't conform to UPPER_CASE naming style (invalid-name)
     simplecaesar.py:11:0: C0103: Constant name "letters" doesn't conform to UPPER_CASE naming style (invalid-name)
-    simplecaesar.py:12:0: C0103: Constant name "encoded" doesn't conform to UPPER_CASE naming style (invalid-name)
-    simplecaesar.py:16:12: C0103: Constant name "encoded" doesn't conform to UPPER_CASE naming style (invalid-name)
-    simplecaesar.py:18:12: C0103: Constant name "x" doesn't conform to UPPER_CASE naming style (invalid-name)
-    simplecaesar.py:19:12: C0103: Constant name "encoded" doesn't conform to UPPER_CASE naming style (invalid-name)
-    simplecaesar.py:23:12: C0103: Constant name "encoded" doesn't conform to UPPER_CASE naming style (invalid-name)
-    simplecaesar.py:25:12: C0103: Constant name "x" doesn't conform to UPPER_CASE naming style (invalid-name)
-    simplecaesar.py:26:12: C0103: Constant name "encoded" doesn't conform to UPPER_CASE naming style (invalid-name)
 
-    ------------------------------------------------------------------
-    Your code has been rated at 5.26/10 (previous run: 4.74/10, +0.53)
+    -----------------------------------------------------------------------------------------------------
+    Your code has been rated at 8.95/10 (previous run: 8.42/10, +0.53) -- below fail-under threshold (10)
 
 Nice! Pylint told us how much our code rating has improved since our last run,
 and we're down to just the ``invalid-name`` messages.
@@ -223,12 +209,9 @@ will now be quite quiet:
 .. sourcecode:: console
 
     tutor Desktop$ pylint simplecaesar.py --const-rgx='[a-z\_][a-z0-9\_]{2,30}$'
-    ************* Module simplecaesar
-    simplecaesar.py:18:12: C0103: Constant name "x" doesn't conform to '[a-z\\_][a-z0-9\\_]{2,30}$' pattern (invalid-name)
-    simplecaesar.py:25:12: C0103: Constant name "x" doesn't conform to '[a-z\\_][a-z0-9\\_]{2,30}$' pattern (invalid-name)
 
-    ------------------------------------------------------------------
-    Your code has been rated at 8.95/10 (previous run: 5.26/10, +3.68)
+    -------------------------------------------------------------------
+    Your code has been rated at 10.00/10 (previous run: 8.95/10, +1.05)
 
 You can `read up`_ on regular expressions or use `a website to help you`_.
 
