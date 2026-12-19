@@ -1,0 +1,4 @@
+Fix a false negative for ``too-many-function-args`` when an overriding
+initializer passes extra positional arguments to ``object.__init__`` via ``super()``.
+
+Closes #9519
