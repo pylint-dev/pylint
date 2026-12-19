@@ -35,5 +35,5 @@ else:
 # A name that merely looks like the version does not guard anything
 from collections import OrderedDict as version_info_fake
 
-if version_info_fake >= (3, 9):
+if version_info_fake >= (3, 9):  # [comparison-with-callable]
     from collections import Callable  # [deprecated-class]
