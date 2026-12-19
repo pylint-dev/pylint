@@ -195,6 +195,7 @@ class FileState:
         line: int,
         status: bool,
         scope: str = "package",
+        end_line: int | None = None,
     ) -> None:
         """Set status (enabled/disable) for a given message at a given line."""
         assert line > 0
@@ -204,7 +205,10 @@ class FileState:
                 self._msgs_store, self._module, msg, {line: status}
             )
         else:
-            self._set_message_state_on_line(msg, line, status, line)
+            # ``disable-next`` can cover a whole statement spanning several lines.
+            last_line = max(line, end_line or line)
+            for lineno in range(line, last_line + 1):
+                self._set_message_state_on_line(msg, lineno, status, line)
 
         # Store the raw value
         try:
