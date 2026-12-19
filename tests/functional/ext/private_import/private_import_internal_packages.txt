@@ -1,0 +1,3 @@
+import-private-name:12:0:12:27::Imported private object (_Dummy):HIGH
+import-private-name:13:0:13:22::Imported private object (_Dummy):HIGH
+import-private-name:14:0:14:32::Imported private module (_external):HIGH

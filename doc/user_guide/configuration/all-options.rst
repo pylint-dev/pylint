@@ -2331,6 +2331,39 @@ Extensions
    </details>
 
 
+.. _import-private-name-options:
+
+``Import-private-name`` **Checker**
+-----------------------------------
+.. _private-import-internal-packages-option:
+
+--private-import-internal-packages
+""""""""""""""""""""""""""""""""""
+*List of top-level packages whose private names may be imported from other packages in the same project.*
+
+**Default:**  ``[]``
+
+
+
+.. raw:: html
+
+   <details>
+   <summary><a>Example configuration section</a></summary>
+
+**Note:** Only ``tool.pylint`` is required, the section title is not. These are the default values.
+
+.. code-block:: toml
+
+   [tool.pylint.import-private-name]
+   private-import-internal-packages = []
+
+
+
+.. raw:: html
+
+   </details>
+
+
 .. _magic-value-options:
 
 ``Magic-value`` **Checker**

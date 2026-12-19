@@ -29,6 +29,18 @@ class PrivateImportChecker(BaseChecker):
             "leading underscores should be considered private.",
         ),
     }
+    options = (
+        (
+            "private-import-internal-packages",
+            {
+                "default": [],
+                "type": "csv",
+                "metavar": "<comma-separated package names>",
+                "help": "List of top-level packages whose private names may be "
+                "imported from other packages in the same project.",
+            },
+        ),
+    )
 
     def __init__(self, linter: PyLinter) -> None:
         BaseChecker.__init__(self, linter)
@@ -260,11 +272,10 @@ class PrivateImportChecker(BaseChecker):
                 return False
         return True
 
-    @staticmethod
     def same_root_dir(
-        node: nodes.Import | nodes.ImportFrom, import_mod_name: str
+        self, node: nodes.Import | nodes.ImportFrom, import_mod_name: str
     ) -> bool:
-        """Does the node's file's path contain the base name of `import_mod_name`?"""
+        """Is the imported package internal by its path or configuration?"""
         if not import_mod_name:  # from . import ...
             return True
         if node.level:  # from .foo import ..., from ..bar import ...
@@ -272,7 +283,11 @@ class PrivateImportChecker(BaseChecker):
 
         base_import_package = import_mod_name.split(".")[0]
 
-        return base_import_package in Path(node.root().file).parent.parts
+        return (
+            base_import_package in Path(node.root().file).parent.parts
+            or base_import_package
+            in self.linter.config.private_import_internal_packages
+        )
 
 
 def register(linter: PyLinter) -> None:
