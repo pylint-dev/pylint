@@ -259,6 +259,19 @@ def test_verbose_abbreviation(capsys: CaptureFixture) -> None:
             assert "No config file found, using default configuration" in out.err
 
 
+def test_preprocess_options_does_not_hijack_non_prefix_options() -> None:
+    """Options sharing only the minimum prefix must not match unrelated flags."""
+    from unittest.mock import MagicMock
+
+    from pylint.config.utils import _preprocess_options
+
+    run = MagicMock()
+    args = ["-vr", "--verify=true", "--enable-custom", "--rc-mode=strict", "foo.py"]
+    assert _preprocess_options(run, args) == args
+    assert _preprocess_options(run, ["--ve", "foo.py"]) == ["foo.py"]
+    assert _preprocess_options(run, ["-v", "foo.py"]) == ["foo.py"]
+
+
 @pytest.mark.parametrize(
     "content,expected",
     [
