@@ -273,3 +273,17 @@ def reassigned_to_non_bool(split_lines, max_chars):
         if len(line) > max_chars:
             found = line
     return found
+
+def returns_true_in_and_after_loop(items):
+    """The function always returns True, it can't be rewritten with any()"""
+    for x in items:
+        if x > 1:
+            return True
+    return True
+
+def returns_false_in_and_after_loop(items):
+    """The function always returns False, it can't be rewritten with any()"""
+    for x in items:
+        if x > 1:
+            return False
+    return False
