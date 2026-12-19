@@ -661,13 +661,20 @@ class FormatChecker(BaseTokenChecker, BaseRawFileChecker):
         return None
 
     @staticmethod
-    def remove_pylint_option_from_lines(options_pattern_obj: Match[str]) -> str:
+    def remove_pylint_option_from_lines(
+        options_pattern_obj: Match[str], *, keep_inline_comment: bool = False
+    ) -> str:
         """Remove the `# pylint ...` pattern from lines."""
         lines = options_pattern_obj.string
-        return (
-            lines[: options_pattern_obj.start(1)].rstrip()
-            + lines[options_pattern_obj.end(1) :]
-        )
+        start, end = options_pattern_obj.span(1)
+        if keep_inline_comment:
+            # The match can include prose before a separate "# pylint:".
+            # Look only before the action, as a trailing reason may contain "#".
+            action_start = options_pattern_obj.start(2)
+            marker = lines.rfind("#", start, action_start)
+            if lines[marker + 1 : action_start].strip() == "pylint:":
+                start = marker
+        return lines[:start].rstrip() + lines[end:]
 
     @staticmethod
     def is_line_length_check_activated(pylint_pattern_match_object: Match[str]) -> bool:
@@ -759,8 +766,12 @@ class FormatChecker(BaseTokenChecker, BaseRawFileChecker):
         if mobj:
             if not self.is_line_length_check_activated(mobj):
                 checker_off = True
-            # The 'pylint: disable whatever' should not be taken into account for line length count
-            lines = self.remove_pylint_option_from_lines(mobj)
+            # Count an inline explanation when deciding if a suppression was useful.
+            lines = self.remove_pylint_option_from_lines(
+                mobj,
+                keep_inline_comment=checker_off
+                and bool(lines[: comment_offset or 0].strip()),
+            )
 
         # Trailing pragmas from other tooling (``type: ignore`` for mypy, ``noqa``
         # for flake8, ``pragma: no cover`` for coverage, ...) should not be taken

@@ -1,2 +1,6 @@
 line-too-long:15:0:None:None::Line too long (88/60):UNDEFINED
 useless-suppression:19:0:None:None::Useless suppression of 'line-too-long':UNDEFINED
+line-too-long:23:0:None:None::Line too long (61/60):UNDEFINED
+useless-suppression:26:0:None:None::Useless suppression of 'line-too-long':UNDEFINED
+useless-suppression:30:0:None:None::Useless suppression of 'line-too-long':UNDEFINED
+useless-suppression:34:0:None:None::Useless suppression of 'line-too-long':UNDEFINED
