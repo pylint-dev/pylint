@@ -1,4 +1,4 @@
-# pylint: disable=invalid-name,missing-docstring,pointless-statement
+# pylint: disable=invalid-name,missing-docstring,pointless-statement,redundant-type-conversion
 from datetime import datetime
 from typing import Union
 

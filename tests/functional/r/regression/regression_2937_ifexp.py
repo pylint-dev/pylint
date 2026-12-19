@@ -1,4 +1,4 @@
-# pylint: disable=missing-docstring,no-else-return,using-constant-test
+# pylint: disable=missing-docstring,no-else-return,using-constant-test,redundant-type-conversion
 def get_list():
     return [1] if True else [2]
 

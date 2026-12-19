@@ -1,7 +1,7 @@
 """Test for Python 3 string formatting error"""
 
 # pylint: disable=too-few-public-methods, import-error, unused-argument, line-too-long,
-# pylint: disable=consider-using-f-string
+# pylint: disable=consider-using-f-string,redundant-type-conversion
 import os
 import sys
 import logging
