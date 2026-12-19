@@ -1,0 +1,5 @@
+Fix a false positive for ``looping-through-iterator`` when the iterator is recreated
+after the nested loop, at the end of the outer loop body, so that each pass of the outer
+loop gets a fresh iterator.
+
+Refs #11970
