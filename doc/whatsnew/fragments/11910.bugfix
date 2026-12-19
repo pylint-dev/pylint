@@ -1,0 +1,3 @@
+Fix a false positive for ``unbalanced-tuple-unpacking`` when the unpacked value comes from a call to a function that has several ``return`` statements, since the length of the branch that was inferred says nothing about the value the call returns.
+
+Closes #11910

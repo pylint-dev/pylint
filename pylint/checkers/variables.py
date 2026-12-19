@@ -3462,6 +3462,15 @@ class VariablesChecker(BaseChecker):
             # Variable-length argument, we can't determine the length.
             return
 
+        # A function with several return statements can return sequences of
+        # different lengths, so the length of the one we inferred says nothing
+        # about the value the call actually produced.
+        if isinstance(inferred.parent, nodes.Return):
+            func = inferred.parent.frame()
+            if isinstance(func, (nodes.FunctionDef, nodes.AsyncFunctionDef)):
+                returns = [ret for ret in func.nodes_of_class(nodes.Return) if ret.frame() is func]
+                if len(returns) > 1:
+                    return
         # Attempt to check unpacking is properly balanced
         values = self._nodes_to_unpack(inferred)
         details = _get_unpacking_extra_info(node, inferred)
