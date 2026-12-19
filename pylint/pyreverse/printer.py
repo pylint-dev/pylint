@@ -109,20 +109,25 @@ class Printer(ABC):
             return []
 
         first_arg = 0 if method.type in {"function", "staticmethod"} else 1
-        arguments: list[nodes.AssignName] = method.args.args[first_arg:]
-
-        annotations = dict(zip(arguments, method.args.annotations[first_arg:]))
-        for arg in arguments:
-            annotation_label = ""
-            ann = annotations.get(arg)
-            if ann:
-                annotation_label = get_annotation_label(ann)
-            annotations[arg] = annotation_label
-
-        return [
-            f"{arg.name}: {ann}" if ann else f"{arg.name}"
-            for arg, ann in annotations.items()
+        positional_args = (*method.args.posonlyargs, *method.args.args)
+        arguments: list[nodes.AssignName] = [
+            *positional_args[first_arg:],
+            *method.args.kwonlyargs,
         ]
+        annotations: dict[nodes.AssignName, nodes.NodeNG | None] = {
+            **dict(zip(method.args.posonlyargs, method.args.posonlyargs_annotations)),
+            **dict(zip(method.args.args, method.args.annotations)),
+            **dict(zip(method.args.kwonlyargs, method.args.kwonlyargs_annotations)),
+        }
+
+        result: list[str] = []
+        for arg in arguments:
+            ann = annotations.get(arg)
+            annotation_label = get_annotation_label(ann) if ann else ""
+            result.append(
+                f"{arg.name}: {annotation_label}" if annotation_label else arg.name
+            )
+        return result
 
     def generate(self, outputfile: str) -> None:
         """Generate and save the final outputfile."""

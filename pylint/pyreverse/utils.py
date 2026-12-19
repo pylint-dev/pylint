@@ -180,7 +180,22 @@ def get_annotation(
     elif isinstance(node, nodes.AssignAttr):
         init_method = node.parent.parent
         try:
-            annotations = dict(zip(init_method.locals, init_method.args.annotations))
+            args = init_method.args
+            annotations = {
+                **dict(
+                    zip(
+                        (arg.name for arg in args.posonlyargs),
+                        args.posonlyargs_annotations,
+                    )
+                ),
+                **dict(zip((arg.name for arg in args.args), args.annotations)),
+                **dict(
+                    zip(
+                        (arg.name for arg in args.kwonlyargs),
+                        args.kwonlyargs_annotations,
+                    )
+                ),
+            }
             ann = annotations.get(node.parent.value.name)
         except AttributeError:
             pass
