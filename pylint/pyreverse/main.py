@@ -246,6 +246,18 @@ OPTIONS: Options = (
             "help": "Comma separated list of colors to use for the package depth coloring.",
         },
     ),
+    (
+        "theme",
+        {
+            "action": "store",
+            "default": "light",
+            "choices": ["light", "dark"],
+            "metavar": "<light|dark>",
+            "type": "string",
+            "group": OPTIONS_GROUPS["DISPLAY"],
+            "help": "Color theme to use for the generated diagrams.",
+        },
+    ),
     # Output Control options
     (
         "output",
@@ -356,6 +368,15 @@ class Run(_ArgumentsManager, _ArgumentsProvider):
         """Checking arguments and run project."""
         if not self.args:
             print(self.help())
+            return 1
+        if self.config.theme != "light" and self.config.output_format == "mmd":
+            print(
+                f"pyreverse: error: Theme '{self.config.theme}' is not supported "
+                "for the plain '.mmd' Mermaid output, as it may be embedded in a "
+                "page with its own theme configuration. Use the '.html' output "
+                "format for a themed, standalone Mermaid diagram.",
+                file=sys.stderr,
+            )
             return 1
         extra_packages_paths = list(
             {discover_package_path(arg, self.config.source_roots) for arg in self.args}
