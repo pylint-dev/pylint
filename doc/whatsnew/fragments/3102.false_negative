@@ -1,0 +1,6 @@
+``unused-argument`` is now emitted when an argument is unconditionally replaced
+before it is read, for example ``def function(value): value = 1; return value``.
+Conditional replacements are not reported, because the original argument value
+may still be used on some path.
+
+Closes #3102
