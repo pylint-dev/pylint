@@ -10,6 +10,13 @@ def bad():
         yield iterable[obj]
 
 
+def subscript_as_index(values, matrix):
+    # The ``values[i]`` subscript is the index of another subscript, not an
+    # augmented-assignment target, so the message is still emitted (#11304).
+    for i in range(len(values)): # [consider-using-enumerate]
+        print(matrix[values[i]])
+
+
 class Bad:
 
     def __iter__(self):
@@ -83,6 +90,29 @@ def my_function(instance: MyClass):
     for i in range(len(instance.my_list)):  # [consider-using-enumerate]
         var = instance.my_list[i]
         print(var)
+
+
+# False positive described in #11304: an augmented assignment to the
+# subscripted element (e.g. ``values[i] *= factor``) cannot usefully be
+# rewritten with ``enumerate()`` as the index is still needed to assign
+# back into the sequence.
+def aug_assign_only(values, factor):
+    for i in range(len(values)):
+        values[i] *= factor
+
+
+def chained_aug_assign(values):
+    for i in range(len(values)):
+        values[i][0] *= 2
+
+
+class GoodAugAssign:
+    def __init__(self):
+        self._values = [1, 2, 3]
+
+    def normalize(self, normalization_factor):
+        for i in range(len(self._values)):
+            self._values[i] *= normalization_factor
 
 
 # Crash regression: a non-name loop target (here an attribute on a parameter)
