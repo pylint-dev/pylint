@@ -50,11 +50,19 @@ class MultipleTypesChecker(BaseChecker):
     leave_functiondef = leave_asyncfunctiondef = leave_module = leave_classdef
 
     def visit_module(self, _: nodes.Module) -> None:
-        self._assigns: list[dict[str, list[tuple[nodes.Assign, str]]]] = [{}]
+        self._assigns: list[dict[str, list[nodes.Assign]]] = [{}]
 
     def _check_and_add_messages(self) -> None:
         assigns = self._assigns.pop()
-        for name, args in assigns.items():
+        for name, assign_nodes in assigns.items():
+            # Inference is costly: skip it for names assigned only once
+            if len(assign_nodes) <= 1:
+                continue
+            args = [
+                (assign_node, _type.pytype())
+                for assign_node in assign_nodes
+                if (_type := node_type(assign_node.value))
+            ]
             if len(args) <= 1:
                 continue
             orig_node, orig_type = args[0]
@@ -100,11 +108,7 @@ class MultipleTypesChecker(BaseChecker):
         # ignore NoneType
         if is_none(node):
             return
-        _type = node_type(node.value)
-        if _type:
-            self._assigns[-1].setdefault(target.as_string(), []).append(
-                (node, _type.pytype())
-            )
+        self._assigns[-1].setdefault(target.as_string(), []).append(node)
 
 
 def register(linter: PyLinter) -> None:
