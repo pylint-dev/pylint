@@ -14,3 +14,6 @@ unnecessary-negation:34:7:34:22:unnecessary_negation:"Consider changing ""not 2 
 unnecessary-negation:36:7:36:28:unnecessary_negation:"Consider changing ""not someint == 'test'"" to ""someint != 'test'""":UNDEFINED
 unnecessary-negation:38:7:38:27:unnecessary_negation:"Consider changing ""not someint is not 1"" to ""someint is 1""":UNDEFINED
 unnecessary-negation:40:7:40:32:unnecessary_negation:"Consider changing ""not someint not in [3, 4]"" to ""someint in [3, 4]""":UNDEFINED
+unnecessary-negation:93:7:93:31:grouped_operands:"Consider changing ""not (left or right) == 1"" to ""(left or right) != 1""":UNDEFINED
+unnecessary-negation:95:7:95:41:grouped_operands:"Consider changing ""not 2 == (left if left else right)"" to ""2 != (left if left else right)""":UNDEFINED
+unnecessary-negation:97:7:97:34:grouped_operands:"Consider changing ""not (left < right) == False"" to ""(left < right) != False""":UNDEFINED
