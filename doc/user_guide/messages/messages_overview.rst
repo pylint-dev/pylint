@@ -241,6 +241,7 @@ All messages in the warning category:
    warning/arguments-renamed
    warning/assert-on-string-literal
    warning/assert-on-tuple
+   warning/asyncio-dangling-task
    warning/attribute-defined-outside-init
    warning/bad-builtin
    warning/bad-chained-comparison

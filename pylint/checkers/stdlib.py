@@ -36,6 +36,7 @@ SUBPROCESS_RUN = "subprocess.run"
 OPEN_MODULE = {"_io", "pathlib", "pathlib._local"}
 PATHLIB_MODULE = {"pathlib", "pathlib._local"}
 DEBUG_BREAKPOINTS = ("builtins.breakpoint", "sys.breakpointhook", "pdb.set_trace")
+ASYNCIO_TASK_CREATORS = ("asyncio.tasks.create_task", "asyncio.tasks.ensure_future")
 LRU_CACHE = {
     "functools.lru_cache",  # Inferred for @lru_cache
     "functools._lru_cache_wrapper.wrapper",  # Inferred for @lru_cache() on >= Python 3.8
@@ -712,6 +713,16 @@ class StdlibChecker(DeprecatedMixin, BaseChecker):
                 ]
             },
         ),
+        "W1521": (
+            "Task created by '%s' is not stored and may be garbage collected before it is done",
+            "asyncio-dangling-task",
+            "The event loop only keeps weak references to tasks. A task created by "
+            "'asyncio.create_task' or 'asyncio.ensure_future' whose result is not "
+            "saved can disappear in the middle of its execution. Keep a reference to "
+            "the task, for example in a variable or a collection, or use an "
+            "'asyncio.TaskGroup'. See "
+            "https://docs.python.org/3/library/asyncio-task.html#asyncio.create_task",
+        ),
     }
 
     def __init__(self, linter: PyLinter) -> None:
@@ -797,6 +808,7 @@ class StdlibChecker(DeprecatedMixin, BaseChecker):
         "deprecated-class",
         "unspecified-encoding",
         "forgotten-debug-statement",
+        "asyncio-dangling-task",
     )
     def visit_call(self, node: nodes.Call) -> None:
         """Visit a Call node."""
@@ -829,6 +841,15 @@ class StdlibChecker(DeprecatedMixin, BaseChecker):
                     self._check_for_check_kw_in_run(node)
                 elif name in DEBUG_BREAKPOINTS:
                     self.add_message("forgotten-debug-statement", node=node)
+                elif name in ASYNCIO_TASK_CREATORS and isinstance(
+                    node.parent, nodes.Expr
+                ):
+                    self.add_message(
+                        "asyncio-dangling-task",
+                        node=node,
+                        args=node.func.as_string(),
+                        confidence=INFERENCE,
+                    )
             elif (
                 isinstance(inferred, astroid.BoundMethod)
                 and inferred.name == "get"

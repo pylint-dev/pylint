@@ -1171,6 +1171,12 @@ Stdlib checker Messages
   instance will never need to be garbage collected (singleton) it is
   recommended to refactor code to avoid this pattern or add a maxsize to the
   cache. The default value for maxsize is 128.
+:asyncio-dangling-task (W1521): *Task created by '%s' is not stored and may be garbage collected before it is done*
+  The event loop only keeps weak references to tasks. A task created by
+  'asyncio.create_task' or 'asyncio.ensure_future' whose result is not saved
+  can disappear in the middle of its execution. Keep a reference to the task,
+  for example in a variable or a collection, or use an 'asyncio.TaskGroup'. See
+  https://docs.python.org/3/library/asyncio-task.html#asyncio.create_task
 :deprecated-method (W4902): *Using deprecated method %s()*
   The method is marked as deprecated and will be removed in the future.
 :deprecated-argument (W4903): *Using deprecated argument %s of method %s()*
