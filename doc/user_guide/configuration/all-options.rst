@@ -1876,6 +1876,39 @@ Standard Checkers
    </details>
 
 
+.. _stdlib-options:
+
+``Stdlib`` **Checker**
+----------------------
+.. _check-inferred-path-arguments-option:
+
+--check-inferred-path-arguments
+"""""""""""""""""""""""""""""""
+*Check path arguments that are inferred to an absolute path, not only literal string constants. Inference is limited to names bound to a constant string.*
+
+**Default:**  ``False``
+
+
+
+.. raw:: html
+
+   <details>
+   <summary><a>Example configuration section</a></summary>
+
+**Note:** Only ``tool.pylint`` is required, the section title is not. These are the default values.
+
+.. code-block:: toml
+
+   [tool.pylint.stdlib]
+   check-inferred-path-arguments = false
+
+
+
+.. raw:: html
+
+   </details>
+
+
 .. _string-options:
 
 ``String`` **Checker**

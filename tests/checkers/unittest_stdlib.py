@@ -14,7 +14,8 @@ from astroid.context import InferenceContext
 from astroid.manager import AstroidManager
 
 from pylint.checkers import stdlib
-from pylint.testutils import CheckerTestCase
+from pylint.interfaces import HIGH, INFERENCE
+from pylint.testutils import CheckerTestCase, MessageTest
 
 _NodeNGT = type[nodes.NodeNG]
 
@@ -66,3 +67,89 @@ class TestStdlibChecker(CheckerTestCase):
             """)
             with self.assertNoMessages():
                 self.checker.visit_call(node)
+
+
+class TestPathJoinWithAbsolutePath(CheckerTestCase):
+    CHECKER_CLASS = stdlib.StdlibChecker
+    CONFIG = {"check_inferred_path_arguments": False}
+
+    def test_os_path_join_literal_absolute_path(self) -> None:
+        module = astroid.parse('import os\nos.path.join("x", "/foo")')
+        node = next(module.nodes_of_class(nodes.Call))
+        with self.assertAddsMessages(
+            MessageTest(
+                "path-join-with-absolute-path",
+                line=2,
+                node=node,
+                confidence=HIGH,
+            ),
+            ignore_position=True,
+        ):
+            self.checker.visit_call(node)
+
+    def test_os_path_join_first_argument_is_not_checked(self) -> None:
+        module = astroid.parse('import os\nos.path.join("/foo")')
+        node = next(module.nodes_of_class(nodes.Call))
+        with self.assertNoMessages():
+            self.checker.visit_call(node)
+
+    def test_inferred_path_ignored_by_default(self) -> None:
+        module = astroid.parse('import os\nPATH = "/foo"\nos.path.join("x", PATH)')
+        node = next(module.nodes_of_class(nodes.Call))
+        with self.assertNoMessages():
+            self.checker.visit_call(node)
+
+    def test_inferred_path_checked_when_option_enabled(self) -> None:
+        self.linter.config.check_inferred_path_arguments = True
+        module = astroid.parse('import os\nPATH = "/foo"\nos.path.join("x", PATH)')
+        node = next(module.nodes_of_class(nodes.Call))
+        with self.assertAddsMessages(
+            MessageTest(
+                "path-join-with-absolute-path",
+                line=3,
+                node=node,
+                confidence=INFERENCE,
+            ),
+            ignore_position=True,
+        ):
+            self.checker.visit_call(node)
+
+    def test_ambiguous_inferred_path_is_ignored(self) -> None:
+        self.linter.config.check_inferred_path_arguments = True
+        module = astroid.parse("""
+import os
+if condition:
+    PATH = "/foo"
+else:
+    PATH = "/bar"
+os.path.join("x", PATH)
+""")
+        node = next(module.nodes_of_class(nodes.Call))
+        with self.assertNoMessages():
+            self.checker.visit_call(node)
+
+    def test_pathlib_division_by_literal_absolute_path(self) -> None:
+        module = astroid.parse('from pathlib import Path\nPath("x") / "/foo"')
+        node = next(module.nodes_of_class(nodes.BinOp))
+        with self.assertAddsMessages(
+            MessageTest(
+                "path-join-with-absolute-path",
+                line=2,
+                node=node,
+                confidence=HIGH,
+            ),
+            ignore_position=True,
+        ):
+            self.checker.visit_binop(node)
+
+    def test_string_division_is_not_checked(self) -> None:
+        module = astroid.parse('from pathlib import Path\n"/foo" / Path("x")')
+        node = next(module.nodes_of_class(nodes.BinOp))
+        with self.assertNoMessages():
+            self.checker.visit_binop(node)
+
+    def test_other_operators_are_not_checked(self) -> None:
+        module = astroid.parse('from pathlib import Path\nPath("x") + "/foo"')
+        node = next(module.nodes_of_class(nodes.BinOp))
+        with self.assertNoMessages():
+            self.checker.visit_binop(node)
