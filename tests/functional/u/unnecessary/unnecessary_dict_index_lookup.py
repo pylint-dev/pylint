@@ -130,3 +130,27 @@ d = {'a': 1, 'b': 2, 'c': 3}
 for key, val in d.items():
     while d[key] > 0:
         d[key] -= 1
+
+
+def rebinding_the_iterated_dict(other):
+    """The iterated name is rebound in the loop, so the lookup reads another dict."""
+    mapping = {'a': 1, 'b': 2}
+    for dkey, dval in mapping.items():
+        mapping = other
+        print(dval, mapping[dkey])
+
+    mapping = {'a': 1, 'b': 2}
+    for pair in mapping.items():
+        print(pair[1], mapping[pair[0]])
+        mapping = other
+
+
+class Holder:
+    mapping = {'a': 1, 'b': 2}
+
+
+def rebinding_the_iterated_attribute():
+    holder = Holder()
+    for dkey, dval in holder.mapping.items():
+        holder.mapping = {'c': 3}
+        print(dval, holder.mapping[dkey])
