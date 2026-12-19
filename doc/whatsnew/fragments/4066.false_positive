@@ -1,0 +1,5 @@
+Fix a false positive for ``used-before-assignment`` when a method annotation or
+default argument refers to a global or builtin name shadowed by a later method
+or nested class.
+
+Closes #4066
