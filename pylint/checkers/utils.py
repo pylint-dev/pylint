@@ -2438,12 +2438,8 @@ def _calls_terminating_func(node: nodes.Call) -> bool:
     """
     if not isinstance(node.func, (nodes.Attribute, nodes.Name)):
         return False
-    try:
-        inferred_funcs = list(node.func.infer())
-    except (StopIteration, astroid.InferenceError):
-        return False
-
-    for inferred in inferred_funcs:
+    # 'infer_all' is cached: other checkers infer the same called function
+    for inferred in infer_all(node.func):
         if isinstance(inferred, nodes.ClassDef):
             # Instantiating a class never terminates, even if the class is
             # ``_sitebuiltins.Quitter`` (``exit``/``quit`` are instances of it).
