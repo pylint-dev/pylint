@@ -38,7 +38,7 @@ def test_lint_module_output_update_fail_before(
     lint_module_fixture: Callable[[str], tuple[Path, Path, LintModuleOutputUpdate]],
 ) -> None:
     """There is a fail before the output need to be updated."""
-    filename, expected_output_file, lmou = lint_module_fixture("foo")
+    filename, expected_output_file, lmou = lint_module_fixture("tutu")
     filename.write_text("", encoding="utf8")
     assert not expected_output_file.exists()
     with pytest.raises(AssertionError, match="1: disallowed-name"):
@@ -50,13 +50,13 @@ def test_lint_module_output_update_effective(
     lint_module_fixture: Callable[[str], tuple[Path, Path, LintModuleOutputUpdate]],
 ) -> None:
     """The file is updated following a successful tests with wrong output."""
-    filename, expected_output_file, lmou = lint_module_fixture("foo")
+    filename, expected_output_file, lmou = lint_module_fixture("tutu")
     filename.write_text("# [disallowed-name]\n", encoding="utf8")
     lmou.runTest()
     assert (expected_output_file).exists()
     assert (
         expected_output_file.read_text(encoding="utf8")
-        == 'disallowed-name:1:0:None:None::"Disallowed name ""foo""":HIGH\n'
+        == 'disallowed-name:1:0:None:None::"Disallowed name ""tutu""":HIGH\n'
     )
 
 
