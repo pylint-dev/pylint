@@ -2,9 +2,7 @@
 # For details: https://github.com/pylint-dev/pylint/blob/main/LICENSE
 # Copyright (c) https://github.com/pylint-dev/pylint/blob/main/CONTRIBUTORS.txt
 
-"""Checker for features used that are not supported by all python versions
-indicated by the py-version setting.
-"""
+"""Checker for code that disagrees with the py-version setting."""
 
 from __future__ import annotations
 
@@ -14,6 +12,7 @@ from astroid import nodes
 
 from pylint.checkers import BaseChecker
 from pylint.checkers.utils import (
+    REVERSED_COMPS,
     is_module_member,
     only_required_for_messages,
 )
@@ -23,10 +22,66 @@ if TYPE_CHECKING:
     from pylint.lint import PyLinter
 
 
+def _oldest_supported_value(
+    node: nodes.NodeNG, py_version: tuple[int, ...]
+) -> int | tuple[int, ...] | None:
+    """Return the value of node at py-version, if node is ``sys.version_info``."""
+    if is_module_member(node, "sys.version_info"):
+        return py_version
+    if isinstance(node, nodes.Attribute) and is_module_member(
+        node.expr, "sys.version_info"
+    ):
+        return py_version[0] if node.attrname == "major" else None
+    if not (
+        isinstance(node, nodes.Subscript)
+        and is_module_member(node.value, "sys.version_info")
+    ):
+        return None
+    index = node.slice
+    if isinstance(index, nodes.Const):
+        return py_version[0] if index.value == 0 else None
+    if not isinstance(index, nodes.Slice) or index.step is not None:
+        return None
+    if index.lower is not None and not (
+        isinstance(index.lower, nodes.Const) and index.lower.value == 0
+    ):
+        return None
+    if index.upper is None:
+        return py_version
+    if isinstance(index.upper, nodes.Const) and isinstance(index.upper.value, int):
+        return py_version[: index.upper.value]
+    return None
+
+
+def _version_constant(node: nodes.NodeNG) -> int | tuple[int, ...] | None:
+    """Return the integer or integer tuple literal that node is, if any."""
+    if isinstance(node, nodes.Const):
+        return node.value if isinstance(node.value, int) else None
+    if not isinstance(node, nodes.Tuple) or not node.elts:
+        return None
+    values = []
+    for element in node.elts:
+        if not isinstance(element, nodes.Const) or not isinstance(element.value, int):
+            return None
+        values.append(element.value)
+    return tuple(values)
+
+
+def _constant_comparison_result(
+    operator: str, oldest: tuple[int, ...], constant: tuple[int, ...]
+) -> str | None:
+    """Return the outcome shared by every supported interpreter, if any."""
+    if operator in {">=", "<"}:
+        decided = oldest >= constant
+    else:
+        decided = oldest > constant
+    if not decided:
+        return None
+    return "True" if operator in {">=", ">", "!="} else "False"
+
+
 class UnsupportedVersionChecker(BaseChecker):
-    """Checker for features that are not supported by all python versions
-    indicated by the py-version setting.
-    """
+    """Checker for code that disagrees with the py-version setting."""
 
     name = "unsupported_version"
     msgs = {
@@ -78,16 +133,62 @@ class UnsupportedVersionChecker(BaseChecker):
             "Used when the py-version set by the user is lower than 3.15 and pylint encounters "
             "the ``lazy`` import added by PEP 810.",
         ),
+        "W2609": (
+            "'%s' is always %s for the Python versions supported by py-version (%s)",
+            "useless-version-check",
+            "Emitted when a ``sys.version_info`` comparison can only have one outcome "
+            "for the interpreters allowed by the py-version setting, so the branch it "
+            "guards is dead code.",
+        ),
     }
 
     def open(self) -> None:
         """Initialize visit variables and statistics."""
         py_version = self.linter.config.py_version
+        self._py_version = py_version
+        self._py_version_string = ".".join(str(part) for part in py_version)
         self._py36_plus = py_version >= (3, 6)
         self._py38_plus = py_version >= (3, 8)
         self._py311_plus = py_version >= (3, 11)
         self._py312_plus = py_version >= (3, 12)
         self._py315_plus = py_version >= (3, 15)
+
+    @only_required_for_messages("useless-version-check")
+    def visit_compare(self, node: nodes.Compare) -> None:
+        """Check ``sys.version_info`` comparisons that py-version already decides."""
+        if len(node.ops) != 1:
+            return
+        operator, right = node.ops[0]
+        if operator not in REVERSED_COMPS:
+            return
+
+        value = _oldest_supported_value(node.left, self._py_version)
+        constant = _version_constant(right)
+        if value is None or constant is None:
+            # I.e. ``(3, 8) <= sys.version_info``
+            value = _oldest_supported_value(right, self._py_version)
+            constant = _version_constant(node.left)
+            operator = REVERSED_COMPS[operator]
+
+        match value, constant:
+            case (tuple() as oldest, tuple() as expected):
+                # py-version omits the parts it does not constrain: 3.10 means 3.10.0
+                oldest += (0,) * (len(expected) - len(oldest))
+            case (int() as oldest_int, int() as expected_int):
+                oldest, expected = (oldest_int,), (expected_int,)
+            case _:
+                # Not a version comparison, or a tuple compared with an int (TypeError)
+                return
+
+        result = _constant_comparison_result(operator, oldest, expected)
+        if result is None:
+            return
+        self.add_message(
+            "useless-version-check",
+            node=node,
+            args=(node.as_string(), result, self._py_version_string),
+            confidence=HIGH,
+        )
 
     @only_required_for_messages("using-f-string-in-unsupported-version")
     def visit_joinedstr(self, node: nodes.JoinedStr) -> None:
