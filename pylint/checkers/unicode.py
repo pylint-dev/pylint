@@ -215,6 +215,63 @@ def _normalize_codec_name(codec: str) -> str:
     return UTF_NAME_REGEX_COMPILED.sub(r"utf-\1\2", codec).lower()
 
 
+# PEP 263 encoding declaration, see
+# https://peps.python.org/pep-0263/#defining-the-encoding
+PEP263_COOKIE_REGEX_COMPILED = re.compile(
+    rb"^[ \t\f]*#.*?coding[:=][ \t]*([-_.a-zA-Z0-9]+)"
+)
+
+# A coding declaration on the second line is only honored when the first line is
+# blank or a comment, mirroring ``tokenize.detect_encoding``.
+FIRST_LINE_ALLOWS_COOKIE_REGEX_COMPILED = re.compile(rb"^[ \t\f]*(?:[#\r\n]|$)")
+
+
+def _match_encoding_declaration(line: bytes) -> str | None:
+    """Return the normalized codec of a PEP 263 cookie in ``line``, if any."""
+    match = PEP263_COOKIE_REGEX_COMPILED.match(line)
+    if match is None:
+        return None
+    declared = match.group(1).decode("ascii")
+    try:
+        codec = codecs.lookup(declared).name
+    except LookupError:
+        # An unknown codec is already reported as a syntax error by Python;
+        # return the name as declared so that it is not treated as UTF-8.
+        codec = declared
+    return _normalize_codec_name(codec)
+
+
+def _find_encoding_declaration(stream: io.BytesIO) -> tuple[str, int] | None:
+    """Find a PEP 263 encoding declaration in the first two lines of a stream.
+
+    Only the first two lines can contain a coding declaration, and the second
+    line is only considered when the first one is blank or a comment, see
+    https://peps.python.org/pep-0263/#defining-the-encoding
+
+    Args:
+        stream: The byte stream to analyse
+
+    Returns:
+        A tuple consisting of the normalized codec name and the 1-based line
+        number in which the declaration was found, or None if there is none.
+    """
+    first_line = stream.readline()
+    if not first_line:
+        return None
+    codec = _match_encoding_declaration(first_line)
+    if codec is not None:
+        return codec, 1
+    if FIRST_LINE_ALLOWS_COOKIE_REGEX_COMPILED.match(first_line) is None:
+        return None
+    second_line = stream.readline()
+    if not second_line:
+        return None
+    codec = _match_encoding_declaration(second_line)
+    if codec is not None:
+        return codec, 2
+    return None
+
+
 def _remove_bom(encoded: bytes, encoding: str) -> bytes:
     """Remove the bom if given from a line."""
     if encoding not in UNICODE_BOMS:
@@ -360,6 +417,18 @@ class UnicodeChecker(checkers.BaseRawFileChecker):
             (
                 "PEP8 recommends UTF-8 default encoding for Python files. See "
                 "https://peps.python.org/pep-0008/#source-file-encoding"
+            ),
+        ),
+        "C2504": (
+            "Unnecessary UTF-8 encoding declaration",
+            "unnecessary-encoding-declaration",
+            (
+                "Python 3 reads source files as UTF-8 by default "
+                "(PEP 3120), so a UTF-8 coding declaration is redundant and can "
+                "be removed. Declarations of other encodings are reported by "
+                "'bad-file-encoding' instead. See "
+                "https://peps.python.org/pep-3120/ and "
+                "https://peps.python.org/pep-0263/"
             ),
         ),
         **{
@@ -519,11 +588,31 @@ class UnicodeChecker(checkers.BaseRawFileChecker):
                 # as we mark the complete line anyway
                 break
 
+    def _check_encoding_declaration(self, stream: io.BytesIO) -> None:
+        """Report an unnecessary UTF-8 encoding declaration."""
+        declaration = _find_encoding_declaration(stream)
+        if declaration is None or declaration[0] != "utf-8":
+            return
+        line = declaration[1]
+        self.add_message(
+            "unnecessary-encoding-declaration",
+            # Currently Nodes will lead to crashes of pylint
+            # node=node,
+            line=line,
+            end_lineno=line,
+            confidence=pylint.interfaces.HIGH,
+            col_offset=None,
+            end_col_offset=None,
+        )
+
     def process_module(self, node: nodes.Module) -> None:
         """Perform the actual check by checking module stream."""
         with node.stream() as stream:
             codec, codec_line = self._determine_codec(stream)
             self._check_codec(codec, codec_line)
+
+            stream.seek(0)
+            self._check_encoding_declaration(stream)
 
             stream.seek(0)
 

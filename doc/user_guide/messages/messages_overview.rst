@@ -556,6 +556,7 @@ All messages in the convention category:
    convention/unidiomatic-typecheck
    convention/unnecessary-direct-lambda-call
    convention/unnecessary-dunder-call
+   convention/unnecessary-encoding-declaration
    convention/unnecessary-lambda-assignment
    convention/unnecessary-negation
    convention/use-implicit-booleaness-not-comparison

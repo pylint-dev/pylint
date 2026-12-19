@@ -1432,6 +1432,11 @@ Unicode Checker checker Messages
 :bad-file-encoding (C2503): *PEP8 recommends UTF-8 as encoding for Python files*
   PEP8 recommends UTF-8 default encoding for Python files. See
   https://peps.python.org/pep-0008/#source-file-encoding
+:unnecessary-encoding-declaration (C2504): *Unnecessary UTF-8 encoding declaration*
+  Python 3 reads source files as UTF-8 by default (PEP 3120), so a UTF-8 coding
+  declaration is redundant and can be removed. Declarations of other encodings
+  are reported by 'bad-file-encoding' instead. See
+  https://peps.python.org/pep-3120/ and https://peps.python.org/pep-0263/
 
 
 .. _unnecessary-dunder-call-checker:
