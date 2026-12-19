@@ -274,6 +274,14 @@ class BasicErrorChecker(_BasicChecker):
             "inside a finally clause. This will raise a SyntaxWarning "
             "starting in Python 3.14.",
         ),
+        "W0138": (
+            "Name %r is used in annotation prior to global declaration",
+            "used-global-in-annotation",
+            "Emitted when a name declared with ``global`` inside a function "
+            "is used prior to that declaration in an annotation. Although "
+            "valid Python, modifying a type alias via ``global`` can confuse "
+            "type checkers and readers.",
+        ),
     }
 
     @utils.only_required_for_messages("function-redefined")
@@ -336,6 +344,7 @@ class BasicErrorChecker(_BasicChecker):
         "duplicate-argument-name",
         "nonlocal-and-global",
         "used-prior-global-declaration",
+        "used-global-in-annotation",
     )
     def visit_functiondef(self, node: nodes.FunctionDef) -> None:
         # Collect the function's own global and nonlocal statements in one walk,
@@ -407,9 +416,17 @@ class BasicErrorChecker(_BasicChecker):
 
             global_lineno = corresponding_global.fromlineno
             if global_lineno and global_lineno > node_name.fromlineno:
-                self.add_message(
-                    "used-prior-global-declaration", node=node_name, args=(name,)
-                )
+                if (
+                    utils.is_node_in_type_annotation_context(node_name)
+                    or utils.is_node_in_pep695_type_context(node_name) is not None
+                ):
+                    self.add_message(
+                        "used-global-in-annotation", node=node_name, args=(name,)
+                    )
+                else:
+                    self.add_message(
+                        "used-prior-global-declaration", node=node_name, args=(name,)
+                    )
 
     def _check_nonlocal_and_global(
         self,
