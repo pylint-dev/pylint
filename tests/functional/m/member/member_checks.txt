@@ -22,3 +22,5 @@ no-member:252:10:252:40:check_mangled_members:Instance of 'Child' has no '_Child
 no-member:255:10:255:35:check_mangled_members:Instance of 'Child' has no '_Parent__external' member:INFERENCE
 no-member:269:10:269:22:check_unmangled_members:Class '___' has no '___value' member; maybe '__value'?:INFERENCE
 no-member:284:10:284:44:check_mangled_slots:Class 'SlotHolder' has no '_SlotHolder__slot_value' member:INFERENCE
+no-member:289:14:289:35:Derived.check_private_member:Instance of 'Derived' has no '__instance_value' member:INFERENCE
+no-member:294:14:294:31:Derived.check_private_class_member:Class 'Derived' has no '__class_value' member:INFERENCE
