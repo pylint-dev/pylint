@@ -12,3 +12,7 @@ singleton-comparison:18:7:18:16::Comparison 'x == True' should be 'x is True' if
 singleton-comparison:19:7:19:17::Comparison 'x != False' should be 'x is not False' if checking for the singleton value False, or 'x' if testing for truthiness:UNDEFINED
 singleton-comparison:20:3:20:12::Comparison 'x == True' should be 'x is True' if checking for the singleton value True, or 'x' if testing for truthiness:UNDEFINED
 singleton-comparison:22:9:22:18::Comparison 'x == True' should be 'x is True' if checking for the singleton value True, or 'x' if testing for truthiness:UNDEFINED
+singleton-comparison:26:3:26:19::Comparison '(a or b) == None' should be '(a or b) is None':UNDEFINED
+singleton-comparison:29:3:29:20::Comparison '(c or d) == False' should be '(c or d) is False' if checking for the singleton value False, or 'not (c or d)' if testing for falsiness:UNDEFINED
+singleton-comparison:31:3:31:19::Comparison '(not c) == False' should be '(not c) is False' if checking for the singleton value False, or 'not (not c)' if testing for falsiness:UNDEFINED
+singleton-comparison:33:3:33:26::Comparison '(c if d else a) == None' should be '(c if d else a) is None':UNDEFINED

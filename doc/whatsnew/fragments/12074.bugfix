@@ -1,0 +1,3 @@
+Fix suggestions for ``singleton-comparison`` and ``use-implicit-booleaness-not-comparison-to-zero`` / ``-to-string`` so that parentheses around operands such as ``or``, ``and``, ``not`` and conditional expressions are preserved.
+
+Closes #12074

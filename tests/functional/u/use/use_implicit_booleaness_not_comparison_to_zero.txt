@@ -26,3 +26,6 @@ use-implicit-booleaness-not-comparison-to-zero:116:5:116:11:test_not_in_boolean_
 use-implicit-booleaness-not-comparison-to-zero:118:12:118:18:test_not_in_boolean_context.<lambda>:"""X != 0"" can be simplified to ""bool(X)"", if it is strictly an int, as 0 is falsey":HIGH
 use-implicit-booleaness-not-comparison-to-zero:120:25:120:31:test_not_in_boolean_context:"""X != 0"" can be simplified to ""bool(X)"", if it is strictly an int, as 0 is falsey":HIGH
 use-implicit-booleaness-not-comparison-to-zero:122:11:122:17:test_not_in_boolean_context:"""X != 0"" can be simplified to ""bool(X)"", if it is strictly an int, as 0 is falsey":HIGH
+use-implicit-booleaness-not-comparison-to-zero:126:3:126:16::"""a or b == 0"" can be simplified to ""not (a or b)"", if it is strictly an int, as 0 is falsey":HIGH
+use-implicit-booleaness-not-comparison-to-zero:128:3:128:15::"""not a == 0"" can be simplified to ""not (not a)"", if it is strictly an int, as 0 is falsey":HIGH
+use-implicit-booleaness-not-comparison-to-zero:130:3:130:23::"""a if b else 0 == 0"" can be simplified to ""not (a if b else 0)"", if it is strictly an int, as 0 is falsey":HIGH

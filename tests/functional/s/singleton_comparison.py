@@ -20,3 +20,15 @@ assert x != False  # [singleton-comparison]
 if x == True:  # [singleton-comparison]
     pass
 z = bool(x == True)  # [singleton-comparison]
+
+# Parentheses must be retained in suggestions for operands with lower precedence.
+a, b = 1, None
+if (a or b) == None:  # [singleton-comparison]
+    pass
+c, d = 1, 1
+if (c or d) == False:  # [singleton-comparison]
+    pass
+if (not c) == False:  # [singleton-comparison]
+    pass
+if (c if d else a) == None:  # [singleton-comparison]
+    pass
