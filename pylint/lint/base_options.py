@@ -83,6 +83,17 @@ def _make_linter_options(linter: PyLinter) -> Options:
             },
         ),
         (
+            "cache-dir",
+            {
+                "default": "",
+                "type": "path",
+                "metavar": "<path>",
+                "help": "Directory where pylint stores persistent data, such as the "
+                "statistics it compares between runs and the crash report templates. "
+                "Takes precedence over the PYLINTHOME environment variable.",
+            },
+        ),
+        (
             "load-plugins",
             {
                 "type": "csv",

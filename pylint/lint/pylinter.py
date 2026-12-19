@@ -873,7 +873,10 @@ class PyLinter(
                 )
             except astroid.AstroidBuildingError as ex:
                 template_path = prepare_crash_report(
-                    ex, fileitem.filepath, self.crash_file_path
+                    ex,
+                    fileitem.filepath,
+                    self.crash_file_path,
+                    self.config.cache_dir,
                 )
                 msg = get_fatal_error_message(fileitem.filepath, template_path)
                 self.add_message(
@@ -911,7 +914,10 @@ class PyLinter(
                 self.stats.modules_names.add(fileitem.filepath)
             except Exception as ex:  # pylint: disable=broad-except
                 template_path = prepare_crash_report(
-                    ex, fileitem.filepath, self.crash_file_path
+                    ex,
+                    fileitem.filepath,
+                    self.crash_file_path,
+                    self.config.cache_dir,
                 )
                 msg = get_fatal_error_message(fileitem.filepath, template_path)
                 if isinstance(ex, astroid.AstroidError):
@@ -1256,7 +1262,9 @@ class PyLinter(
         self.reporter.display_messages(report_nodes.Section())
         if not self.file_state._is_base_filestate:
             # load previous results if any
-            previous_stats = load_results(self.file_state.base_name)
+            previous_stats = load_results(
+                self.file_state.base_name, self.config.cache_dir
+            )
             self.reporter.on_close(self.stats, previous_stats)
             if self.config.reports:
                 self.reporter.display_reports(
@@ -1266,7 +1274,9 @@ class PyLinter(
             score_value = self._report_evaluation(verbose)
             # save results if persistent run
             if self.config.persistent:
-                save_results(self.stats, self.file_state.base_name)
+                save_results(
+                    self.stats, self.file_state.base_name, self.config.cache_dir
+                )
         else:
             self.reporter.on_close(self.stats, LinterStats())
             score_value = None
@@ -1277,7 +1287,7 @@ class PyLinter(
         # check with at least a statement (usually 0 when there is a
         # syntax error preventing pylint from further processing)
         note: float | None = None
-        previous_stats = load_results(self.file_state.base_name)
+        previous_stats = load_results(self.file_state.base_name, self.config.cache_dir)
         if self.stats.statement == 0:
             return note
 
