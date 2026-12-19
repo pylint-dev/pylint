@@ -89,8 +89,12 @@ class ConsiderUsingAnyOrAllChecker(BaseChecker):
         if not returns_bool(if_children[1]):
             return False
 
-        # Check for terminating boolean return right after the loop
-        return returns_bool(node_after_loop)
+        # Check for terminating boolean return right after the loop, it must
+        # differ from the boolean returned inside the loop
+        return (
+            returns_bool(node_after_loop)
+            and if_children[1].value.value is not node_after_loop.value.value
+        )
 
     @staticmethod
     def _assigned_reassigned_returned(
