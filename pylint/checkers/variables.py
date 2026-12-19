@@ -3468,7 +3468,11 @@ class VariablesChecker(BaseChecker):
         if isinstance(inferred.parent, nodes.Return):
             func = inferred.parent.frame()
             if isinstance(func, (nodes.FunctionDef, nodes.AsyncFunctionDef)):
-                returns = [ret for ret in func.nodes_of_class(nodes.Return) if ret.frame() is func]
+                returns = [
+                    ret
+                    for ret in func.nodes_of_class(nodes.Return)
+                    if ret.frame() is func
+                ]
                 if len(returns) > 1:
                     return
         # Attempt to check unpacking is properly balanced
