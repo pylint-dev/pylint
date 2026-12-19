@@ -3464,7 +3464,9 @@ class VariablesChecker(BaseChecker):
 
         # A function with several return statements can return sequences of
         # different lengths, so the length of the one we inferred says nothing
-        # about the value the call actually produced.
+        # about the value the call actually produced. This is deliberately
+        # conservative: were every return to produce the same length, a genuine
+        # unbalanced unpacking would go unreported.
         if isinstance(inferred.parent, nodes.Return):
             func = inferred.parent.frame()
             if isinstance(func, (nodes.FunctionDef, nodes.AsyncFunctionDef)):
