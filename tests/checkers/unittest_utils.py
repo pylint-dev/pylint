@@ -1047,6 +1047,26 @@ def test_is_terminating_func_inside_lambda_default_arg() -> None:
     assert utils.is_terminating_func(call_node) is True
 
 
+def test_is_terminating_func_in_match_case_guard() -> None:
+    match_node = astroid.extract_node("""
+    import sys
+    match x:  #@
+        case 1 if sys.exit(1):
+            pass
+    """)
+    assert utils.is_terminating_func(match_node.cases[0].guard) is False
+
+
+def test_is_conditionally_executed_in_match_case_pattern() -> None:
+    """The pattern of a case is not a guard."""
+    match_node = astroid.extract_node("""
+    match x:  #@
+        case Color.RED:
+            pass
+    """)
+    assert utils._is_conditionally_executed(match_node.cases[0].pattern.value) is False
+
+
 def test_safe_mro_returns_the_ancestors_of_a_usable_class() -> None:
     """A class whose bases resolve gets its real MRO back."""
     node = astroid.extract_node("""
