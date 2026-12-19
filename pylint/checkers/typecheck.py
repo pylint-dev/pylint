@@ -569,6 +569,55 @@ def _emit_no_member(
     return True
 
 
+def _has_annotations_before_py310(
+    owner: SuccessfulInferenceResult,
+    attr_nodes: list[InferenceResult],
+) -> bool:
+    """Return whether ``owner`` may have ``__annotations__`` on Python < 3.10.
+
+    Astroid adds a synthetic ``Unknown`` ``__annotations__`` local to every
+    ``ClassDef``, even though classes without annotations only gained an
+    implicit ``__annotations__`` dict in Python 3.10.
+    """
+    if not isinstance(owner, (nodes.ClassDef, astroid.Instance)):
+        return True
+    if any(
+        not isinstance(attr_node, (nodes.Unknown, util.UninferableBase))
+        for attr_node in attr_nodes
+    ):
+        return True
+    cls = owner._proxied if isinstance(owner, astroid.Instance) else owner
+    if not isinstance(cls, nodes.ClassDef):
+        return True
+    try:
+        mro = cls.mro()
+    except astroid.MroError:
+        return True
+    for base in mro:
+        if (
+            base.decorators
+            or base.is_dataclass
+            or base.root().name == "__astroid_synthetic"
+            or base.qname() in {"typing.TypedDict", "typing_extensions.TypedDict"}
+            or not has_known_bases(base)
+        ):
+            return True
+        try:
+            metaclass = base.metaclass()
+        except astroid.InferenceError:
+            return True
+        if metaclass is not None and metaclass.qname() != "builtins.type":
+            return True
+        if any(
+            isinstance(ann.target, nodes.AssignName)
+            for ann in base.nodes_of_class(
+                nodes.AnnAssign, skip_klass=(nodes.ClassDef, nodes.FunctionDef)
+            )
+        ):
+            return True
+    return False
+
+
 def _get_all_attribute_assignments(
     node: nodes.FunctionDef, name: str | None = None
 ) -> set[str]:
@@ -1284,6 +1333,23 @@ accessed. Python regular expressions are accepted.",
                 missingattr.add((owner, name))
                 continue
             else:
+                if (
+                    node.attrname == "__annotations__"
+                    and not self._py310_plus
+                    and not _has_annotations_before_py310(owner, attr_nodes)
+                ):
+                    if _emit_no_member(
+                        node,
+                        owner,
+                        name,
+                        self._mixin_class_rgx,
+                        ignored_mixins=(
+                            "no-member" in self.linter.config.ignored_checks_for_mixins
+                        ),
+                        ignored_none=self.linter.config.ignore_none,
+                    ):
+                        missingattr.add((owner, name))
+                    continue
                 for attr_node in attr_nodes:
                     attr_parent = attr_node.parent
                     # Skip augmented assignments
