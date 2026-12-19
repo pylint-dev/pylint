@@ -1,0 +1,4 @@
+``deprecated-attribute`` no longer infers the object of every attribute access:
+it only does so when the attribute has the name of a deprecated attribute.
+
+Refs #11823
