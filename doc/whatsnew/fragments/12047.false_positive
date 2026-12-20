@@ -1,3 +1,0 @@
-``consider-using-any-or-all`` no longer suggests ``any()`` or ``not any()`` for a loop that returns the same boolean inside the loop and after it.
-
-Closes #12047
