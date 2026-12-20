@@ -2433,11 +2433,28 @@ accessed. Python regular expressions are accepted.",
     def visit_await(self, node: nodes.Await) -> None:
         self._check_await_outside_coroutine(node)
 
-    def _check_await_outside_coroutine(self, node: nodes.Await) -> None:
+    @only_required_for_messages("await-outside-async")
+    def visit_comprehension(self, node: nodes.Comprehension) -> None:
+        if not getattr(node, "is_async", False):
+            return
+        # An asynchronous generator expression is valid in a synchronous
+        # function: it only awaits when it is iterated.
+        if isinstance(node.parent, nodes.GeneratorExp):
+            return
+        self._check_await_outside_coroutine(node)
+
+    def _check_await_outside_coroutine(
+        self, node: nodes.Await | nodes.Comprehension
+    ) -> None:
         node_scope = node.scope()
         while not isinstance(node_scope, nodes.Module):
             match node_scope:
                 case nodes.AsyncFunctionDef():
+                    return
+                case nodes.GeneratorExp():
+                    # An await inside a generator expression makes it an
+                    # asynchronous generator, which is allowed in a
+                    # synchronous function.
                     return
                 case nodes.FunctionDef() | nodes.Lambda():
                     break
