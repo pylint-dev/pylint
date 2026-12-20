@@ -287,3 +287,64 @@ def returns_false_in_and_after_loop(items):
         if x > 1:
             return False
     return False
+
+def reset_in_else(split_lines, max_chars):
+    """Returns whether the last line is long, any() is not equivalent"""
+    found = False
+    for line in split_lines:
+        if len(line) > max_chars:  # pylint: disable=simplifiable-if-statement
+            found = True
+        else:
+            found = False
+    return found
+
+def flag_assigned_twice(split_lines, max_chars):
+    """Always returns False"""
+    found = False
+    for line in split_lines:
+        if len(line) > max_chars:
+            found = True
+            found = False
+    return found
+
+def for_else_clause(split_lines, max_chars):
+    """The else clause of the loop would be lost"""
+    found = False
+    for line in split_lines:
+        if len(line) > max_chars:
+            found = True
+    else:  # pylint: disable=useless-else-on-loop
+        print("Checked every line")
+    return found
+
+def for_else_clause_with_return(split_lines, max_chars):
+    """The else clause of the loop would be lost"""
+    for line in split_lines:
+        if len(line) > max_chars:
+            return True
+    else:  # pylint: disable=useless-else-on-loop
+        print("Checked every line")
+    return False
+
+def side_effect_in_if(split_lines, max_chars):
+    """The print would be lost"""
+    found = False
+    for line in split_lines:
+        if len(line) > max_chars:
+            found = True
+            print(line)
+    return found
+
+def nested_if(split_lines, max_chars):
+    for line in split_lines:
+        if len(line) > max_chars:
+            if line.startswith("#"):
+                return True
+    return False
+
+def flag_is_an_attribute(holder, split_lines, max_chars):
+    holder.found = False
+    for line in split_lines:
+        if len(line) > max_chars:
+            holder.found = True
+    return holder.found
