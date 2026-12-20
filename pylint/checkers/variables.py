@@ -1816,7 +1816,11 @@ class VariablesChecker(BaseChecker):
                         continue
 
                 line = definition.fromlineno
-                if not self._is_name_ignored(stmt, name):
+                # A dummy name can still shadow an imported name,
+                # like ``_`` imported from ``gettext``.
+                if not self._is_name_ignored(stmt, name) or isinstance(
+                    definition, (nodes.Import, nodes.ImportFrom)
+                ):
                     self.add_message(
                         "redefined-outer-name", args=(name, line), node=stmt
                     )

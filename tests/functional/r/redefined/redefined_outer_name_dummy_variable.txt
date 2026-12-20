@@ -1,0 +1,3 @@
+redefined-outer-name:17:11:17:12:translate:Redefining name '_' from outer scope (line 7):UNDEFINED
+redefined-outer-name:21:13:21:14:callback:Redefining name '_' from outer scope (line 7):UNDEFINED
+redefined-outer-name:29:8:29:13:MyClass.method:Redefining name '_math' from outer scope (line 6):UNDEFINED
