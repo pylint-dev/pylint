@@ -32,6 +32,9 @@ MINIMAL_FILE = HERE.parent / "input" / "benchmark_minimal_file.py"
 PANDAS_SCRIPT = HERE.parent / "input" / "benchmark_pandas_script.py"
 DUPLICATE_CODE_DATA = HERE.parent / "regrtest_data" / "duplicate_code"
 CYCLIC_IMPORT_PACKAGE = HERE.parent / "input" / "func_w0401_package"
+FUNCTIONAL_DIR = HERE.parent / "functional"
+# The functional tests of the last minor release, see 'functional_tests' below.
+FROZEN_FUNCTIONAL_TESTS = HERE / "frozen_functional_tests.json"
 
 
 def _codspeed_enabled(config: pytest.Config) -> bool:
@@ -67,6 +70,25 @@ def black(request: pytest.FixtureRequest) -> PackageToLint:
 @pytest.fixture(scope="session")
 def astropy(request: pytest.FixtureRequest) -> PackageToLint:
     return _primer_package("astropy", request.config)
+
+
+@pytest.fixture(scope="session")
+def functional_tests(request: pytest.FixtureRequest) -> Path:
+    """The directory of functional tests that the 'one checker' benchmarks check.
+
+    With CodSpeed, the tests of the last minor release, cloned at a pinned
+    commit: a pull request that adds a functional test would otherwise make
+    the checkers it exercises look slower. The release of a minor version
+    moves the pin along with the primer ones, see 'update_primer_commits.py':
+    CodSpeed shows the new baseline on the release's pull request.
+    Without CodSpeed, the tests of this checkout, to run offline.
+    """
+    if not _codspeed_enabled(request.config):
+        return FUNCTIONAL_DIR
+    packages = json.loads(FROZEN_FUNCTIONAL_TESTS.read_text(encoding="utf8"))
+    pylint = PackageToLint(**packages["pylint"])
+    pylint.lazy_clone()
+    return Path(pylint.paths_to_lint[0])
 
 
 @pytest.fixture(scope="session")
