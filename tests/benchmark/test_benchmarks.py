@@ -47,7 +47,6 @@ if TYPE_CHECKING:
     from pylint.utils.ast_walker import AstCallback
 
 ALL_CHECKS = ["--enable=all", "--enable-all-extensions"]
-FUNCTIONAL_DIR = Path(__file__).parent.parent / "functional"
 
 
 class NoWorkChecker(BaseRawFileChecker):
@@ -162,9 +161,6 @@ def test_bench_cyclic_import(
 # configuration: ByIdManagedMessagesChecker reports what the linter found while
 # reading the pragmas, and UnsupportedVersionChecker needs a 'py-version' older
 # than the interpreter.
-# Left out: 'with _ as type.foo' gives an attribute to the builtin 'type' for
-# every file parsed after it, and makes DocstringParameterChecker crash.
-ONE_CHECKER_SKIPPED_FILE = FUNCTIONAL_DIR / "n" / "not_callable_inference_error.py"
 ONE_CHECKER_NAMES = (
     "AsyncChecker",
     "BadBuiltinChecker",
@@ -244,7 +240,9 @@ class ParsedFile(NamedTuple):
 
 
 @pytest.fixture(scope="module", name="parsed_files")
-def fixture_parsed_files() -> Iterator[tuple[PyLinter, list[ParsedFile]]]:
+def fixture_parsed_files(
+    functional_tests: Path,
+) -> Iterator[tuple[PyLinter, list[ParsedFile]]]:
     """A linter with every checker, and the functional tests parsed with it.
 
     Parsed once for all the benchmarks: under CodSpeed everything runs 10 to
@@ -262,11 +260,9 @@ def fixture_parsed_files() -> Iterator[tuple[PyLinter, list[ParsedFile]]]:
     linter.load_plugin_configuration()
     linter.disable("all")
     files = []
-    for source in sorted(FUNCTIONAL_DIR.rglob("*.py")):
-        if source == ONE_CHECKER_SKIPPED_FILE:
-            continue
+    for source in sorted(functional_tests.rglob("*.py")):
         path = str(source)
-        name = ".".join(source.relative_to(FUNCTIONAL_DIR).with_suffix("").parts)
+        name = ".".join(source.relative_to(functional_tests).with_suffix("").parts)
         linter.set_current_module(name, path)
         tree = linter.get_ast(path, name)
         if tree is None:
