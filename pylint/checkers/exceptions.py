@@ -25,6 +25,25 @@ if TYPE_CHECKING:
     from pylint.lint import PyLinter
 
 
+def _raises_shared_subclass(
+    node: nodes.Try, first: list[InferenceResult], later: InferenceResult | None
+) -> bool:
+    """Check whether both handlers match an exception raised in the try body."""
+    for statement in node.body:
+        if not isinstance(statement, nodes.Raise) or statement.exc is None:
+            continue
+        raised = utils.safe_infer(statement.exc)
+        if isinstance(raised, bases.Instance):
+            raised = raised._proxied
+        if isinstance(raised, nodes.ClassDef):
+            ancestors = set(raised.ancestors())
+            if later in ancestors and any(
+                utils.safe_infer(exc) in ancestors for exc in first
+            ):
+                return True
+    return False
+
+
 def _builtin_exceptions() -> set[str]:
     def predicate(obj: Any) -> bool:
         return isinstance(obj, type) and issubclass(obj, BaseException)
@@ -524,6 +543,8 @@ class ExceptionsChecker(checkers.BaseChecker):
                     if any(
                         utils.is_subclass_of(utils.safe_infer(e), inferred_current)
                         for e in exceptions_in_bare_handler
+                    ) or _raises_shared_subclass(
+                        node, exceptions_in_bare_handler, inferred_current
                     ):
                         bare_raise = False
                         break

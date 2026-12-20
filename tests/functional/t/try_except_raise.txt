@@ -4,3 +4,5 @@ try-except-raise:53:4:54:13:ddd:The except handler raises immediately:UNDEFINED
 try-except-raise:67:0:68:9::The except handler raises immediately:UNDEFINED
 try-except-raise:72:0:73:9::The except handler raises immediately:UNDEFINED
 try-except-raise:106:0:107:9::The except handler raises immediately:UNDEFINED
+try-except-raise:150:0:151:9::The except handler raises immediately:UNDEFINED
+try-except-raise:159:4:160:13:unknown_error:The except handler raises immediately:UNDEFINED

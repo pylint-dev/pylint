@@ -1,0 +1,4 @@
+Fix a false positive for ``try-except-raise`` when an explicitly raised exception
+inherits from classes caught by both the re-raising handler and a later handler.
+
+Closes #5889
