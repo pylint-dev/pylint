@@ -64,7 +64,6 @@ MSG_TYPES: dict[str, MessageTypesFullName] = {
     "E": "error",
     "F": "fatal",
 }
-MSG_TYPES_LONG: dict[str, str] = {v: k for k, v in MSG_TYPES.items()}
 
 MSG_TYPES_STATUS = {"I": 0, "C": 16, "R": 8, "W": 4, "E": 2, "F": 1}
 
@@ -270,6 +269,13 @@ EXTRA_DUNDER_METHODS: dict[tuple[int, int], list[str]] = {
         "_missing_",
         "_numeric_repr_",
     ],
+}
+
+# Dunder methods by the Python version that first calls them. ``bad-dunder-name``
+# reports them when ``py-version`` is older. The versions in ``DUNDER_METHODS``
+# are those of the replacement it suggests, not of the dunder method.
+DUNDER_METHODS_SINCE: dict[tuple[int, int], list[str]] = {
+    (3, 5): ["__aiter__", "__anext__"],
     (3, 12): ["__buffer__", "__release_buffer__"],
     (3, 13): ["__replace__", "_add_alias_", "_add_value_alias_"],
 }

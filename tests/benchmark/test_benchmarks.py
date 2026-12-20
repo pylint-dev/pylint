@@ -21,22 +21,30 @@ from __future__ import annotations
 import importlib
 import subprocess
 import sys
-from typing import TYPE_CHECKING
+import tokenize
+from pathlib import Path
+from typing import TYPE_CHECKING, NamedTuple
 
 import pytest
 from astroid import MANAGER, nodes
 
-from pylint.checkers import BaseRawFileChecker
+from pylint import checkers, extensions
+from pylint.checkers import BaseRawFileChecker, BaseTokenChecker
 from pylint.lint import PyLinter
 from pylint.testutils._primer import PackageToLint
 from pylint.testutils._run import _Run as Run
 from pylint.testutils.lint_module_test import PYLINTRC
 from pylint.testutils.reporter_for_tests import GenericTestReporter
+from pylint.utils import ASTWalker, tokenize_module
+from pylint.utils.file_state import FileState
 
 if TYPE_CHECKING:
-    from pathlib import Path
+    from collections.abc import Iterator
 
     from pytest_codspeed import BenchmarkFixture
+
+    from pylint.checkers import BaseChecker
+    from pylint.utils.ast_walker import AstCallback
 
 ALL_CHECKS = ["--enable=all", "--enable-all-extensions"]
 
@@ -147,6 +155,217 @@ def test_bench_cyclic_import(
     runner = benchmark(_lint_one_check, cyclic_import_package, "cyclic-import")
     symbols = [m.symbol for m in runner.linter.reporter.messages]
     assert symbols == ["cyclic-import"], symbols
+
+
+# Two checkers are left out, their code does nothing with the default
+# configuration: ByIdManagedMessagesChecker reports what the linter found while
+# reading the pragmas, and UnsupportedVersionChecker needs a 'py-version' older
+# than the interpreter.
+ONE_CHECKER_NAMES = (
+    "AsyncChecker",
+    "BadBuiltinChecker",
+    "BadChainedComparisonChecker",
+    "BasicChecker",
+    "BasicErrorChecker",
+    "BroadTryClauseChecker",
+    "ClassChecker",
+    "CodeStyleChecker",
+    "CommentChecker",
+    "ComparisonChecker",
+    "ConfusingConsecutiveElifChecker",
+    "ConsiderRefactorIntoWhileConditionChecker",
+    "ConsiderTernaryExpressionChecker",
+    "ConsiderUsingAnyOrAllChecker",
+    "DataclassChecker",
+    "DictInitMutateChecker",
+    "DocStringChecker",
+    "DocStringStyleChecker",
+    "DocstringParameterChecker",
+    "DunderCallChecker",
+    "DunderChecker",
+    "EllipsisChecker",
+    "ElseifUsedChecker",
+    "EncodingChecker",
+    "EqWithoutHash",
+    "ExceptionsChecker",
+    "FormatChecker",
+    "FunctionChecker",
+    "ImplicitBooleanessChecker",
+    "ImportsChecker",
+    "LambdaExpressionChecker",
+    "LoggingChecker",
+    "MagicValueChecker",
+    "MatchStatementChecker",
+    "McCabeMethodChecker",
+    "MethodArgsChecker",
+    "MisdesignChecker",
+    "MisplacedComparisonConstantChecker",
+    "ModifiedIterationChecker",
+    "MultipleTypesChecker",
+    "NameChecker",
+    "NestedMinMaxChecker",
+    "NoSelfUseChecker",
+    "NonAsciiNameChecker",
+    "NotChecker",
+    "OverlappingExceptionsChecker",
+    "PassChecker",
+    "PrivateImportChecker",
+    "RecommendationChecker",
+    "RedefinedLoopNameChecker",
+    "RefactoringChecker",
+    "RepeatedIteratorLoopChecker",
+    "SetMembershipChecker",
+    "SpecialMethodsChecker",
+    "StdlibChecker",
+    "StringConstantChecker",
+    "StringFormatChecker",
+    "ThreadingChecker",
+    "TypeChecker",
+    "TypingChecker",
+    "UnicodeChecker",
+    "VariablesChecker",
+    "WhileChecker",
+)
+
+
+class ParsedFile(NamedTuple):
+    """A file as the linter hands it to the checkers."""
+
+    name: str
+    path: str
+    tree: nodes.Module
+    tokens: list[tokenize.TokenInfo]
+    # Where the pragmas of the file enable and disable messages.
+    state: FileState
+
+
+@pytest.fixture(scope="module", name="parsed_files")
+def fixture_parsed_files(
+    functional_tests: Path,
+) -> Iterator[tuple[PyLinter, list[ParsedFile]]]:
+    """A linter with every checker, and the functional tests parsed with it.
+
+    Parsed once for all the benchmarks: under CodSpeed everything runs 10 to
+    50 times slower, what is not measured too. The tests that the interpreter
+    cannot parse are left out.
+    """
+    MANAGER.clear_cache()
+    linter = PyLinter(reporter=GenericTestReporter())
+    checkers.initialize(linter)
+    linter.load_plugin_modules(
+        f"pylint.extensions.{path.stem}"
+        for path in Path(extensions.__file__).parent.glob("*.py")
+        if not path.stem.startswith("_")
+    )
+    linter.load_plugin_configuration()
+    linter.disable("all")
+    files = []
+    for source in sorted(functional_tests.rglob("*.py")):
+        path = str(source)
+        name = ".".join(source.relative_to(functional_tests).with_suffix("").parts)
+        linter.set_current_module(name, path)
+        tree = linter.get_ast(path, name)
+        if tree is None:
+            continue
+        linter.file_state = FileState(name, linter.msgs_store, tree)
+        try:
+            tokens = tokenize_module(tree)
+        except tokenize.TokenError:
+            continue
+        linter.process_tokens(tokens)
+        files.append(ParsedFile(name, path, tree, tokens, linter.file_state))
+    yield linter, files
+    MANAGER.clear_cache()
+
+
+def _walk(
+    walker: ASTWalker, node: nodes.NodeNG
+) -> Iterator[tuple[AstCallback, nodes.NodeNG]]:
+    """The calls that ASTWalker.walk makes for a node, in the same order."""
+    cid = node.__class__.__name__.lower()
+    for callback in walker.visit_events[cid]:
+        yield callback, node
+    for child in node.get_children():
+        yield from _walk(walker, child)
+    for callback in walker.leave_events[cid]:
+        yield callback, node
+
+
+def _run_checker(
+    linter: PyLinter,
+    checker: BaseChecker,
+    files: list[tuple[ParsedFile, list[tuple[AstCallback, nodes.NodeNG]]]],
+) -> None:
+    """Run the code of one checker on the files, like the linter does."""
+    checker.open()
+    for file, calls in files:
+        linter.current_name = file.name
+        linter.current_file = file.path
+        linter.file_state = file.state
+        if isinstance(checker, BaseRawFileChecker):
+            checker.process_module(file.tree)
+        if isinstance(checker, BaseTokenChecker):
+            checker.process_tokens(file.tokens)
+        for callback, node in calls:
+            callback(node)
+    checker.close()
+
+
+@pytest.mark.one_checker
+@pytest.mark.parametrize(
+    "checker_name",
+    [
+        # Three parts taking about the same time, each in its own CI job.
+        pytest.param(
+            name,
+            marks=(
+                pytest.mark.one_checker_a_to_c
+                if name < "D"
+                else (
+                    pytest.mark.one_checker_d_to_n
+                    if name < "O"
+                    else pytest.mark.one_checker_o_to_z
+                )
+            ),
+        )
+        for name in ONE_CHECKER_NAMES
+    ],
+)
+def test_bench_one_checker(
+    benchmark: BenchmarkFixture,
+    parsed_files: tuple[PyLinter, list[ParsedFile]],
+    checker_name: str,
+) -> None:
+    """Run only the code of one checker, on every functional test.
+
+    Shows which checker got slower, where the other benchmarks only show that
+    linting did. Parsing, reading the pragmas and walking the tree are done
+    before the measure: together they take much longer than most checkers, a
+    checker twice as slow would not be seen. The modules that the checker
+    makes astroid import are also parsed before the measure, by the warm-up
+    round.
+
+    Every test is checked with the default configuration, not with its own.
+    """
+    linter, parsed = parsed_files
+    (checker,) = (c for c in linter.get_checkers() if type(c).__name__ == checker_name)
+    linter.disable("all")
+    for message in checker.msgs.values():
+        linter.enable(message[1])
+    walker = ASTWalker(linter)
+    walker.add_checker(checker)
+    files = [(file, list(_walk(walker, file.tree))) for file in parsed]
+
+    def forget_messages(*_: object) -> None:
+        linter.reporter.messages.clear()
+
+    benchmark.pedantic(
+        _run_checker,
+        args=(linter, checker, files),
+        setup=forget_messages,
+        warmup_rounds=1,
+    )
+    assert linter.reporter.messages, f"{checker_name} raised nothing"
 
 
 @pytest.mark.numpy_pandas

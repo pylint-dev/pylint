@@ -904,6 +904,10 @@ class BasicChecker(_BasicChecker):
                     for meth in methods:
                         try:
                             argument.getattr(meth)
+                        except astroid.InferenceError:
+                            # The lookup through the metaclass hit an attribute
+                            # that cannot be inferred, so the method may exist.
+                            return
                         except astroid.NotFoundError:
                             break
                     else:

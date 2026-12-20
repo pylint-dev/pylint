@@ -43,16 +43,15 @@ https://mail.python.org/pipermail/ it was under ``python-projects``.
 Support
 -------
 
-.. image:: media/Tidelift_Logos_RGB_Tidelift_Shorthand_On-White.png
-   :height: 150
-   :alt: Tidelift
-   :align: left
-   :class: tideliftlogo
+You can support the maintainers of pylint with `GitHub Sponsors`_, using the
+"Sponsor" button of the `pylint repository`_.
 
-Professional support for pylint is available as part of the `Tidelift
-Subscription`_.  Tidelift gives software development teams a single source for
-purchasing and maintaining their software, with professional grade assurances
-from the experts who know it best, while seamlessly integrating with existing
-tools.
+.. _GitHub Sponsors: https://github.com/sponsors
+.. _`pylint repository`: https://github.com/pylint-dev/pylint
 
-.. _Tidelift Subscription: https://tidelift.com/subscription/pkg/pypi-pylint?utm_source=pypi-pylint&utm_medium=referral&utm_campaign=readme
+Security
+--------
+
+To report a security vulnerability, please use `GitHub's private vulnerability reporting`_.
+
+.. _`GitHub's private vulnerability reporting`: https://github.com/pylint-dev/pylint/security/advisories/new

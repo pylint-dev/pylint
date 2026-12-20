@@ -204,6 +204,8 @@ If you check only changed files for quick feedback, keep a normal whole-project
 run as well, for example in continuous integration. Running only the two messages
 above on the whole project does not replace running all enabled checks on it.
 
+.. _exit-codes:
+
 Exit codes
 ----------
 

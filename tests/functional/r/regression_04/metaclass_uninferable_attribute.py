@@ -58,6 +58,22 @@ with WithUninferableEnter:
     pass
 
 
+class AsyncEnterMeta(type):
+    pass
+
+
+AsyncEnterMeta.__aenter__, _ = foo
+
+
+class WithUninferableAsyncEnter(metaclass=AsyncEnterMeta):
+    pass
+
+
+async def use_uninferable_async_enter():
+    async with WithUninferableAsyncEnter:
+        pass
+
+
 class FormatMeta(type):
     pass
 
@@ -84,3 +100,17 @@ class SlotsClass(metaclass=SlotsMeta):
 
     def __init__(self):
         self.x = 1
+
+
+class ReversedMeta(type):
+    pass
+
+
+ReversedMeta.__reversed__, _ = foo
+
+
+class ReversedClass(metaclass=ReversedMeta):
+    pass
+
+
+reversed(ReversedClass)

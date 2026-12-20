@@ -39,12 +39,13 @@ dependencies = [
   # Also upgrade test-min dependency group and requirements_test_min.txt.
   # Pinned to dev of second minor update to allow editable installs and fix primer issues,
   # see https://github.com/pylint-dev/astroid/issues/1341
-  "astroid>=4.4.1,<=4.5",
+  "astroid>=4.4.2,<=4.5",
   "colorama>=0.4.5; sys_platform=='win32'",
   "dill>=0.3.6",
   "dill>=0.3.7; python_version>='3.12'",
   "isort>=5,!=5.13,<10",
   "mccabe>=0.6,<0.8",
+  "packaging>=22",
   "platformdirs>=2.2",
   "tomlkit>=0.10.1",
 ]
@@ -88,7 +89,7 @@ docs = [
 test-min = [
   # Base test dependencies
   # Pinned to a specific version for tests
-  "astroid==4.4.1",
+  "astroid==4.4.2",
   # PyPI rejects a git dependency in the published metadata, so the dill commit
   # supporting Python 3.15 is only pinned for the tests until it is released.
   "dill @ git+https://github.com/uqfoundation/dill@2308ffb0d0c605b9c050fa4c9fd5793d65c67022 ; python_version>='3.15'",
@@ -276,6 +277,10 @@ ini_options.addopts = "--strict-markers"
 ini_options.markers = [
   "needs_two_cores: Checks that need 2 or more cores to be meaningful",
   "numpy_pandas: Benchmarks linting code that uses numpy and pandas, installed",
+  "one_checker: Benchmarks running the code of a single checker on parsed files",
+  "one_checker_a_to_c: The one_checker benchmarks of the checkers named from A to C",
+  "one_checker_d_to_n: The one_checker benchmarks of the checkers named from D to N",
+  "one_checker_o_to_z: The one_checker benchmarks of the checkers named from O to Z",
   "primer_stdlib: Checks for crashes and errors when running pylint on stdlib",
   "timeout: Marks from pytest-timeout.",
   "wall_clock: Benchmarks CodSpeed measures in wall time instead of counting instructions",

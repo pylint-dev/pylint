@@ -1,0 +1,6 @@
+Fixed a false positive ``consider-using-with`` on a resource passed to the
+``enter_context`` method of a ``contextlib.AsyncExitStack``.
+
+Fixed by upgrading astroid to 4.4.2.
+
+Closes #5337
