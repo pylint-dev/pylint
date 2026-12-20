@@ -4,10 +4,30 @@
 import builtins
 import math
 from enum import IntEnum
+from fractions import Fraction
 
 
 class MyInt(int):
     pass
+
+
+class MyFloat(float):
+    def __ceil__(self):
+        return 1.5
+
+
+class Sample:
+    def __round__(self):
+        return 1.5
+
+    def __ceil__(self):
+        return 1.5
+
+    def __floor__(self):
+        return 1.5
+
+    def __trunc__(self):
+        return 1.5
 
 
 class Status(IntEnum):
@@ -33,11 +53,20 @@ def valid_conversions(x, items, ch, args):
     g = int(Status.OK)
     h = int(MyInt(1))
     i = int(round(x, 2))
-    j = float(1)
-    k = str(1)
-    m = str(b"abc", encoding="utf-8")
-    n = bool(1)
-    return (a, b, c, d, e, f, g, h, i, j, k, m, n)
+    j = int(round(x))
+    k = int(math.ceil(x))
+    m = int(math.floor(x))
+    n = int(math.trunc(x))
+    o = int(round(Sample()))
+    p = int(math.ceil(Sample()))
+    q = int(math.floor(Sample()))
+    r = int(math.trunc(Sample()))
+    s = int(math.ceil(MyFloat(1.5)))
+    t = float(1)
+    u = str(1)
+    v = str(b"abc", encoding="utf-8")
+    w = bool(1)
+    return (a, b, c, d, e, f, g, h, i, j, k, m, n, o, p, q, r, s, t, u, v, w)
 
 
 def not_a_builtin_class(x):
@@ -59,12 +88,14 @@ def redundant_cases(x, items, ch):
     d = str("hello")  # [redundant-type-conversion]
     e = bool(True)  # [redundant-type-conversion]
 
-    f = int(math.ceil(x))  # [redundant-type-conversion]
-    g = int(math.floor(x))  # [redundant-type-conversion]
-    h = int(math.trunc(x))  # [redundant-type-conversion]
+    f = int(math.ceil(1.5))  # [redundant-type-conversion]
+    g = int(math.floor(1.5))  # [redundant-type-conversion]
+    h = int(math.trunc(float(x)))  # [redundant-type-conversion]
     i = int(len(items))  # [redundant-type-conversion]
     j = int(ord(ch))  # [redundant-type-conversion]
-    k = int(round(x))  # [redundant-type-conversion]
+    k = int(round(1.5))  # [redundant-type-conversion]
+    w = int(round(True))  # [redundant-type-conversion]
+    y = int(round(Fraction(3, 2)))  # [redundant-type-conversion]
     m = int(int(x))  # [redundant-type-conversion]
     n = int(returns_int())  # [redundant-type-conversion]
 
@@ -78,4 +109,4 @@ def redundant_cases(x, items, ch):
     t = bool(not x)  # [redundant-type-conversion]
     u = bool(isinstance(x, int))  # [redundant-type-conversion]
     v = bool(bool(x))  # [redundant-type-conversion]
-    return (a, b, c, d, e, f, g, h, i, j, k, m, n, o, p, q, r, s, t, u, v)
+    return (a, b, c, d, e, f, g, h, i, j, k, w, y, m, n, o, p, q, r, s, t, u, v)

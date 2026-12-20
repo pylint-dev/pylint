@@ -59,9 +59,6 @@ _GUARANTEED_CALL_RETURN_TYPES = {
             "builtins.ord",
             "builtins.id",
             "builtins.hash",
-            "math.ceil",
-            "math.floor",
-            "math.trunc",
         }
     ),
     "builtins.float": frozenset({"builtins.float"}),
@@ -88,6 +85,26 @@ _GUARANTEED_CALL_RETURN_TYPES = {
         }
     ),
 }
+# 1-arg rounding functions only return exact ``builtins.int`` for standard numeric
+# types; custom classes may return floats, arrays, or symbolic types from dunders.
+_NUMERIC_ROUNDING_FUNCS = frozenset(
+    {
+        "builtins.round",
+        "math.ceil",
+        "math.floor",
+        "math.trunc",
+    }
+)
+_NUMERIC_ROUNDING_ARG_TYPES = frozenset(
+    {
+        "builtins.int",
+        "builtins.float",
+        "builtins.bool",
+        "decimal.Decimal",
+        "_decimal.Decimal",
+        "fractions.Fraction",
+    }
+)
 _REVERSED_COMPARE = {">": "<", ">=": "<=", "==": "=="}
 # Give up above this many distinct operands in one run of comparisons. Both the
 # cycle search and the path search are recursive, so a machine-generated
@@ -2303,7 +2320,21 @@ class RefactoringChecker(checkers.BaseTokenChecker):
             )
 
     @staticmethod
-    def _is_guaranteed_exact_type(node: nodes.NodeNG, target_qname: str) -> bool:
+    def _has_exact_inferred_type(
+        node: nodes.NodeNG, target_qnames: frozenset[str]
+    ) -> bool:
+        """Return True if ``node`` infers exclusively to an exact type in
+        ``target_qnames``.
+        """
+        inferred = utils.infer_all(node)
+        return bool(inferred) and all(
+            isinstance(item, (nodes.Const, bases.Instance))
+            and item.pytype() in target_qnames
+            for item in inferred
+        )
+
+    @classmethod
+    def _is_guaranteed_exact_type(cls, node: nodes.NodeNG, target_qname: str) -> bool:
         """Return True if ``node`` is guaranteed to evaluate to exact
         ``target_qname``.
         """
@@ -2316,26 +2347,21 @@ class RefactoringChecker(checkers.BaseTokenChecker):
         ):
             return True
 
-        inferred = utils.infer_all(node)
-        if inferred and all(
-            isinstance(item, (nodes.Const, bases.Instance))
-            and item.pytype() == target_qname
-            for item in inferred
-        ):
+        if cls._has_exact_inferred_type(node, frozenset({target_qname})):
             return True
 
         if isinstance(node, nodes.Call):
+            allowed = _GUARANTEED_CALL_RETURN_TYPES[target_qname]
             if (
                 target_qname == "builtins.int"
                 and len(node.args) == 1
                 and not node.keywords
                 and not isinstance(node.args[0], nodes.Starred)
+                and cls._has_exact_inferred_type(
+                    node.args[0], _NUMERIC_ROUNDING_ARG_TYPES
+                )
             ):
-                allowed = _GUARANTEED_CALL_RETURN_TYPES[target_qname] | {
-                    "builtins.round"
-                }
-            else:
-                allowed = _GUARANTEED_CALL_RETURN_TYPES[target_qname]
+                allowed = allowed | _NUMERIC_ROUNDING_FUNCS
             func_inferred = utils.infer_all(node.func)
             if func_inferred and all(
                 isinstance(func, (nodes.FunctionDef, nodes.ClassDef))
