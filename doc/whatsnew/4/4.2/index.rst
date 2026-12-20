@@ -59,6 +59,104 @@ for additional fixes, features, and performance improvements applicable to pylin
 
 .. towncrier release notes start
 
+What's new in Pylint 4.2.1?
+---------------------------
+Release date: 2026-12-20
+
+
+False Positives Fixed
+---------------------
+
+- Fixed a false positive ``consider-using-with`` on a resource passed to the
+  ``enter_context`` method of a ``contextlib.AsyncExitStack``.
+
+  Fixed by upgrading astroid to 4.4.2.
+
+  Closes `#5337 <https://github.com/pylint-dev/pylint/issues/5337>`__
+
+- Emit ``possibly-used-before-assignment`` instead of ``used-before-assignment``
+  when a name that may already be bound by a conditional assignment is assigned
+  again later in the same scope.
+
+  Closes `#10195 <https://github.com/pylint-dev/pylint/issues/10195>`__
+
+- Fix a false positive for ``unreachable`` when a terminating call such as ``sys.exit()`` only runs on some paths: in a branch of a conditional expression, behind ``and``/``or``, in a comprehension element or condition, in a later operand of a chained comparison, or in an ``assert`` message.
+
+  Refs `#11982 <https://github.com/pylint-dev/pylint/issues/11982>`__
+
+- ``consider-using-any-or-all`` now suggests ``any()`` instead of ``not any()`` (and ``not all()`` instead of ``all()``) for a loop that flips a boolean and returns it, and no longer reports such a loop when it assigns the same boolean or a non-boolean value.
+
+  Refs `#12001 <https://github.com/pylint-dev/pylint/issues/12001>`__
+
+- ``consider-using-any-or-all`` no longer reports loops whose ``if`` or loop has an ``else`` clause, or whose ``if`` does more than setting the flag, since ``any()``/``all()`` would drop that code.
+
+  Refs `#12013 <https://github.com/pylint-dev/pylint/issues/12013>`__
+
+- Fix a false positive for ``bad-dunder-name`` on ``__aiter__`` and ``__anext__`` with a ``py-version`` below 3.10: Python calls them since 3.5. A known dunder method that is newer than ``py-version`` is still reported, but the message now says which Python version first calls it, for example ``__replace__ (not called before Python 3.13)``.
+
+  Refs `#12026 <https://github.com/pylint-dev/pylint/issues/12026>`__
+
+- ``consider-using-any-or-all`` no longer suggests ``any()`` or ``not any()`` for a loop that returns the same boolean inside the loop and after it.
+
+  Closes `#12047 <https://github.com/pylint-dev/pylint/issues/12047>`__
+
+
+
+Other Bug Fixes
+---------------
+
+- Fix a crash with ``RecursionError`` when the base classes of a class form a cycle,
+  for example when a base is bound to a subclass under ``TYPE_CHECKING``.
+
+  Closes `#9190 <https://github.com/pylint-dev/pylint/issues/9190>`__
+
+- An unknown ``--output-format`` is now reported as a usage error naming the reporter,
+  instead of crashing with an ``InvalidReporterError`` traceback.
+
+  Refs `#11863 <https://github.com/pylint-dev/pylint/issues/11863>`__
+
+- Fix a crash in ``attribute-defined-outside-init`` when Astroid cannot infer a defining method such as ``setUp`` while looking it up through the class's metaclass.
+
+  Closes `#11964 <https://github.com/pylint-dev/pylint/issues/11964>`__
+
+- Fix a crash in ``unspecified-encoding`` when ``Path.read_text`` or ``Path.write_text`` is called
+  through a name, such as after ``read_text = Path.read_text``.
+
+  Refs `#11978 <https://github.com/pylint-dev/pylint/issues/11978>`__
+
+- Fix crashes when a metaclass attribute lookup cannot be inferred, which previously raised ``astroid-error`` (F0002) from several checkers.
+
+  Refs `#11981 <https://github.com/pylint-dev/pylint/issues/11981>`__
+
+- Fix the suggestion of ``consider-using-assignment-expr`` for ``if not <name>:`` when the variable name is one of the letters of ``not``, such as ``n``.
+
+  Refs `#12002 <https://github.com/pylint-dev/pylint/issues/12002>`__
+
+- Report an unwritable reporter output file in ``--output-format`` as a usage error instead of
+  crashing with a traceback, for example when its directory does not exist.
+
+  Closes `#12009 <https://github.com/pylint-dev/pylint/issues/12009>`__
+
+- The standalone ``symilar`` command now reports zero percent duplication instead of raising ``ZeroDivisionError`` when all input files are empty.
+
+  Refs `#12016 <https://github.com/pylint-dev/pylint/issues/12016>`__
+
+- Fix a crash in ``not-async-context-manager`` when the metaclass of the class used in ``async with`` sets ``__aenter__`` or ``__aexit__`` to a value astroid cannot infer.
+
+  Closes `#12022 <https://github.com/pylint-dev/pylint/issues/12022>`__
+
+- Fix a crash in ``bad-reversed-sequence`` when a class's metaclass sets ``__reversed__`` to a value that Astroid cannot infer.
+
+  Closes `#12024 <https://github.com/pylint-dev/pylint/issues/12024>`__
+
+- Fix two crashes of the ``docparams`` extension when looking for the property of a setter:
+  when the metaclass has an attribute of the same name that cannot be inferred,
+  and when the setter is defined inside a method.
+
+  Refs `#12082 <https://github.com/pylint-dev/pylint/issues/12082>`__
+
+
+
 What's new in Pylint 4.2.0?
 ---------------------------
 Release date: 2026-12-09
