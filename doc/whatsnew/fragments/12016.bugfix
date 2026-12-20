@@ -1,3 +1,0 @@
-The standalone ``symilar`` command now reports zero percent duplication instead of raising ``ZeroDivisionError`` when all input files are empty.
-
-Refs #12016
