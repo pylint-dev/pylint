@@ -1,3 +1,0 @@
-``consider-using-any-or-all`` no longer reports loops whose ``if`` or loop has an ``else`` clause, or whose ``if`` does more than setting the flag, since ``any()``/``all()`` would drop that code.
-
-Refs #12013

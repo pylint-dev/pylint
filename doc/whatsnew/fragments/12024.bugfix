@@ -1,3 +1,0 @@
-Fix a crash in ``bad-reversed-sequence`` when a class's metaclass sets ``__reversed__`` to a value that Astroid cannot infer.
-
-Closes #12024

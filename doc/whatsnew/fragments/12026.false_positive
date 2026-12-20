@@ -1,3 +1,0 @@
-Fix a false positive for ``bad-dunder-name`` on ``__aiter__`` and ``__anext__`` with a ``py-version`` below 3.10: Python calls them since 3.5. A known dunder method that is newer than ``py-version`` is still reported, but the message now says which Python version first calls it, for example ``__replace__ (not called before Python 3.13)``.
-
-Refs #12026
