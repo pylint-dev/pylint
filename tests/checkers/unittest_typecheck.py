@@ -27,6 +27,32 @@ class TestTypeChecker(CheckerTestCase):
 
     CHECKER_CLASS = typecheck.TypeChecker
 
+    def test_await_in_generator_expression_is_allowed(self) -> None:
+        """An await inside a generator expression makes it an async generator."""
+        module = astroid.parse(
+            """
+        def func():
+            return (await thing() for _ in range(2))
+        """
+        )
+        with self.assertNoMessages():
+            for node in module.nodes_of_class(astroid.nodes.Await):
+                self.checker.visit_await(node)
+
+    def test_async_comprehension_outside_async_function(self) -> None:
+        """An async comprehension is only valid inside an async function."""
+        module = astroid.parse(
+            """
+        def func():
+            return [x async for x in thing()]
+        """
+        )
+        node = next(module.nodes_of_class(astroid.nodes.Comprehension))
+        with self.assertAddsMessages(
+            MessageTest(msg_id="await-outside-async", node=node, line=3)
+        ):
+            self.checker.visit_comprehension(node)
+
     def test_assignment_from_no_return_hint_args(self) -> None:
         """The no-return message can name attributes, names, and complex calls."""
         self.linter.config.known_side_effects_only_functions = (
