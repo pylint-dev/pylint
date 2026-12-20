@@ -668,7 +668,7 @@ class FormatChecker(BaseTokenChecker, BaseRawFileChecker):
         lines = options_pattern_obj.string
         start, end = options_pattern_obj.span(1)
         if keep_inline_comment:
-            # The match can include prose before a separate "# pylint:".
+            # The match can include prose before the directive.
             # Look only before the action, as a trailing reason may contain "#".
             action_start = options_pattern_obj.start(2)
             marker = lines.rfind("#", start, action_start)
