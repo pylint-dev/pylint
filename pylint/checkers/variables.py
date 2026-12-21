@@ -33,7 +33,7 @@ from pylint.constants import TYPING_NEVER, TYPING_NORETURN
 from pylint.interfaces import CONTROL_FLOW, HIGH, INFERENCE, INFERENCE_FAILURE
 
 if TYPE_CHECKING:
-    from collections.abc import Generator, Iterable, Iterator
+    from collections.abc import Callable, Generator, Iterable, Iterator
 
     from astroid.nodes import _base_nodes
     from astroid.typing import InferenceResult
@@ -767,7 +767,7 @@ scope_type : {self.scope_type}
             ]
 
         uncertain_nodes_from_if = []
-        uncertain_nodes_from_try = []
+        uncertain_nodes_from_try: list[nodes.NodeNG] = []
 
         # Filter out assignments guarded by always false conditions
         if found_nodes:
@@ -1479,7 +1479,7 @@ scope_type : {self.scope_type}
     ) -> tuple[list[nodes.NodeNG], list[nodes.NodeNG]]:
         """Filter out assignments uncertain due to try/except/finally blocks."""
         uncertain_nodes_from_try: list[nodes.NodeNG] = []
-        filters = (
+        filters: tuple[Callable[[list[nodes.NodeNG]], list[nodes.NodeNG]], ...] = (
             lambda n: self._uncertain_nodes_in_except_blocks(n, node, node_statement),
             lambda n: (
                 self._uncertain_nodes_in_try_blocks_when_evaluating_finally_blocks(
@@ -1525,10 +1525,10 @@ scope_type : {self.scope_type}
         node: nodes.Name,
         name: str,
     ) -> list[nodes.NodeNG]:
-        """Return any nodes in ``found_nodes`` that are defined in a ``try`` or
-        ``else`` block and used after that ``try/except`` statement, when at.
+        """Return nodes defined in a ``try`` or ``else`` block used after it.
 
-        least one ``except`` handler neither defines ``name`` nor exits.
+        Only includes nodes when at least one ``except`` handler neither
+        defines ``name`` nor exits.
         """
         uncertain_nodes: list[nodes.NodeNG] = []
         for other_node in found_nodes:
