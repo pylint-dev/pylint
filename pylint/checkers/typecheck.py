@@ -1610,12 +1610,41 @@ accessed. Python regular expressions are accepted.",
                 confidence=INFERENCE,
             )
 
+    def _check_namedtuple_args(
+        self, node: nodes.Call, cls: nodes.ClassDef, callable_name: str
+    ) -> None:
+        if not any(ancestor.qname() == BUILTIN_TUPLE for ancestor in cls.ancestors()):
+            return
+        try:
+            fields_node = cls.local_attr("_fields")[-1]
+            cls.local_attr("_make")
+            cls.local_attr("_replace")
+            cls.local_attr("_asdict")
+        except astroid.NotFoundError:
+            return
+
+        inferred_fields = safe_infer(fields_node)
+        if not isinstance(inferred_fields, nodes.Tuple):
+            return
+
+        call_site = arguments.CallSite.from_call(node)
+        if call_site.has_invalid_arguments():
+            return
+
+        if len(call_site.positional_arguments) > len(inferred_fields.elts):
+            self.add_message(
+                "too-many-function-args",
+                node=node,
+                args=(callable_name,),
+            )
+
     # pylint: disable = too-many-branches, too-many-locals, too-many-statements
     def visit_call(self, node: nodes.Call) -> None:
         """Check that called functions/methods are inferred to callable objects,
         and that passed arguments match the parameters in the inferred function.
         """
         called = safe_infer(node.func, compare_constructors=True)
+        original_called = called
 
         self._check_not_callable(node, called)
 
@@ -1630,6 +1659,8 @@ accessed. Python regular expressions are accepted.",
             if called.name == "isinstance":
                 # Verify whether second argument of isinstance is a valid type
                 self._check_isinstance_args(node, callable_name)
+            elif isinstance(original_called, nodes.ClassDef):
+                self._check_namedtuple_args(node, original_called, callable_name)
             # Built-in functions have no argument information.
             return
 
