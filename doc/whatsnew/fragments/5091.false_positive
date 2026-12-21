@@ -1,1 +1,3 @@
 Accept inferred string instances as environment variable names and defaults in ``invalid-envvar-value`` and ``invalid-envvar-default``.
+
+Refs #5091
