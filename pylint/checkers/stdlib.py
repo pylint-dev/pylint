@@ -1112,19 +1112,11 @@ class StdlibChecker(DeprecatedMixin, BaseChecker):
         ):
             return
 
-        if isinstance(call_arg, nodes.Const):
-            emit = False
-            match call_arg.value:
-                case None:
-                    emit = not allow_none
-                case str():
-                    pass
-                case _:
-                    emit = True
-            if emit:
-                self.add_message(message, node=node, args=(name, call_arg.pytype()))
-        else:
-            self.add_message(message, node=node, args=(name, call_arg.pytype()))
+        if allow_none and isinstance(call_arg, nodes.Const) and call_arg.value is None:
+            return
+        arg_type = call_arg.pytype()
+        if arg_type != "builtins.str":
+            self.add_message(message, node=node, args=(name, arg_type))
 
     def deprecated_methods(self) -> set[str]:
         return self._deprecated_methods
