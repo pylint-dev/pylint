@@ -269,10 +269,17 @@ def _will_be_released_automatically(node: nodes.Call) -> bool:
     )
     if not isinstance(node.parent, nodes.Call):
         return False
-    func = utils.safe_infer(node.parent.func)
-    if not func:
-        return False
-    return func.qname() in callables_taking_care_of_exit
+    parent = node.parent
+    func = utils.safe_infer(parent.func)
+    if func:
+        return func.qname() in callables_taking_care_of_exit
+
+    # A helper may receive an ExitStack from its caller.
+    return (
+        isinstance(parent.func, nodes.Attribute)
+        and parent.func.attrname == "enter_context"
+        and parent.args == [node]
+    )
 
 
 def _is_part_of_assignment_target(node: nodes.NodeNG) -> bool:

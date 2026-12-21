@@ -276,3 +276,14 @@ def test_unused_in_nested_function():
         print(proc)
 
     print(helper, async_helper)
+
+
+def make_tempdir(stack):
+    """A helper can receive its ExitStack from the caller."""
+    directory = stack.enter_context(tempfile.TemporaryDirectory())
+    return directory
+
+
+def test_other_calls(handler):
+    handler.register(tempfile.TemporaryDirectory())  # [consider-using-with]
+    handler.enter_context(1, tempfile.TemporaryDirectory())  # [consider-using-with]
