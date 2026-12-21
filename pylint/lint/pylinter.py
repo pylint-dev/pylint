@@ -25,6 +25,7 @@ import astroid
 import astroid.builder
 import astroid.modutils
 from astroid import nodes
+from astroid.interpreter._import import spec as astroid_import_spec
 
 from pylint import checkers, exceptions, interfaces, reporters
 from pylint.checkers.base_checker import BaseChecker
@@ -439,6 +440,8 @@ class PyLinter(
         self.current_file: str | None = None
         self._ignore_file = False
         self._ignore_paths: list[Pattern[str]] = []
+        self._extra_packages_paths: list[str] = []
+        self._active_package_path: str | None = None
         self.verbose = False
 
         self.register_checker(self)
@@ -820,6 +823,8 @@ class PyLinter(
                 ]
             ).keys()
         )
+        self._extra_packages_paths = extra_packages_paths
+        self._active_package_path = None
 
         # 1) Gather all FileItems
         if self.config.from_stdin:
@@ -884,6 +889,29 @@ class PyLinter(
 
         return ast_per_fileitem
 
+    def _switch_package_path(self, filepath: str) -> None:
+        """Keep sys.path and astroid's cache scoped to the file's package root."""
+        if len(self._extra_packages_paths) <= 1:
+            return
+        pkg_path = discover_package_path(filepath, self.config.source_roots)
+        if pkg_path == self._active_package_path:
+            return
+        sys.path[:] = [pkg_path, *(p for p in sys.path if p != pkg_path)]
+        extra_paths = set(self._extra_packages_paths)
+        for modname, module in list(MANAGER.astroid_cache.items()):
+            modfile = module.file
+            if modfile is None:
+                continue
+            owner = discover_package_path(modfile, self.config.source_roots)
+            if owner != pkg_path and owner in extra_paths:
+                del MANAGER.astroid_cache[modname]
+        # Import-spec caches do not key on sys.path order.
+        MANAGER._mod_file_cache.clear()
+        astroid_import_spec._find_spec.cache_clear()
+        for finder in astroid_import_spec._SPEC_FINDERS:
+            finder.find_module.cache_clear()
+        self._active_package_path = pkg_path
+
     def check_single_file_item(self, file: FileItem) -> None:
         """Check single file item.
 
@@ -891,6 +919,7 @@ class PyLinter(
 
         initialize() should be called before calling this method
         """
+        self._switch_package_path(file.filepath)
         with self._astroid_module_checker() as check_astroid_module:
             self._check_file(self.get_ast, check_astroid_module, file)
 
@@ -906,6 +935,7 @@ class PyLinter(
             progress_reporter.lint_file(fileitem.filepath)
             if module is None:
                 continue
+            self._switch_package_path(fileitem.filepath)
             try:
                 self._lint_file(fileitem, module, check_astroid_module)
                 self.stats.modules_names.add(fileitem.filepath)
