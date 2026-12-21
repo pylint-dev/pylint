@@ -732,3 +732,89 @@ def test_run_with_empty_files(tmp_path: Path, filenames: tuple[str, ...]) -> Non
         symilar.Run(paths)
     assert ex.value.code == 0
     assert output.getvalue().strip() == "TOTAL lines=0 duplicates=0 percent=0.00"
+
+
+def test_duplicate_code_same_filename_reports_distinct_paths_and_source(
+    tmp_path: Path,
+) -> None:
+    """Duplicate code between files sharing a module name reports distinct paths
+    and attaches the message to a duplicated file rather than the last clean file.
+
+    Regression test for https://github.com/pylint-dev/pylint/issues/2145.
+    """
+    block = "".join(f"VAR_{i} = {i}\n" for i in range(6))
+    paths = []
+    for folder, filename, content in (
+        ("dir_a", "the_file.py", block),
+        ("dir_b", "the_file.py", block),
+        ("dir_c", "other.py", "CLEAN = 1\n"),
+    ):
+        subdir = tmp_path / folder
+        subdir.mkdir()
+        filepath = subdir / filename
+        filepath.write_text(content, encoding="utf-8")
+        paths.append(str(filepath))
+
+    reporter = Reporter()
+    linter = PyLinter(reporter=reporter)
+    linter.register_checker(symilar.SimilaritiesChecker(linter))
+    linter.check(paths)
+
+    assert len(reporter.messages) == 1
+    msg = reporter.messages[0]
+    assert msg.symbol == "duplicate-code"
+    assert msg.module == "the_file"
+    assert msg.abspath == paths[0]
+    assert f"=={paths[0]}:[0:6]" in msg.msg
+    assert f"=={paths[1]}:[0:6]" in msg.msg
+
+
+def test_duplicate_code_unique_names_attributed_to_duplicated_file(
+    tmp_path: Path,
+) -> None:
+    """When duplicated files have unique module names, keep module names in the
+    message body while attributing the message to a duplicated file.
+    """
+    block = "".join(f"VAR_{i} = {i}\n" for i in range(6))
+    paths = []
+    for filename, content in (
+        ("alpha.py", block),
+        ("beta.py", block),
+        ("clean.py", "CLEAN = 1\n"),
+    ):
+        filepath = tmp_path / filename
+        filepath.write_text(content, encoding="utf-8")
+        paths.append(str(filepath))
+
+    reporter = Reporter()
+    linter = PyLinter(reporter=reporter)
+    linter.register_checker(symilar.SimilaritiesChecker(linter))
+    linter.check(paths)
+
+    assert len(reporter.messages) == 1
+    msg = reporter.messages[0]
+    assert msg.symbol == "duplicate-code"
+    assert msg.module == "alpha"
+    assert msg.abspath == paths[0]
+    assert "==alpha:[0:6]" in msg.msg
+    assert "==beta:[0:6]" in msg.msg
+
+
+def test_duplicate_code_same_filename_without_path_falls_back_to_name() -> None:
+    """When LineSets have colliding names and no path, keep using the name."""
+    block = "".join(f"VAR_{i} = {i}\n" for i in range(6))
+    reporter = Reporter()
+    linter = PyLinter(reporter=reporter)
+    checker = symilar.SimilaritiesChecker(linter)
+    linter.register_checker(checker)
+    linter.open()
+    linter.set_current_module("dup")
+    checker.append_stream("dup", StringIO(block))
+    checker.append_stream("dup", StringIO(block))
+    checker.close()
+
+    assert len(reporter.messages) == 1
+    msg = reporter.messages[0]
+    assert msg.module == "dup"
+    assert msg.abspath == "dup"
+    assert msg.msg.count("==dup:[0:6]") == 2

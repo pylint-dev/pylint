@@ -1,0 +1,3 @@
+``duplicate-code`` now reports the message on one of the duplicated modules instead of the last linted module, and uses file paths instead of module names when multiple linted files share the same module name.
+
+Refs #2145
