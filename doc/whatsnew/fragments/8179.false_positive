@@ -1,1 +1,3 @@
 Avoid suggesting ``%=`` for string and bytes formatting in ``consider-using-augmented-assign``.
+
+Refs #8179
