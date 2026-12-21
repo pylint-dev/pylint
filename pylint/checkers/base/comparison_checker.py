@@ -253,7 +253,9 @@ class ComparisonChecker(_BasicChecker):
                 return
 
         incorrect_node_str = node.as_string()
-        if "is not" in incorrect_node_str:
+        # Use the operator itself: the text of the comparison can contain
+        # "is not" elsewhere, e.g. inside a string literal operand.
+        if node.ops[0][0] == "is not":
             equal_or_not_equal = "!="
             is_or_is_not = "is not"
         else:

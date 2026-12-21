@@ -62,3 +62,10 @@ def variable_name_containing_is():
     # that contains the substring "is" (e.g. ``axis`` was rendered ``ax==``).
     axis = 5
     return axis is 5  # [literal-comparison]
+
+
+def literal_containing_is_not():
+    # Regression test: the operator must not be guessed from the text of the
+    # comparison, which can contain "is not" inside a string literal.
+    message = "this is not allowed"
+    return message is "this is not allowed"  # [literal-comparison]

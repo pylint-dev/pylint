@@ -1,0 +1,3 @@
+``literal-comparison`` no longer advises ``!=`` and ``is not`` for an ``is`` comparison whose string literal operand contains the words "is not".
+
+Refs #12118
