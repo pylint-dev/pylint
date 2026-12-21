@@ -351,13 +351,18 @@ class CodeStyleChecker(BaseChecker):
             # An augmented assignment can only have a single target
             return
         is_aug, op = utils.is_augmented_assign(node)
-        if is_aug:
-            self.add_message(
-                "consider-using-augmented-assign",
-                args=f"{op}=",
-                node=node,
-                confidence=INFERENCE,
-            )
+        if not is_aug:
+            return
+        if op == "%":
+            left = safe_infer(cast(nodes.BinOp, node.value).left)
+            if left is not None and left.pytype() in {"builtins.str", "builtins.bytes"}:
+                return
+        self.add_message(
+            "consider-using-augmented-assign",
+            args=f"{op}=",
+            node=node,
+            confidence=INFERENCE,
+        )
 
 
 def register(linter: PyLinter) -> None:
