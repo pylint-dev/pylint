@@ -890,7 +890,7 @@ class PyLinter(
         return ast_per_fileitem
 
     def _switch_package_path(self, filepath: str) -> None:
-        """Keep sys.path and astroid's cache scoped to the file's package root."""
+        """Keep sys.path and the astroid cache scoped to the file's package root."""
         if len(self._extra_packages_paths) <= 1:
             return
         pkg_path = discover_package_path(filepath, self.config.source_roots)
