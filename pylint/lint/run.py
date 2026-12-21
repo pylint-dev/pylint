@@ -262,6 +262,8 @@ group are mutually exclusive.",
                 )
                 linter.set_option("jobs", 1)
 
+        # Linting resets the warning count used to compute the score.
+        unknown_option_value = "unknown-option-value" in linter.stats.by_msg
         if self._output:
             try:
                 with open(self._output, "w", encoding="utf-8") as output:
@@ -281,7 +283,7 @@ group are mutually exclusive.",
         if exit:
             if linter.config.exit_zero:
                 sys.exit(0)
-            elif linter.any_fail_on_issues():
+            elif unknown_option_value or linter.any_fail_on_issues():
                 # We need to make sure we return a failing exit code in this case.
                 # So we use self.linter.msg_status if that is non-zero, otherwise we just return 1.
                 sys.exit(self.linter.msg_status or 1)

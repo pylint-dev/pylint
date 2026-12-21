@@ -1,0 +1,4 @@
+Return a nonzero status for an enabled ``unknown-option-value`` configuration
+warning even when the lint score reaches the configured threshold.
+
+Closes #8457
