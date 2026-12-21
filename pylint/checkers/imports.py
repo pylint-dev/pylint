@@ -9,9 +9,11 @@ from __future__ import annotations
 import collections
 import copy
 import os
+import re
 import sys
+import tokenize
 from collections import defaultdict
-from collections.abc import ItemsView, Sequence
+from collections.abc import ItemsView, Iterator, Sequence
 from functools import cached_property
 from typing import TYPE_CHECKING, Any
 
@@ -638,8 +640,9 @@ class ImportsChecker(DeprecatedMixin, BaseChecker):
         """Check import order, using custom isort sections when configured."""
         config = self._isort_config_for_module(node)
         if tuple(config.sections) != _DEFAULT_ISORT_SECTIONS:
-            for imports in self._check_custom_section_order(node, config):
-                self._check_ungrouped_imports(imports)
+            for block in self._custom_import_blocks(node):
+                for imports in self._check_custom_section_order(block, config):
+                    self._check_ungrouped_imports(imports)
             return
 
         # Default categories: standard, then third and first party, then local.
@@ -675,8 +678,43 @@ class ImportsChecker(DeprecatedMixin, BaseChecker):
                 continue
             met.add(package)
 
+    @staticmethod
+    def _isort_skip_lines(module_node: nodes.Module) -> set[int]:
+        """Find skip directives in comments, including on multiline imports."""
+        with module_node.stream() as stream:
+            # Avoid tokenizing the module again unless it has an isort directive.
+            if b"isort:" not in stream.read():
+                return set()
+            stream.seek(0)
+            return {
+                token.start[0]
+                for token in tokenize.tokenize(stream.readline)
+                if token.type == tokenize.COMMENT
+                and re.search(r"#\s*isort: ?skip\b", token.string)
+            }
+
+    def _custom_import_blocks(
+        self, module_node: nodes.Module
+    ) -> Iterator[list[tuple[ImportNode, str]]]:
+        """Keep consecutive imports together across blank lines and comments."""
+        skipped = self._isort_skip_lines(module_node)
+        block: list[tuple[ImportNode, str]] = []
+        for node, modname in self._imports_stack:
+            if skipped and not skipped.isdisjoint(
+                range(node.fromlineno, node.tolineno + 1)
+            ):
+                continue
+            # A skipped import or intervening statement starts a new isort block.
+            # Multiple names in one import share the same node.
+            if block and block[-1][0] not in (node, node.previous_sibling()):
+                yield block
+                block = []
+            block.append((node, modname))
+        if block:
+            yield block
+
     def _check_custom_section_order(
-        self, _module_node: nodes.Module, config: isort.Config
+        self, block: list[tuple[ImportNode, str]], config: isort.Config
     ) -> list[list[tuple[ImportNode, str]]]:
         """Order imports by every section in the project's isort config.
 
@@ -692,7 +730,7 @@ class ImportsChecker(DeprecatedMixin, BaseChecker):
             section: [] for section in sections
         }
         seen: dict[int, list[tuple[ImportNode, str, str]]] = {}
-        for node, modname in self._imports_stack:
+        for node, modname in block:
             sort_name, package = self._import_sort_names(modname)
             section = isort.place_module(sort_name, config=config)
             if section not in imports_by_section:

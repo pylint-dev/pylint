@@ -96,6 +96,70 @@ def test_custom_sections_accept_isort_order(
     assert _messages(monkeypatch, path) == []
 
 
+@pytest.mark.parametrize(
+    "skipped",
+    [
+        "from ecosys.interfaces import A  # isort:skip\n",
+        "from ecosys.interfaces import A  # isort: skip\n",
+        "from ecosys.interfaces import (\n    A,\n)  # isort: skip\n",
+    ],
+)
+def test_custom_sections_respect_isort_skip(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, skipped: str
+) -> None:
+    path = _write_project(tmp_path, f"import third_party_package\n{skipped}import os\n")
+    assert _messages(monkeypatch, path) == []
+
+
+def test_all_custom_section_imports_skipped(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    path = _write_project(
+        tmp_path,
+        "import third_party_package  # isort: skip\n"
+        "from ecosys.interfaces import A  # isort:skip\n",
+    )
+    assert _messages(monkeypatch, path) == []
+
+
+def test_custom_sections_restart_after_type_checking(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    path = _write_project(
+        tmp_path,
+        "from typing import TYPE_CHECKING\n"
+        "from ecosys.projectlocal import B\n"
+        "if TYPE_CHECKING:\n"
+        "    import other_local_thing\n"
+        "from ecosys.interfaces import A\n"
+        "from ecosys.projectlocal import C\n",
+    )
+    assert _messages(monkeypatch, path) == []
+
+
+@pytest.mark.parametrize(
+    "suffix", ["", "  # isort: skipped", "; note = '# isort: skip'"]
+)
+def test_custom_sections_check_order_within_new_block(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, suffix: str
+) -> None:
+    path = _write_project(
+        tmp_path,
+        "from ecosys.projectlocal import B\n"
+        "setup()\n"
+        "import third_party_package\n\n"
+        "# A comment and a blank line do not end the block.\n"
+        f"from ecosys.interfaces import A{suffix}\n",
+    )
+    assert _messages(monkeypatch, path) == [
+        (
+            "wrong-import-order",
+            'platforms import "ecosys.interfaces.A" should be placed before '
+            'third party import "third_party_package"',
+        )
+    ]
+
+
 def test_default_sections_still_flag_split_namespace(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
