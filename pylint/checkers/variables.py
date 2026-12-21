@@ -123,7 +123,7 @@ def _get_unpacking_extra_info(node: nodes.Assign, inferred: InferenceResult) -> 
             more = f"'{inferred.as_string()}'"
         elif inferred.lineno:
             more = f"defined at line {inferred.lineno}"
-    elif inferred.lineno:
+    elif inferred.lineno and inferred_module:
         more = f"defined at line {inferred.lineno} of {inferred_module}"
     return more
 
