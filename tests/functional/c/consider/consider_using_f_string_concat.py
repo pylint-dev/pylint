@@ -12,5 +12,5 @@ def format_values(number, unknown):
     print(b"[" + bytes(number) + b"]")
     print("prefix" + label)
     print("[" + ",".join([label, label]) + "]")
-    print("prefix" + 1 + "suffix")
+    print("prefix" + 1 + "suffix")  # pylint: disable=unsupported-binary-operation
     print(unknown + label + "suffix")
