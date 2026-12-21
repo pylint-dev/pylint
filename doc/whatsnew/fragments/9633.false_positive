@@ -1,0 +1,4 @@
+Fixed false positives ``undefined-variable``, ``possibly-used-before-assignment`` and
+``used-before-assignment`` for a global assigned under ``if "name" not in globals():``.
+
+Closes #9633
