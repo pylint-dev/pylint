@@ -1526,7 +1526,8 @@ scope_type : {self.scope_type}
         name: str,
     ) -> list[nodes.NodeNG]:
         """Return any nodes in ``found_nodes`` that are defined in a ``try`` or
-        ``else`` block and used after that ``try/except`` statement, when at
+        ``else`` block and used after that ``try/except`` statement, when at.
+
         least one ``except`` handler neither defines ``name`` nor exits.
         """
         uncertain_nodes: list[nodes.NodeNG] = []
