@@ -120,3 +120,12 @@ def test_not_in_boolean_context():
     filter(lambda x: x, [X != 0])  # [use-implicit-booleaness-not-comparison-to-zero]
 
     return X != 0  # [use-implicit-booleaness-not-comparison-to-zero]
+
+# Parentheses must be retained when simplifying comparisons to zero.
+a, b = 1, 1
+if (a or b) == 0:  # [use-implicit-booleaness-not-comparison-to-zero]
+    pass
+if (not a) == 0:  # [use-implicit-booleaness-not-comparison-to-zero]
+    pass
+if (a if b else 0) == 0:  # [use-implicit-booleaness-not-comparison-to-zero]
+    pass

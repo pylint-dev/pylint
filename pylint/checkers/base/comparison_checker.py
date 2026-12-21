@@ -24,6 +24,16 @@ def _is_one_arg_pos_call(call: nodes.NodeNG) -> bool:
     return isinstance(call, nodes.Call) and len(call.args) == 1 and not call.keywords
 
 
+def _suggestion_as_string(node: nodes.NodeNG) -> str:
+    """Return an operand string with parentheses when required for precedence."""
+    value = str(node.as_string())
+    if isinstance(node, (nodes.BoolOp, nodes.IfExp, nodes.Lambda)) or (
+        isinstance(node, nodes.UnaryOp) and node.op == "not"
+    ):
+        return f"({value})"
+    return value
+
+
 def _same_attribute_chain(left: nodes.Attribute, right: nodes.Attribute) -> bool:
     if left.attrname != right.attrname:
         return False
@@ -127,7 +137,8 @@ class ComparisonChecker(_BasicChecker):
 
             suggestion = suggestion_template.format(
                 singleton_comparison_example[checking_for_absence].format(
-                    left_value.as_string(), right_value.as_string()
+                    _suggestion_as_string(left_value),
+                    _suggestion_as_string(right_value),
                 ),
                 singleton,
                 (
@@ -136,14 +147,14 @@ class ComparisonChecker(_BasicChecker):
                     else "'{}'"
                 ).format(
                     truthiness_example[checking_truthiness].format(
-                        other_value.as_string()
+                        _suggestion_as_string(other_value)
                     )
                 ),
                 truthiness_phrase[checking_truthiness],
             )
         else:
             suggestion = singleton_comparison_example[checking_for_absence].format(
-                left_value.as_string(), right_value.as_string()
+                _suggestion_as_string(left_value), _suggestion_as_string(right_value)
             )
         self.add_message(
             "singleton-comparison",
