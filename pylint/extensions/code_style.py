@@ -131,7 +131,7 @@ class CodeStyleChecker(BaseChecker):
                         c.isalpha() and c.lower() != "e" for c in node.args[0].value
                     )
                 ):
-                    value = node.args[0].value.lower()
+                    value = node.args[0].value.strip().lower()
                     math_call: str
                     if "nan" in value:
                         math_call = "nan"
