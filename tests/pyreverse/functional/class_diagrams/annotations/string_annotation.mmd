@@ -1,0 +1,13 @@
+classDiagram
+  class Car {
+    driver : Optional[str]
+    engine
+    note : str
+    plate : int | str
+    spare
+    trailer : Car | None
+    wheels : list[int]
+  }
+  class Engine {
+  }
+  Car --> Engine : engine

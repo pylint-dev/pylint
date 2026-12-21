@@ -170,6 +170,22 @@ def get_annotation_label(ann: nodes.Name | nodes.NodeNG) -> str:
     return ""
 
 
+def _parse_string_annotation(ann: nodes.NodeNG | None) -> nodes.NodeNG | None:
+    """Turn a quoted annotation such as ``"Node | None"`` into an expression node.
+
+    Without this, inference on the string constant itself yields ``str``.
+    """
+    if not (isinstance(ann, nodes.Const) and isinstance(ann.value, str)):
+        return ann
+    try:
+        parsed = astroid.extract_node(ann.value)
+    except (astroid.AstroidSyntaxError, ValueError):
+        return ann
+    # Resolve names in the scope where the annotation was written.
+    parsed.parent = ann.parent
+    return parsed
+
+
 def get_annotation(
     node: nodes.AssignAttr | nodes.AssignName,
 ) -> nodes.Name | nodes.Subscript | None:
@@ -186,6 +202,8 @@ def get_annotation(
             pass
     else:
         return ann
+
+    ann = _parse_string_annotation(ann)
 
     try:
         default, *_ = node.infer()
