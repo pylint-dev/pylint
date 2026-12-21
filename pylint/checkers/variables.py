@@ -2224,6 +2224,18 @@ class VariablesChecker(BaseChecker):
             defined_by_stmt = defstmt is stmt and isinstance(
                 node, (nodes.DelName, nodes.AssignName)
             )
+            # e.g. ``x += 1`` when ``x`` is only assigned in one ``if`` branch:
+            # report it like a plain read of ``x``.
+            if (
+                defined_by_stmt
+                and node.name in current_consumer.names_defined_under_one_branch_only
+                and self._has_uncertain_definition_before_use(
+                    node, current_consumer, uncertain_count
+                )
+                and not utils.node_ignores_exception(node, NameError)
+                and self._report_unfound_name_definition(node, current_consumer)
+            ):
+                return (VariableVisitConsumerAction.RETURN, [node])
             if (
                 is_recursive_klass
                 or defined_by_stmt
@@ -2274,11 +2286,8 @@ class VariablesChecker(BaseChecker):
                     # If that path reports nothing (e.g. for a shadowed builtin,
                     # which a later assignment makes local), keep the error.
                     if not (
-                        any(
-                            (n.lineno, n.col_offset) < (node.lineno, node.col_offset)
-                            for n in current_consumer.consumed_uncertain.get(
-                                node.name, []
-                            )[uncertain_count:]
+                        self._has_uncertain_definition_before_use(
+                            node, current_consumer, uncertain_count
                         )
                         and self._report_unfound_name_definition(node, current_consumer)
                     ):
@@ -2342,6 +2351,23 @@ class VariablesChecker(BaseChecker):
                     return (VariableVisitConsumerAction.RETURN, found_nodes)
 
         return (VariableVisitConsumerAction.RETURN, found_nodes)
+
+    @staticmethod
+    def _has_uncertain_definition_before_use(
+        node: nodes.Name, current_consumer: NamesConsumer, uncertain_count: int
+    ) -> bool:
+        """Return True if the last lookup of ``node`` set aside, as uncertain, a
+        definition made before the use, e.g. ``x = 1`` under ``if test:``.
+
+        ``uncertain_count`` is the number of uncertain definitions before that
+        lookup. A definition after the use cannot have bound the name yet.
+        """
+        return any(
+            (n.lineno, n.col_offset) < (node.lineno, node.col_offset)
+            for n in current_consumer.consumed_uncertain.get(node.name, [])[
+                uncertain_count:
+            ]
+        )
 
     def _report_unfound_name_definition(
         self,

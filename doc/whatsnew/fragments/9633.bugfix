@@ -1,0 +1,5 @@
+``x += 1`` and ``del x`` after ``x`` is assigned in only one ``if`` branch are now
+reported as ``possibly-used-before-assignment``, like a plain read of ``x``. They
+emitted ``undefined-variable`` before, or nothing when a module-level ``x`` existed.
+
+Refs #9633
