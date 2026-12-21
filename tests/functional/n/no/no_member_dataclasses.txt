@@ -1,2 +1,5 @@
 no-member:74:26:74:46:TestClass2.some_func:Instance of 'Field' has no 'items' member:INFERENCE
 no-member:86:26:86:46:TestClass3.some_func:Instance of 'Field' has no 'items' member:INFERENCE
+no-member:103:6:103:28::Class 'TestClass' has no 'missing_attr' member:INFERENCE
+no-member:104:6:104:37::Class 'TestClass2' has no '__dataclass_fields__' member:INFERENCE
+no-member:105:6:105:39::Instance of 'TestClass2' has no '__dataclass_fields__' member:INFERENCE

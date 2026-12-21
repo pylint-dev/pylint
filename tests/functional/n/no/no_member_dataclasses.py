@@ -86,3 +86,20 @@ class TestClass3:
         for key, value in self.dict_prop.items():  # [no-member]
             print(key)
             print(value)
+
+
+class SubTestClass(TestClass):
+    pass
+
+
+# https://github.com/pylint-dev/pylint/issues/9183
+print(TestClass.__dataclass_fields__)
+print(TestClass.__dataclass_params__)
+print(TestClass("a", "b").__dataclass_fields__)
+print(TestClass("a", "b").__dataclass_params__)
+print(SubTestClass.__dataclass_fields__)
+print(SubTestClass.__dataclass_params__)
+print(SubTestClass("a", "b").__dataclass_fields__)
+print(TestClass.missing_attr)  # [no-member]
+print(TestClass2.__dataclass_fields__)  # [no-member]
+print(TestClass2().__dataclass_fields__)  # [no-member]
