@@ -338,7 +338,9 @@ class _MessageStateHandler:
             msgids = [msg_descr]
         return any(self._is_one_message_enabled(msgid, line) for msgid in msgids)
 
-    def process_tokens(self, tokens: list[tokenize.TokenInfo]) -> None:
+    def process_tokens(  # pylint: disable=too-many-statements
+        self, tokens: list[tokenize.TokenInfo]
+    ) -> None:
         """Process tokens from the current module to search for module/block level
         options.
 
@@ -348,20 +350,26 @@ class _MessageStateHandler:
         prev_line = None
         saw_newline = True
         seen_newline = True
+        ends_with_colon = False
         for tok_type, content, start, _, _ in tokens:
             if prev_line and prev_line != start[0]:
                 saw_newline = seen_newline
                 seen_newline = False
+                ends_with_colon = False
 
             prev_line = start[0]
             if tok_type in (tokenize.NL, tokenize.NEWLINE):
                 seen_newline = True
-
+                continue
             if tok_type != tokenize.COMMENT:
+                ends_with_colon = tok_type == tokenize.OP and content == ":"
                 continue
             match = OPTION_PO.search(content)
             if match is None:
                 continue
+            l_start = start[0] if saw_newline else start[0] - 1
+            if ends_with_colon:
+                self.linter.file_state._colon_pragma_lines.add(l_start)
             try:  # pylint: disable = too-many-try-statements
                 for pragma_repr in parse_pragma(match.group(2)):
                     if pragma_repr.action in {"disable-all", "skip-file"}:
@@ -401,11 +409,8 @@ class _MessageStateHandler:
                             self.linter.add_message("file-ignored", line=start[0])
                             self._ignore_file = True
                             return
-                            # If we did not see a newline between the previous line and now,
-                            # we saw a backslash so treat the two lines as one.
-                        l_start = start[0]
-                        if not saw_newline:
-                            l_start -= 1
+                        # If we did not see a newline between the previous line and now,
+                        # we saw a backslash so treat the two lines as one.
                         try:
                             meth(msgid, "module", l_start)
                         except (

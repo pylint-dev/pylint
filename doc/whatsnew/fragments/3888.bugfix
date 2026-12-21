@@ -1,0 +1,5 @@
+Keep ``# pylint: disable`` pragmas on a function header line scoped to the
+signature header instead of depending on whether the signature spans multiple
+lines or has a return annotation.
+
+Closes #3888
