@@ -150,7 +150,7 @@ class CodeStyleChecker(BaseChecker):
                     )
 
     @only_required_for_messages("consider-using-namedtuple-or-dataclass")
-    def visit_module(self, node: nodes.Module) -> None:
+    def visit_module(self, _: nodes.Module) -> None:
         self._unpacked_mappings: set[nodes.Dict] | None = None
 
     def _entries_used_as_kwargs(self, node: nodes.Dict) -> bool:
@@ -158,7 +158,9 @@ class CodeStyleChecker(BaseChecker):
         if self._unpacked_mappings is None:
             self._unpacked_mappings = set()
             for keyword in node.root().nodes_of_class(nodes.Keyword):
-                if keyword.arg is not None or not isinstance(keyword.value, nodes.Subscript):
+                if keyword.arg is not None or not isinstance(
+                    keyword.value, nodes.Subscript
+                ):
                     continue
                 mapping = safe_infer(keyword.value.value)
                 if isinstance(mapping, nodes.Dict):
