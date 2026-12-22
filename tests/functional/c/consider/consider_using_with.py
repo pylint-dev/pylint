@@ -114,6 +114,29 @@ def test_lock_acquisition():
         pass
 
 
+def test_conditional_lock_acquisition(blocking, kwargs):
+    """``with`` always waits for the lock, so it can't replace an acquire that can fail."""
+    lock = threading.Lock()
+    rlock = threading.RLock()
+    sema = threading.Semaphore()
+    got_lock = lock.acquire(timeout=10)
+    got_lock = lock.acquire(True, 10)
+    got_lock = lock.acquire(False)
+    got_lock = rlock.acquire(blocking=False)
+    got_lock = rlock.acquire(blocking)
+    got_lock = sema.acquire(timeout=1)
+    got_lock = sema.acquire(**kwargs)
+    if sema.acquire(timeout=0):
+        sema.release()
+
+    lock.acquire(True)  # [consider-using-with]
+    rlock.acquire(blocking=True)  # [consider-using-with]
+    acquire = lock.acquire
+    acquire()  # [consider-using-with]
+    acquire(timeout=1)
+    return got_lock
+
+
 @contextlib.contextmanager
 def test_lock_acquisition_in_context_manager1():
     """
@@ -138,6 +161,11 @@ class MyLockContext:
 
     def __exit__(self, exc_type, exc_value, traceback):
         self.lock.release()
+
+
+def test_multiprocessing_start_with_initializer(initializer):
+    manager = multiprocessing.managers.SyncManager()
+    manager.start(initializer)  # [consider-using-with]
 
 
 def test_multiprocessing():

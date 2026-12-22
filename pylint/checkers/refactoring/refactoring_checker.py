@@ -257,6 +257,14 @@ def _is_part_of_with_items(node: nodes.Call) -> bool:
     return False
 
 
+def _is_conditional_acquire(node: nodes.Call) -> bool:
+    """Check for an ``acquire`` that can fail, which ``with`` cannot express."""
+    return any(
+        not (isinstance(arg, nodes.Const) and arg.value is True)
+        for arg in (*node.args, *(keyword.value for keyword in node.keywords))
+    )
+
+
 def _will_be_released_automatically(node: nodes.Call) -> bool:
     """Checks if a call that could be used in a ``with`` statement is used in an
     alternative construct which would ensure that its __exit__ method is called.
@@ -2205,7 +2213,10 @@ class RefactoringChecker(checkers.BaseTokenChecker):
             return
         could_be_used_in_with = (
             # things like ``lock.acquire()``
-            inferred.qname() in CALLS_THAT_COULD_BE_REPLACED_BY_WITH
+            (
+                inferred.qname() in CALLS_THAT_COULD_BE_REPLACED_BY_WITH
+                and not (inferred.name == "acquire" and _is_conditional_acquire(node))
+            )
             or (
                 # things like ``open("foo")`` which are not already inside a ``with`` statement
                 inferred.qname() in CALLS_RETURNING_CONTEXT_MANAGERS
