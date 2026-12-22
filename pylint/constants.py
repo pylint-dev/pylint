@@ -298,8 +298,6 @@ UNNECESSARY_DUNDER_CALL_LAMBDA_EXCEPTIONS = [
     "__init__",
     "__del__",
     "__delattr__",
-    "__set__",
-    "__delete__",
     "__setitem__",
     "__delitem__",
     "__iadd__",
