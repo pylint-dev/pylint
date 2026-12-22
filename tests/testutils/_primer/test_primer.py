@@ -7,6 +7,7 @@
 from __future__ import annotations
 
 import argparse
+import json
 import sys
 from pathlib import Path
 from unittest.mock import patch
@@ -20,6 +21,7 @@ from pylint.testutils._primer import PackageToLint
 from pylint.testutils._primer.comparator import PackageDiff, iter_common_keys
 from pylint.testutils._primer.primer import Primer
 from pylint.testutils._primer.primer_compare_command import CompareCommand
+from pylint.testutils._primer.primer_run_command import RunCommand
 
 HERE = Path(__file__).parent
 TEST_DIR_ROOT = HERE.parent.parent
@@ -80,6 +82,45 @@ def test_primer_selects_command(args: list[str], command_path: str) -> None:
 
     command.assert_called_once()
     command.return_value.run.assert_called_once()
+
+
+@pytest.mark.parametrize(
+    ("batches", "batch_idx", "expected_packages", "expected_suffix"),
+    [
+        (None, None, ["apple", "banana", "cherry"], "_pr"),
+        (2, 0, ["apple", "cherry"], "_pr_batch0.txt"),
+        (2, 1, ["banana"], "_pr_batch1.txt"),
+    ],
+)
+def test_run_batches(
+    batches: int | None,
+    batch_idx: int | None,
+    expected_packages: list[str],
+    expected_suffix: str,
+    tmp_path: Path,
+) -> None:
+    packages = {
+        name: PackageToLint(
+            url=f"https://github.com/fruits/{name}",
+            branch="main",
+            directories=[name],
+            commit="abc123",
+        )
+        for name in ("apple", "banana", "cherry")
+    }
+    config = argparse.Namespace(type="pr", batches=batches, batchIdx=batch_idx)
+    with (
+        patch.object(RunCommand, "_lint_package", return_value=([], [])),
+        patch("pylint.testutils._primer.primer_run_command.Repo") as repo,
+    ):
+        repo.return_value.head.object.hexsha = "abc123"
+        RunCommand(tmp_path, packages, config).run()
+    version = f"{sys.version_info[0]}.{sys.version_info[1]}"
+    (output,) = tmp_path.iterdir()
+    assert output.name == f"output_{version}{expected_suffix}"
+    assert json.loads(output.read_text(encoding="utf-8")) == {
+        name: {"commit": "abc123", "messages": []} for name in expected_packages
+    }
 
 
 def test_truncated_compare_stops_iterating_packages() -> None:
