@@ -1,0 +1,4 @@
+Preserve parentheses around low-precedence operands in ``singleton-comparison`` and
+``use-implicit-booleaness-not-comparison-to-{zero,string}`` suggestions.
+
+Closes #12074

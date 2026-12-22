@@ -2417,6 +2417,17 @@ def is_singleton_const(node: nodes.NodeNG) -> bool:
     )
 
 
+def parenthesize_operand(
+    node: nodes.NodeNG, outer_precedence: int, *, include_equal: bool = True
+) -> str:
+    """Wrap ``node.as_string()`` in parentheses if its precedence would not bind tighter."""
+    text: str = node.as_string()
+    prec = node.op_precedence()
+    if prec < outer_precedence or (include_equal and prec <= outer_precedence):
+        return f"({text})"
+    return text
+
+
 def is_terminating_func(node: nodes.Call) -> bool:
     """Detect call to exit(), quit(), os._exit(), sys.exit(), or
     functions annotated with `typing.NoReturn` or `typing.Never`.

@@ -12,3 +12,10 @@ singleton-comparison:18:7:18:16::Comparison 'x == True' should be 'x is True' if
 singleton-comparison:19:7:19:17::Comparison 'x != False' should be 'x is not False' if checking for the singleton value False, or 'x' if testing for truthiness:UNDEFINED
 singleton-comparison:20:3:20:12::Comparison 'x == True' should be 'x is True' if checking for the singleton value True, or 'x' if testing for truthiness:UNDEFINED
 singleton-comparison:22:9:22:18::Comparison 'x == True' should be 'x is True' if checking for the singleton value True, or 'x' if testing for truthiness:UNDEFINED
+singleton-comparison:24:3:24:19::Comparison '(x or y) == None' should be '(x or y) is None':UNDEFINED
+singleton-comparison:26:3:26:20::Comparison '(x or y) == False' should be '(x or y) is False' if checking for the singleton value False, or 'not (x or y)' if testing for falsiness:UNDEFINED
+singleton-comparison:28:3:28:19::Comparison '(x or y) != True' should be '(x or y) is not True' if checking for the singleton value True, or 'not (x or y)' if testing for falsiness:UNDEFINED
+singleton-comparison:30:3:30:19::Comparison 'None == (x or y)' should be 'None is (x or y)':UNDEFINED
+singleton-comparison:32:3:32:18::Comparison '(x < y) == None' should be '(x < y) is None':UNDEFINED
+singleton-comparison:34:3:34:19::Comparison '(x or y) == True' should be '(x or y) is True' if checking for the singleton value True, or 'x or y' if testing for truthiness:UNDEFINED
+singleton-comparison:36:4:36:20::Comparison '(x or y) == True' should be '(x or y) is True' if checking for the singleton value True, or 'bool(x or y)' if testing for truthiness:UNDEFINED

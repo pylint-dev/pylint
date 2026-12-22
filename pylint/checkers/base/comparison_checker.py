@@ -112,6 +112,9 @@ class ComparisonChecker(_BasicChecker):
             return
 
         singleton_comparison_example = {False: "'{} is {}'", True: "'{} is not {}'"}
+        cmp_precedence = root_node.op_precedence()
+        left_text = utils.parenthesize_operand(left_value, cmp_precedence)
+        right_text = utils.parenthesize_operand(right_value, cmp_precedence)
 
         # True/False singletons have a special-cased message in case the user is
         # mistakenly using == or != to check for truthiness
@@ -125,9 +128,32 @@ class ComparisonChecker(_BasicChecker):
             # Looks for comparisons like x == True or x != False
             checking_truthiness = singleton is not checking_for_absence
 
+            if not checking_truthiness:
+                truthiness_operand = utils.parenthesize_operand(
+                    other_value, cmp_precedence
+                )
+            elif not utils.is_test_condition(root_node):
+                truthiness_operand = other_value.as_string()
+            elif isinstance(
+                root_node.parent,
+                (
+                    nodes.BoolOp,
+                    nodes.UnaryOp,
+                    nodes.BinOp,
+                    nodes.Compare,
+                    nodes.IfExp,
+                    nodes.NamedExpr,
+                ),
+            ):
+                truthiness_operand = utils.parenthesize_operand(
+                    other_value, root_node.parent.op_precedence()
+                )
+            else:
+                truthiness_operand = other_value.as_string()
+
             suggestion = suggestion_template.format(
                 singleton_comparison_example[checking_for_absence].format(
-                    left_value.as_string(), right_value.as_string()
+                    left_text, right_text
                 ),
                 singleton,
                 (
@@ -135,20 +161,18 @@ class ComparisonChecker(_BasicChecker):
                     if not utils.is_test_condition(root_node) and checking_truthiness
                     else "'{}'"
                 ).format(
-                    truthiness_example[checking_truthiness].format(
-                        other_value.as_string()
-                    )
+                    truthiness_example[checking_truthiness].format(truthiness_operand)
                 ),
                 truthiness_phrase[checking_truthiness],
             )
         else:
             suggestion = singleton_comparison_example[checking_for_absence].format(
-                left_value.as_string(), right_value.as_string()
+                left_text, right_text
             )
         self.add_message(
             "singleton-comparison",
             node=root_node,
-            args=(f"'{root_node.as_string()}'", suggestion),
+            args=(f"'{left_text} {root_node.ops[0][0]} {right_text}'", suggestion),
         )
 
     def _check_nan_comparison(

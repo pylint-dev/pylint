@@ -212,11 +212,14 @@ class ImplicitBooleanessChecker(checkers.BaseChecker):
             elif _is_constant_zero(right_operand):
                 operand = left_operand
             if operand is not None:
+                cmp_prec = node.op_precedence()
                 original = (
-                    f"{left_operand.as_string()} {operator} {right_operand.as_string()}"
+                    f"{utils.parenthesize_operand(left_operand, cmp_prec)} "
+                    f"{operator} "
+                    f"{utils.parenthesize_operand(right_operand, cmp_prec)}"
                 )
                 suggestion = self._get_suggestion(
-                    node, operand.as_string(), operator, negation_redundant_ops
+                    node, operand, operator, negation_redundant_ops
                 )
                 self.add_message(
                     "use-implicit-booleaness-not-comparison-to-zero",
@@ -227,20 +230,26 @@ class ImplicitBooleanessChecker(checkers.BaseChecker):
         if self.linter.is_message_enabled(
             "use-implicit-booleaness-not-comparison-to-str"
         ):
-            node_name = None
+            target_operand = None
             # x ?? ""
             if utils.is_empty_str_literal(left_operand):
-                node_name = right_operand.as_string()
+                target_operand = right_operand
             # '' ?? X
             elif utils.is_empty_str_literal(right_operand):
-                node_name = left_operand.as_string()
-            if node_name is not None:
+                target_operand = left_operand
+            if target_operand is not None:
+                cmp_prec = node.op_precedence()
+                original = (
+                    f"{utils.parenthesize_operand(left_operand, cmp_prec)} "
+                    f"{operator} "
+                    f"{utils.parenthesize_operand(right_operand, cmp_prec)}"
+                )
                 suggestion = self._get_suggestion(
-                    node, node_name, operator, negation_redundant_ops
+                    node, target_operand, operator, negation_redundant_ops
                 )
                 self.add_message(
                     "use-implicit-booleaness-not-comparison-to-string",
-                    args=(node.as_string(), suggestion),
+                    args=(original, suggestion),
                     node=node,
                     confidence=HIGH,
                 )
@@ -323,19 +332,39 @@ class ImplicitBooleanessChecker(checkers.BaseChecker):
             case nodes.Attribute() | nodes.Name():
                 instance_name = target_node.as_string()
         original_comparison = f"{instance_name} {operator} {collection_literal}"
-        suggestion = self._get_suggestion(node, instance_name, operator, {"!="})
+        suggestion = self._get_suggestion(
+            node, target_node, operator, {"!="}, operand_name=instance_name
+        )
         return original_comparison, suggestion, description
 
     def _get_suggestion(
         self,
         node: nodes.Compare,
-        name: str,
+        operand: nodes.NodeNG,
         operator: str,
         negation_redundant_ops: set[str],
+        operand_name: str | None = None,
     ) -> str:
+        text = operand.as_string() if operand_name is None else operand_name
         if operator in negation_redundant_ops:
-            return f"{name}" if self._in_boolean_context(node) else f"bool({name})"
-        return f"not {name}"
+            if not self._in_boolean_context(node):
+                return f"bool({text})"
+            if operand_name is None and isinstance(
+                node.parent,
+                (
+                    nodes.BoolOp,
+                    nodes.UnaryOp,
+                    nodes.BinOp,
+                    nodes.Compare,
+                    nodes.IfExp,
+                    nodes.NamedExpr,
+                ),
+            ):
+                return utils.parenthesize_operand(operand, node.parent.op_precedence())
+            return text
+        if operand_name is None:
+            return f"not {utils.parenthesize_operand(operand, node.op_precedence())}"
+        return f"not {text}"
 
     def _in_boolean_context(self, node: nodes.Compare) -> bool:
         """Returns True if the comparison is used in a boolean context; False otherwise.
