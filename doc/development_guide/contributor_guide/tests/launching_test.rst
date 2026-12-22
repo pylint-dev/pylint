@@ -96,6 +96,11 @@ compare with it. Only launch it again when ``main`` changed. The output of ``--t
 the ``tests/.pylint_primer_tests`` directory of the worktree you launched the primer from. On
 Continuous Integration the run is split into several batches (see the ``--batches`` option).
 
+Add ``--cache`` to ``run`` to store the result of each repository next to the clones, and to
+reuse it as long as nothing changed: the code of ``pylint`` and ``astroid``, the installed
+packages, the version of Python and the repository. Worktrees share these results too, so
+``main`` is only linted once.
+
 The list of repositories is created on the basis of three criteria: 1) projects need to use a diverse
 range of language features, 2) projects need to be well maintained and 3) projects should not have a codebase
 that is too repetitive. This guarantees a good balance between speed of our CI and finding potential bugs.

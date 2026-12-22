@@ -111,28 +111,31 @@ branch involving it should be listed as partial.
 
 ## Running the primer
 
-The primer runs pylint on big open source projects. Cloning them takes gigabytes, so git
-worktrees share the clones.
+The primer runs pylint on big open source projects. Cloning them takes gigabytes and
+linting them takes a long time, so git worktrees share the clones and the results.
 
 **Rule: launch the primer with `python -m tests.primer`, from the root of the worktree
-you want to test.**
+you want to test, and always use `--cache`.**
 
 ```shell
 python -m tests.primer prepare --clone
-python -m tests.primer run --type=pr
+python -m tests.primer run --type=pr --cache
 ```
 
 - Do not use `python tests/primer/__main__.py`: it tests the pylint that is installed,
   which may come from another worktree.
 - Your worktree must include the latest minor release, so rebase it if it is older. The
   commits of the clones only change with these releases.
-- The clones and the output of `main` are in `tests/.pylint_primer_tests` in the main
-  checkout, for all the worktrees. Never edit or delete them. The output of
-  `run --type=pr` is in the same directory of your own worktree.
+- `--cache` only lints a project again if something changed, uncommitted changes
+  included. Do not launch a run again to check a result.
+- The clones, the stored results and the output of `main` are in
+  `tests/.pylint_primer_tests` in the main checkout, for all the worktrees. Never edit
+  or delete them. The output of `run --type=pr` is in the same directory of your own
+  worktree.
 
 To see the effect of a change, give the output of `main` and yours to `compare`. Only
-launch `run --type=main` if the output of `main` is missing or if `main` changed since,
-and always from a checkout of `main`.
+launch `run --type=main --cache` if the output of `main` is missing or if `main` changed
+since, and always from a checkout of `main`.
 
 ## AST-based checking
 
