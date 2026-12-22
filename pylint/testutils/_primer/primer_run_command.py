@@ -8,6 +8,7 @@ import json
 import sys
 import warnings
 from io import StringIO
+from pathlib import Path
 
 from git.repo import Repo
 
@@ -26,27 +27,31 @@ CRASH_TEMPLATE_INTRO = "There is a pre-filled template"
 
 
 class RunCommand(PrimerCommand):
+    @property
+    def packages_to_run(self) -> dict[str, PackageToLint]:
+        """The packages of the current batch, or all of them without batches."""
+        if self.config.batches is None:
+            return self.packages
+        return dict(
+            list(self.packages.items())[self.config.batchIdx :: self.config.batches]
+        )
+
+    @property
+    def output_path(self) -> Path:
+        version = ".".join(str(i) for i in sys.version_info[:2])
+        batch = f"_batch{self.config.batchIdx}.txt" if self.config.batches else ""
+        return self.primer_directory / f"output_{version}_{self.config.type}{batch}"
+
     def run(self) -> None:
         packages: PackageMessages = {}
         fatal_msgs: list[Message] = []
-        package_data_iter = (
-            self.packages.items()
-            if self.config.batches is None
-            else list(self.packages.items())[
-                self.config.batchIdx :: self.config.batches
-            ]
-        )
-        for package, data in package_data_iter:
+        for package, data in self.packages_to_run.items():
             messages, p_fatal_msgs = self._lint_package(package, data)
             fatal_msgs += p_fatal_msgs
             local_commit = Repo(data.clone_directory).head.object.hexsha
             packages[package] = PackageData(commit=local_commit, messages=messages)
-        path = self.primer_directory / (
-            f"output_{'.'.join(str(i) for i in sys.version_info[:2])}_{self.config.type}"
-            + (f"_batch{self.config.batchIdx}.txt" if self.config.batches else "")
-        )
-        print(f"Writing result in {path}")
-        with open(path, "w", encoding="utf-8") as f:
+        print(f"Writing result in {self.output_path}")
+        with open(self.output_path, "w", encoding="utf-8") as f:
             json.dump(packages, f)
         # Assert that a PR run does not introduce new fatal errors
         if self.config.type == "pr":
