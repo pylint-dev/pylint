@@ -7,7 +7,9 @@ from __future__ import annotations
 from pathlib import Path
 
 from pylint.testutils._primer.pyreverse_primer import PyreversePrimer
+from pylint.testutils._primer.shared_clones import use_shared_clones
 
+CHECKOUT = Path(__file__).resolve().parent.parent.parent
 PRIMER_DIRECTORY = Path(__file__).parent.parent / ".pyreverse_primer_tests/"
 PACKAGES_TO_PRIME_PATH = Path(__file__).parent / "packages_to_prime.json"
 
@@ -17,4 +19,7 @@ if __name__ == "__main__":
         PRIMER_DIRECTORY,
         PACKAGES_TO_PRIME_PATH,
     )
+    # The paths given to 'compare' are relative to the current directory
+    if primer.config.command != "compare":
+        use_shared_clones(CHECKOUT)
     primer.run()

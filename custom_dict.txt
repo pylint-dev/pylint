@@ -411,6 +411,8 @@ vectorisation
 virtualized
 wc
 whitespaces
+worktree
+worktrees
 xfails
 xml
 xyz

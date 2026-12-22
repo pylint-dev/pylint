@@ -15,7 +15,10 @@ from git.repo import Repo
 from pylint.lint import Run
 from pylint.message import Message
 from pylint.reporters.json_reporter import JSON2Reporter, JSONMessage
-from pylint.testutils._primer.package_to_lint import PackageToLint
+from pylint.testutils._primer.package_to_lint import (
+    PRIMER_DIRECTORY_PATH,
+    PackageToLint,
+)
 from pylint.testutils._primer.primer_command import (
     PackageData,
     PackageMessages,
@@ -38,9 +41,14 @@ class RunCommand(PrimerCommand):
 
     @property
     def output_path(self) -> Path:
+        """The output of 'main' is next to the clones, so git worktrees share it."""
+        is_main = self.config.type == "main"
+        directory = (
+            PRIMER_DIRECTORY_PATH.resolve() if is_main else self.primer_directory
+        )
         version = ".".join(str(i) for i in sys.version_info[:2])
         batch = f"_batch{self.config.batchIdx}.txt" if self.config.batches else ""
-        return self.primer_directory / f"output_{version}_{self.config.type}{batch}"
+        return directory / f"output_{version}_{self.config.type}{batch}"
 
     def run(self) -> None:
         packages: PackageMessages = {}

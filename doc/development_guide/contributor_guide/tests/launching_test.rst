@@ -77,16 +77,24 @@ To run the primer test for the ``stdlib``, which only checks for crashes and fat
 To produce the output generated on Continuous Integration for the linting of external repositories,
 run these commands::
 
-    python tests/primer/__main__.py prepare --clone
-    python tests/primer/__main__.py run --type=pr
+    python -m tests.primer prepare --clone
+    python -m tests.primer run --type=pr
 
 To fully simulate the process on Continuous Integration, checkout ``main`` and run::
 
-    python tests/primer/__main__.py run --type=main
-    python tests/primer/__main__.py compare --base-file=<main output> --new-file=<pr output> --commit=<sha>
+    python -m tests.primer run --type=main
+    python -m tests.primer compare --base-file=<main output> --new-file=<pr output> --commit=<sha>
 
-The output files live in the ``tests/.pylint_primer_tests`` directory. On Continuous
-Integration the run is split into several batches (see the ``--batches`` option).
+The repositories are cloned once in the ``tests/.pylint_primer_tests`` directory of the
+main checkout. If you use ``git worktree``, all your worktrees share these clones. Their
+commits only change with each minor release, so rebase worktrees that are older than that.
+Launch it from the root of a worktree with ``python -m``, as above: this tests the code of
+this worktree, even if the installed ``pylint`` comes from another one.
+
+The output of ``main`` is in the same directory as the clones, so all your worktrees can
+compare with it. Only launch it again when ``main`` changed. The output of ``--type=pr`` is in
+the ``tests/.pylint_primer_tests`` directory of the worktree you launched the primer from. On
+Continuous Integration the run is split into several batches (see the ``--batches`` option).
 
 The list of repositories is created on the basis of three criteria: 1) projects need to use a diverse
 range of language features, 2) projects need to be well maintained and 3) projects should not have a codebase
@@ -111,13 +119,13 @@ to run ``pyreverse`` on::
 
 To produce the output generated on Continuous Integration, run these commands::
 
-    python tests/primer/pyreverse_primer.py prepare --clone
-    python tests/primer/pyreverse_primer.py run --type=pr
+    python -m tests.primer.pyreverse_primer prepare --clone
+    python -m tests.primer.pyreverse_primer run --type=pr
 
 To fully simulate the process on Continuous Integration, checkout ``main`` and run::
 
-    python tests/primer/pyreverse_primer.py run --type=main
-    python tests/primer/pyreverse_primer.py compare --base-file=<main output> --new-file=<pr output> --commit=<sha>
+    python -m tests.primer.pyreverse_primer run --type=main
+    python -m tests.primer.pyreverse_primer compare --base-file=<main output> --new-file=<pr output> --commit=<sha>
 
 The output files live in the ``tests/.pyreverse_primer_tests`` directory.
 
