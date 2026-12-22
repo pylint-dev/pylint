@@ -50,7 +50,10 @@ class ConsiderUsingAnyOrAllChecker(BaseChecker):
         if isinstance(condition, nodes.Call) and isinstance(condition.func, nodes.Name):
             if condition.func.name in {"any", "all"}:
                 func = safe_infer(condition.func)
-                if isinstance(func, nodes.FunctionDef) and func.root().name == "builtins":
+                if (
+                    isinstance(func, nodes.FunctionDef)
+                    and func.root().name == "builtins"
+                ):
                     return
 
         if_children = list(node.body[0].get_children())
