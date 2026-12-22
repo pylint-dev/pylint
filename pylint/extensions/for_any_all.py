@@ -15,6 +15,7 @@ from pylint.checkers.utils import (
     assigned_bool,
     only_required_for_messages,
     returns_bool,
+    safe_infer,
 )
 from pylint.interfaces import HIGH
 
@@ -41,6 +42,16 @@ class ConsiderUsingAnyOrAllChecker(BaseChecker):
         if node.orelse or node.body[0].orelse:
             # The else clause of the loop or of the if would be lost
             return
+
+        # Avoid suggesting a second quantifier around an existing any/all call.
+        condition = node.body[0].test
+        if isinstance(condition, nodes.UnaryOp) and condition.op == "not":
+            condition = condition.operand
+        if isinstance(condition, nodes.Call) and isinstance(condition.func, nodes.Name):
+            if condition.func.name in {"any", "all"}:
+                func = safe_infer(condition.func)
+                if isinstance(func, nodes.FunctionDef) and func.root().name == "builtins":
+                    return
 
         if_children = list(node.body[0].get_children())
         node_after_loop = node.next_sibling()
