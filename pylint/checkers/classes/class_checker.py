@@ -60,13 +60,24 @@ BUILTIN_DECORATORS = {"builtins.property", "builtins.classmethod"}
 # takes different arguments there without breaking substitutability, because
 # callers name the concrete class instead of going through the base one.
 CONSTRUCTOR_METHODS = {"__new__", "__init__", "__init_subclass__", "__post_init__"}
+
+
+def _infer_to_same_values(first: nodes.Name, second: nodes.Name) -> bool:
+    """Check if two names are inferred to the same values."""
+    try:
+        return set(first.infer()) == set(second.infer())
+    except astroid.InferenceError:
+        # We can't know what an undefined name refers to: assume the values differ
+        return False
+
+
 ASTROID_TYPE_COMPARATORS = {
     nodes.Const: lambda a, b: a.value == b.value,
     nodes.ClassDef: lambda a, b: a.qname == b.qname,
     nodes.Tuple: lambda a, b: a.elts == b.elts,
     nodes.List: lambda a, b: a.elts == b.elts,
     nodes.Dict: lambda a, b: a.items == b.items,
-    nodes.Name: lambda a, b: set(a.infer()) == set(b.infer()),
+    nodes.Name: _infer_to_same_values,
 }
 
 # Dealing with useless override detection, with regard
