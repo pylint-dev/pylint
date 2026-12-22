@@ -1,0 +1,4 @@
+Fix a false positive for ``consider-swap-variables`` when the temporary variable is read after
+the swap. The suggested tuple form does not define this variable.
+
+Refs #12137

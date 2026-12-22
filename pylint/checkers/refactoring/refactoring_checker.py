@@ -2076,6 +2076,18 @@ class RefactoringChecker(checkers.BaseTokenChecker):
                 return True
         return False
 
+    @staticmethod
+    def _is_read_elsewhere(target: nodes.AssignName, known_read: nodes.Name) -> bool:
+        """Check if the value assigned to target is read by a name other than
+        known_read.
+        """
+        return any(
+            name.name == target.name
+            and name is not known_read
+            and target in name.lookup(name.name)[1]
+            for name in target.scope().nodes_of_class(nodes.Name)
+        )
+
     def _check_swap_variables(self, node: nodes.Return | nodes.Assign) -> None:
         if not (node.next_sibling() and node.next_sibling().next_sibling()):
             return
@@ -2087,6 +2099,8 @@ class RefactoringChecker(checkers.BaseTokenChecker):
         left = [node.targets[0].name for node in assignments]
         right = [node.value.name for node in assignments]
         if left[0] == right[-1] and left[1:] == right[:-1]:
+            if self._is_read_elsewhere(node.targets[0], assignments[-1].value):
+                return
             self._reported_swap_nodes.update(assignments)
             message = "consider-swap-variables"
             self.add_message(message, node=node)
