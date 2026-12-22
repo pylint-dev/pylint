@@ -121,11 +121,11 @@ def defined_later():
     return "later"
 
 
-# The name is only bound once the statement that contains the lambda is done.
-SCHEMA = Wrapper(lambda x: SCHEMA.func(x))
-ANNOTATED_SCHEMA: Wrapper = Wrapper(lambda x: ANNOTATED_SCHEMA.func(x))
+# A recursive definition: without the lambda, the name is not defined yet.
+NESTED = {"leaf": str, "node": lambda x: NESTED["leaf"](x)}
+ANNOTATED_NESTED: dict = {"leaf": str, "node": lambda x: ANNOTATED_NESTED["leaf"](x)}
 # +1: [unnecessary-lambda]
-OTHER_SCHEMA: Wrapper = Wrapper(lambda x: SCHEMA.func(x))
+NOT_RECURSIVE: dict = {"node": lambda x: NESTED["leaf"](x)}
 
 
 class Parent:
