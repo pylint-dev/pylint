@@ -1818,8 +1818,9 @@ class VariablesChecker(BaseChecker):
                 line = definition.fromlineno
                 # A dummy name can still shadow an imported name,
                 # like ``_`` imported from ``gettext``.
-                if not self._is_name_ignored(stmt, name) or isinstance(
-                    definition, (nodes.Import, nodes.ImportFrom)
+                if not self._is_name_ignored(stmt, name) or (
+                    isinstance(definition, (nodes.Import, nodes.ImportFrom))
+                    and self.linter.config.dummy_variables_rgx.match(name)
                 ):
                     self.add_message(
                         "redefined-outer-name", args=(name, line), node=stmt
