@@ -561,7 +561,11 @@ class BasicChecker(_BasicChecker):
     @staticmethod
     def _is_assigned_by_own_statement(node: nodes.Lambda, name: str) -> bool:
         """Check if ``name`` is a target of the assignment that contains the lambda."""
-        match node.statement():
+        statement = node.statement()
+        if isinstance(statement.scope(), nodes.ClassDef):
+            # A lambda can't see the names of the class body it is in.
+            return False
+        match statement:
             case nodes.Assign(targets=targets):
                 pass
             case nodes.AnnAssign(target=target):

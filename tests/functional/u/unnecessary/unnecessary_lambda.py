@@ -128,6 +128,13 @@ ANNOTATED_NESTED: dict = {"leaf": str, "node": lambda x: ANNOTATED_NESTED["leaf"
 NOT_RECURSIVE: dict = {"node": lambda x: NESTED["leaf"](x)}
 
 
+class ClassBody:  # pylint: disable=too-few-public-methods
+    """The lambda uses the global name, it can't see the one from the class body."""
+
+    # +1: [unnecessary-lambda]
+    defined_later = Wrapper(lambda: defined_later())
+
+
 class Parent:
     """Rebinds some of its attributes after the instance is created."""
 
