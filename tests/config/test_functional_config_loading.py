@@ -93,11 +93,11 @@ def test_functional_config_loading(
             )
             assert runner.linter.msg_status == expected_code
         except SystemExit as e:
-            # Case where the conf exit with an argparse error
+            # Case where the conf exit with a usage error, argparse writes it to
+            # stderr and 'unrecognized-option' goes through the reporter to stdout
             assert e.code == expected_code
             out, err = capsys.readouterr()
-            assert out == ""
-            assert err.rstrip() == expected_output.rstrip()
+            assert (out + err).rstrip() == expected_output.rstrip()
             return
 
     out, err = capsys.readouterr()

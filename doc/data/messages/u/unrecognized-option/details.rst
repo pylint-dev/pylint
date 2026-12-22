@@ -14,4 +14,8 @@ When the following should be used::
     [tool.pylint]
     jobs = "10"
 
+Pylint exits with code 32 (usage error) without linting anything when this message is
+raised. If you need to keep an unknown option in a configuration file, for example to
+share it between several versions of pylint, disable ``unrecognized-option`` in that file.
+
 This warning was released in pylint 2.14: bad options were silently failing before.
