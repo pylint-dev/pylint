@@ -150,6 +150,22 @@ class CodeStyleChecker(BaseChecker):
                     )
 
     @only_required_for_messages("consider-using-namedtuple-or-dataclass")
+    def visit_module(self, node: nodes.Module) -> None:
+        self._unpacked_mappings: set[nodes.Dict] | None = None
+
+    def _entries_used_as_kwargs(self, node: nodes.Dict) -> bool:
+        # Look ahead only once, and only for modules with a candidate mapping.
+        if self._unpacked_mappings is None:
+            self._unpacked_mappings = set()
+            for keyword in node.root().nodes_of_class(nodes.Keyword):
+                if keyword.arg is not None or not isinstance(keyword.value, nodes.Subscript):
+                    continue
+                mapping = safe_infer(keyword.value.value)
+                if isinstance(mapping, nodes.Dict):
+                    self._unpacked_mappings.add(mapping)
+        return node in self._unpacked_mappings
+
+    @only_required_for_messages("consider-using-namedtuple-or-dataclass")
     def visit_dict(self, node: nodes.Dict) -> None:
         self._check_dict_consider_namedtuple_dataclass(node)
 
@@ -215,7 +231,7 @@ class CodeStyleChecker(BaseChecker):
             keys_intersection: set[_KeyTuple] = set(key_tuples[0])
             for sub_key_tuples in key_tuples[1:]:
                 keys_intersection.intersection_update(sub_key_tuples)
-            if not keys_intersection:
+            if not keys_intersection or self._entries_used_as_kwargs(node):
                 return
 
             self.add_message("consider-using-namedtuple-or-dataclass", node=node)
