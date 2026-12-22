@@ -8,3 +8,7 @@ unnecessary-lambda:25:4:25:53:<lambda>:Lambda may not be necessary:UNDEFINED
 unnecessary-lambda:27:4:27:71:<lambda>:Lambda may not be necessary:UNDEFINED
 unnecessary-lambda:31:4:31:31:<lambda>:Lambda may not be necessary:UNDEFINED
 unnecessary-lambda:33:4:33:44:<lambda>:Lambda may not be necessary:UNDEFINED
+unnecessary-lambda:128:32:128:56:<lambda>:Lambda may not be necessary:UNDEFINED
+unnecessary-lambda:142:17:142:39:Parent.__init__.<lambda>:Lambda may not be necessary:UNDEFINED
+unnecessary-lambda:144:17:144:41:Parent.__init__.<lambda>:Lambda may not be necessary:UNDEFINED
+unnecessary-lambda:154:17:154:39:Parent.register_later.<lambda>:Lambda may not be necessary:UNDEFINED

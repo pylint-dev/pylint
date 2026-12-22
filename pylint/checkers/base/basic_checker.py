@@ -558,6 +558,42 @@ class BasicChecker(_BasicChecker):
             for a in args
         )
 
+    @staticmethod
+    def _is_assigned_by_own_statement(node: nodes.Lambda, name: str) -> bool:
+        """Check if ``name`` is a target of the assignment that contains the lambda."""
+        match node.statement():
+            case nodes.Assign(targets=targets):
+                pass
+            case nodes.AnnAssign(target=target):
+                targets = [target]
+            case _:
+                return False
+        return any(
+            assigned.name == name
+            for target in targets
+            for assigned in target.nodes_of_class(nodes.AssignName)
+        )
+
+    @staticmethod
+    def _can_be_rebound(node: nodes.Lambda, attribute: nodes.Attribute) -> bool:
+        """Check if an instance attribute can be reassigned after the lambda exists."""
+        instance = utils.safe_infer(attribute.expr)
+        if not isinstance(instance, astroid.Instance):
+            return False
+        try:
+            assignments = instance._proxied.instance_attr(attribute.attrname)
+        except astroid.AttributeInferenceError:
+            return False
+        lambda_frame = node.parent.frame()
+        return any(
+            (
+                assignment.lineno > node.lineno
+                if assignment.frame() is lambda_frame
+                else assignment.frame().name != "__init__"
+            )
+            for assignment in assignments
+        )
+
     @utils.only_required_for_messages("unnecessary-lambda")
     def visit_lambda(self, node: nodes.Lambda) -> None:
         """Check whether the lambda is suspicious."""
@@ -609,16 +645,21 @@ class BasicChecker(_BasicChecker):
         # The lambda is necessary if it uses its parameter in the function it is
         # calling in the lambda's body
         # e.g. lambda foo: (func1 if foo else func2)(foo)
-        # or if a variable in the called expression is reassigned or deleted later
+        # or if a variable in the called expression is reassigned or deleted later,
+        # or is being assigned by the statement that contains the lambda
         for name in call.func.nodes_of_class(nodes.Name):
             if (
                 name.lookup(name.name)[0] is node
                 or utils.is_reassigned_after_current(node, name.name)
                 or utils.is_deleted_after_current(node, name.name)
+                or self._is_assigned_by_own_statement(node, name.name)
             ):
                 return
-
-        self.add_message("unnecessary-lambda", node=node)
+        if not any(
+            self._can_be_rebound(node, attribute)
+            for attribute in call.func.nodes_of_class(nodes.Attribute)
+        ):
+            self.add_message("unnecessary-lambda", node=node)
 
     @utils.only_required_for_messages("dangerous-default-value")
     def visit_functiondef(self, node: nodes.FunctionDef) -> None:
