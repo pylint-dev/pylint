@@ -1538,20 +1538,20 @@ a.py:1:4: E0001: Parsing failed: 'invalid syntax (a, line 1)' (syntax-error)"""
         )
 
     def test_line_too_long_useless_suppression(self) -> None:
-        """A test that demonstrates a known false positive for useless-suppression.
-
-        See https://github.com/pylint-dev/pylint/issues/3368
-
-        If you manage to make this test fail and remove the useless-suppression
-        warning please contact open a Pylint PR!
+        """Regression test for issue #3368: disabling line-too-long inline on a
+        comment in a code-less module must not emit useless-suppression.
         """
         module = join(HERE, "regrtest_data", "line_too_long_no_code.py")
         expected = textwrap.dedent(f"""
         {module}:1:0: I0011: Locally disabling line-too-long (C0301) (locally-disabled)
-        {module}:1:0: I0021: Useless suppression of 'line-too-long' (useless-suppression)
+        {module}:1:0: I0020: Suppressed 'line-too-long' (from line 1) (suppressed-message)
         """)
 
-        self._test_output([module, "--enable=all"], expected_output=expected)
+        self._test_output(
+            [module, "--enable=all"],
+            expected_output=expected,
+            unexpected_output="useless-suppression",
+        )
 
     def test_output_no_header(self) -> None:
         module = join(HERE, "data", "clientmodule_test.py")
