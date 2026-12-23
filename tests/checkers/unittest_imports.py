@@ -7,7 +7,7 @@
 import os
 
 import astroid
-from pytest import CaptureFixture
+from pytest import CaptureFixture, MonkeyPatch
 
 from pylint.checkers import imports
 from pylint.interfaces import UNDEFINED
@@ -255,3 +255,48 @@ class TestImportsChecker(CheckerTestCase):
             in output
         )
         assert len(errors) == 0
+
+    @staticmethod
+    def test_cyclic_import_class_named_like_module(
+        capsys: CaptureFixture[str], monkeypatch: MonkeyPatch
+    ) -> None:
+        """``from module1 import Base`` imports the package, not ``module1/base.py``.
+
+        On a case-insensitive file system such as macOS's, ``os.path.isfile`` also
+        finds ``module1/Base.py``. Simulate that, so the cycle between ``module1``
+        and ``module1.derived`` is checked on every platform.
+        Regression test for https://github.com/pylint-dev/pylint/issues/9168
+        """
+        real_isfile = os.path.isfile
+
+        def case_insensitive_isfile(path: str | os.PathLike[str]) -> bool:
+            directory, name = os.path.split(path)
+            try:
+                entries = os.listdir(directory or ".")
+            except OSError:
+                return False
+            return any(
+                entry.lower() == name.lower()
+                and real_isfile(os.path.join(directory, entry))
+                for entry in entries
+            )
+
+        monkeypatch.setattr(os.path, "isfile", case_insensitive_isfile)
+        astroid.MANAGER.clear_cache()
+        try:
+            Run(
+                [
+                    os.path.join(
+                        REGR_DATA, "cyclic_import_class_named_like_module", "module1"
+                    ),
+                    "--disable=all",
+                    "--enable=cyclic-import",
+                    "-sn",
+                ],
+                exit=False,
+            )
+        finally:
+            astroid.MANAGER.clear_cache()
+        output, errors = capsys.readouterr()
+        assert "Cyclic import (module1 -> module1.derived)" in output
+        assert errors == ""

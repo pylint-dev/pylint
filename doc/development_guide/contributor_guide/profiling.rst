@@ -31,6 +31,13 @@ code that uses them.
 Without ``--codspeed``, each benchmark runs once as a normal test, and the ones linting
 a primer project are skipped.
 
+The ``test_bench_one_checker`` benchmarks run each checker on the functional tests. With
+``--codspeed`` they use the functional tests of the last minor release, cloned at the
+commit pinned in ``tests/benchmark/frozen_functional_tests.json``: a pull request that
+adds a functional test does not change their results. The release of a minor version
+moves that pin, like the commits of the primer projects. Without ``--codspeed`` they use
+the functional tests of your checkout.
+
 Performance analysis for Pylint
 -------------------------------
 

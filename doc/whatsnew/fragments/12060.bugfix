@@ -1,0 +1,4 @@
+``consider-math-not-float`` now suggests ``-math.inf`` for negative infinity strings
+with leading whitespace, such as ``float(" -Infinity ")``.
+
+Refs #12060

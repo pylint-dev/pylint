@@ -70,6 +70,10 @@ class AsyncChecker(checkers.BaseChecker):
                     try:
                         inferred.getattr("__aenter__")
                         inferred.getattr("__aexit__")
+                    except astroid.exceptions.InferenceError:
+                        # The lookup through the metaclass hit an attribute
+                        # that cannot be inferred, so the protocol may exist.
+                        continue
                     except astroid.exceptions.NotFoundError:
                         if isinstance(inferred, astroid.Instance):
                             # If we do not know the bases of this class,

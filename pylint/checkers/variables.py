@@ -1867,14 +1867,21 @@ class VariablesChecker(BaseChecker):
         if is_method and node.is_abstract():
             return
 
-        global_names = _flattened_scope_names(node.nodes_of_class(nodes.Global))
-        nonlocal_names = _flattened_scope_names(node.nodes_of_class(nodes.Nonlocal))
+        # Collect everything in one walk of the function instead of three.
+        global_names: set[str] = set()
+        nonlocal_names: set[str] = set()
         comprehension_target_names: set[str] = set()
-
-        for comprehension_scope in node.nodes_of_class(nodes.ComprehensionScope):
-            for generator in comprehension_scope.generators:
-                for name in utils.find_assigned_names_recursive(generator.target):
-                    comprehension_target_names.add(name)
+        for child in node.nodes_of_class(
+            (nodes.Global, nodes.Nonlocal, nodes.ComprehensionScope)
+        ):
+            if isinstance(child, nodes.Global):
+                global_names.update(child.names)
+            elif isinstance(child, nodes.Nonlocal):
+                nonlocal_names.update(child.names)
+            else:
+                for generator in child.generators:
+                    for name in utils.find_assigned_names_recursive(generator.target):
+                        comprehension_target_names.add(name)
 
         for name, stmts in not_consumed.items():
             self._check_is_unused(
@@ -2132,6 +2139,7 @@ class VariablesChecker(BaseChecker):
                 self._check_late_binding_closure(node)
                 return (VariableVisitConsumerAction.RETURN, None)
 
+        uncertain_count = len(current_consumer.consumed_uncertain.get(node.name, ()))
         found_nodes = current_consumer.get_next_to_consume(node)
         if found_nodes is None:
             return (VariableVisitConsumerAction.CONTINUE, None)
@@ -2261,12 +2269,25 @@ class VariablesChecker(BaseChecker):
                     and utils.get_node_first_ancestor_of_type(stmt, nodes.FunctionDef)
                     or isinstance(stmt, nodes.TypeAlias)
                 ):
-                    self.add_message(
-                        "used-before-assignment",
-                        args=node.name,
-                        node=node,
-                        confidence=HIGH,
-                    )
+                    # The definition found comes after the use, but an earlier
+                    # one that may not have executed could still bind the name.
+                    # If that path reports nothing (e.g. for a shadowed builtin,
+                    # which a later assignment makes local), keep the error.
+                    if not (
+                        any(
+                            (n.lineno, n.col_offset) < (node.lineno, node.col_offset)
+                            for n in current_consumer.consumed_uncertain.get(
+                                node.name, []
+                            )[uncertain_count:]
+                        )
+                        and self._report_unfound_name_definition(node, current_consumer)
+                    ):
+                        self.add_message(
+                            "used-before-assignment",
+                            args=node.name,
+                            node=node,
+                            confidence=HIGH,
+                        )
                     return (VariableVisitConsumerAction.RETURN, found_nodes)
 
             elif base_scope_type == "lambda":
@@ -3594,7 +3615,9 @@ class VariablesChecker(BaseChecker):
                 del not_consumed[elt_name]
                 continue
 
-            if elt_name not in node.locals:
+            # A module level ``__getattr__`` (PEP 562) can serve names that are not
+            # defined statically, so a name missing from the locals may still exist.
+            if elt_name not in node.locals and "__getattr__" not in node.locals:
                 if not node.package:
                     self.add_message(
                         "undefined-all-variable", args=(elt_name,), node=elt
