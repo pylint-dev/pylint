@@ -578,7 +578,7 @@ class ImportsChecker(DeprecatedMixin, BaseChecker):
             if imported_module is None:
                 continue
 
-            self._add_imported_module(node, imported_module.name)
+            self._add_imported_module(node, imported_module.name, imported_module)
 
     def visit_importfrom(self, node: nodes.ImportFrom) -> None:
         """Triggered when a from statement is seen."""
@@ -605,9 +605,11 @@ class ImportsChecker(DeprecatedMixin, BaseChecker):
             return
         for name, _ in node.names:
             if name != "*":
-                self._add_imported_module(node, f"{imported_module.name}.{name}")
+                self._add_imported_module(
+                    node, f"{imported_module.name}.{name}", imported_module
+                )
             else:
-                self._add_imported_module(node, imported_module.name)
+                self._add_imported_module(node, imported_module.name, imported_module)
 
     def leave_module(self, node: nodes.Module) -> None:
         # Skip the expensive isort-based classification when no
@@ -1137,7 +1139,29 @@ class ImportsChecker(DeprecatedMixin, BaseChecker):
             raise astroid.AstroidError from e
         return None
 
-    def _add_imported_module(self, node: ImportNode, importedmodname: str) -> None:
+    @staticmethod
+    def _is_same_module(
+        current_module: nodes.Module, imported_module: nodes.Module | None
+    ) -> bool:
+        """Return True if *imported_module* refers to *current_module* or cannot be distinguished."""
+        if (
+            imported_module is None
+            or imported_module is current_module
+            or imported_module.name != current_module.name
+        ):
+            return True
+        if not imported_module.file or not current_module.file:
+            return True
+        return os.path.realpath(imported_module.file) == os.path.realpath(
+            current_module.file
+        )
+
+    def _add_imported_module(
+        self,
+        node: ImportNode,
+        importedmodname: str,
+        imported_module: nodes.Module | None = None,
+    ) -> None:
         """Notify an imported module, used to analyze dependencies."""
         module_file = node.root().file
         context_name = node.root().name
@@ -1154,7 +1178,8 @@ class ImportsChecker(DeprecatedMixin, BaseChecker):
             pass
 
         if context_name == importedmodname:
-            self.add_message("import-self", node=node)
+            if self._is_same_module(node.root(), imported_module):
+                self.add_message("import-self", node=node)
 
         elif not astroid.modutils.is_stdlib_module(importedmodname):
             # if this is not a package __init__ module
