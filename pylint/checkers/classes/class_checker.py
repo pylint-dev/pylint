@@ -60,13 +60,20 @@ BUILTIN_DECORATORS = {"builtins.property", "builtins.classmethod"}
 # takes different arguments there without breaking substitutability, because
 # callers name the concrete class instead of going through the base one.
 CONSTRUCTOR_METHODS = {"__new__", "__init__", "__init_subclass__", "__post_init__"}
+def _compare_names(a: nodes.Name, b: nodes.Name) -> bool:
+    try:
+        return set(a.infer()) == set(b.infer())
+    except astroid.exceptions.InferenceError:
+        return False
+
+
 ASTROID_TYPE_COMPARATORS = {
     nodes.Const: lambda a, b: a.value == b.value,
     nodes.ClassDef: lambda a, b: a.qname == b.qname,
     nodes.Tuple: lambda a, b: a.elts == b.elts,
     nodes.List: lambda a, b: a.elts == b.elts,
     nodes.Dict: lambda a, b: a.items == b.items,
-    nodes.Name: lambda a, b: set(a.infer()) == set(b.infer()),
+    nodes.Name: _compare_names,
 }
 
 # Dealing with useless override detection, with regard
