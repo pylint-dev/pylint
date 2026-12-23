@@ -611,6 +611,13 @@ def _has_uninferable_base(klass: nodes.ClassDef) -> bool:
     return False
 
 
+def _have_same_call_convention(
+    async_method: nodes.AsyncFunctionDef, method: nodes.FunctionDef
+) -> bool:
+    """Check if both methods can give an async iterator without being awaited."""
+    return async_method.is_generator() and not method.is_generator()
+
+
 def _is_attribute_property(name: str, klass: nodes.ClassDef) -> bool:
     """Check if the given attribute *name* is a property in the given *klass*.
 
@@ -1804,14 +1811,22 @@ a metaclass class method.",
         parent_is_async = isinstance(parent_function_node, nodes.AsyncFunctionDef)
         current_is_async = isinstance(function_node, nodes.AsyncFunctionDef)
 
-        if parent_is_async and not current_is_async:
+        if (
+            parent_is_async
+            and not current_is_async
+            and not _have_same_call_convention(parent_function_node, function_node)
+        ):
             self.add_message(
                 "invalid-overridden-method",
                 args=(function_node.name, "async", "non-async"),
                 node=function_node,
             )
 
-        elif not parent_is_async and current_is_async:
+        elif (
+            not parent_is_async
+            and current_is_async
+            and not _have_same_call_convention(function_node, parent_function_node)
+        ):
             self.add_message(
                 "invalid-overridden-method",
                 args=(function_node.name, "non-async", "async"),

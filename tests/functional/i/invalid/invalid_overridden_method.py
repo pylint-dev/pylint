@@ -1,5 +1,7 @@
 # pylint: disable=missing-docstring,too-few-public-methods,disallowed-name,invalid-name,unused-argument
 import abc
+from collections.abc import AsyncIterator
+from contextlib import AbstractAsyncContextManager, asynccontextmanager
 
 
 class SuperClass(metaclass=abc.ABCMeta):
@@ -125,3 +127,64 @@ class B(A):
     @multiple_returns
     def bar2(self):  # [invalid-overridden-method]
         return False
+
+
+# https://github.com/pylint-dev/pylint/issues/5761
+# An async generator is called without 'await', like a function that is not async.
+
+class Reader(metaclass=abc.ABCMeta):
+    @abc.abstractmethod
+    def read(self) -> AsyncIterator[int]:
+        pass
+
+    @abc.abstractmethod
+    def open(self) -> AbstractAsyncContextManager[int]:
+        pass
+
+    async def read_default(self):
+        yield 1
+
+    @abc.abstractmethod
+    async def read_later(self) -> AsyncIterator[int]:
+        pass
+
+    def read_sync(self):
+        yield 1
+
+    async def read_async(self):
+        yield 1
+
+
+class AsyncGeneratorReader(Reader):
+    async def read(self) -> AsyncIterator[int]:
+        yield 1
+
+    @asynccontextmanager
+    async def open(self) -> AsyncIterator[int]:
+        yield 1
+
+    def read_default(self):
+        return self.read()
+
+    async def read_later(self) -> AsyncIterator[int]:
+        return self.read()
+
+    async def read_sync(self):  # [invalid-overridden-method]
+        yield 1
+
+    def read_async(self):  # [invalid-overridden-method]
+        yield 1
+
+
+class CoroutineReader(Reader):
+    async def read(self) -> AsyncIterator[int]:  # [invalid-overridden-method]
+        return self.read_default()
+
+    async def open(self) -> AbstractAsyncContextManager[int]:  # [invalid-overridden-method]
+        async def nested_generator():
+            yield 1
+
+        return asynccontextmanager(nested_generator)()
+
+    def read_later(self) -> AsyncIterator[int]:  # [invalid-overridden-method]
+        return self.read_default()
