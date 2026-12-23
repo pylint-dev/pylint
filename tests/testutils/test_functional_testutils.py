@@ -128,6 +128,57 @@ def test_expected_output_file_matching(files: list[str], output_file_name: str) 
             assert test_file.expected_output == f".{os.path.sep}{output_file_name}"
 
 
+@pytest.mark.parametrize(
+    ["files", "output_file_name", "is_fallback"],
+    [
+        ([], "file.txt", False),
+        (["file.txt"], "file.txt", False),
+        (["file.315.txt"], "file.txt", False),  # don't match 3.15
+        (["file.42.txt"], "file.txt", False),  # don't match 4.2
+        (["file.32.txt", "file.txt"], "file.32.txt", True),
+        (["file.313.txt", "file.txt"], "file.313.txt", True),
+        (["file.314.txt", "file.txt"], "file.314.txt", False),
+        (
+            [
+                "file.310.txt",
+                "file.313.txt",
+                "file.312.txt",
+                "file.314.txt",
+                "file.txt",
+            ],
+            "file.314.txt",
+            False,
+        ),
+        (
+            ["file.310.txt", "file.313.txt", "file.312.txt", "file.txt"],
+            "file.313.txt",
+            True,
+        ),
+        # an implementation override is not a version
+        (["file.312.pypy.txt", "file.txt"], "file.txt", False),
+        # don't match other test file names accidentally
+        ([".file.313.txt"], "file.txt", False),
+        (["file_other.313.txt"], "file.txt", False),
+        (["other_file.313.txt"], "file.txt", False),
+    ],
+)
+def test_expected_output_fallback_detection(
+    files: list[str], output_file_name: str, is_fallback: bool
+) -> None:
+    """Test output file fallback detection. Pin current Python version to 3.14."""
+    with tempdir():
+        for file in files:
+            with open(file, "w", encoding="utf-8"):
+                ...
+        test_file = FunctionalTestFile(".", "file.py")
+        with patch(
+            "pylint.testutils.functional.test_file._CURRENT_VERSION",
+            new=(3, 14),
+        ):
+            assert test_file.expected_output == f".{os.path.sep}{output_file_name}"
+            assert test_file.expected_output_is_fallback is is_fallback
+
+
 def test_minimal_messages_config_enabled(pytest_config: MagicMock) -> None:
     """Test that all messages not targeted in the functional test are disabled
     when running with --minimal-messages-config.
@@ -163,3 +214,49 @@ def test_minimal_messages_config_excluded_file(pytest_config: MagicMock) -> None
     mod_test = testutils.LintModuleTest(test_file, pytest_config)
     with pytest.raises(Skipped):
         mod_test.setUp()
+
+
+FIX_PLUGIN_DIRECTORY = HERE.parent / "regrtest_data" / "fix"
+
+
+@pytest.fixture(name="fixable_test_file")
+def fixable_test_file_fixture(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> FunctionalTestFile:
+    monkeypatch.syspath_prepend(str(FIX_PLUGIN_DIRECTORY))
+    (tmp_path / "fixable.rc").write_text(
+        "[MAIN]\nload-plugins=fix_plugin\n"
+        "[MESSAGES CONTROL]\ndisable=all\n"
+        "enable=old-name-used,useless-pass-statement\n",
+        encoding="utf8",
+    )
+    filename = tmp_path / "fixable.py"
+    filename.write_text(
+        "print(old_name)  # [old-name-used]\n"
+        "if old_name:  # [old-name-used]\n    print(1)\n    pass  # [useless-pass-statement]\n",
+        encoding="utf8",
+    )
+    return FunctionalTestFile(str(tmp_path), str(filename))
+
+
+def test_get_fixed_source_applies_every_fix(
+    fixable_test_file: FunctionalTestFile,
+) -> None:
+    """The safe and the unsafe fixes are applied, until nothing changes."""
+    lint_test = testutils.LintModuleTest(fixable_test_file)
+    lint_test.check_messages()
+    assert lint_test.get_fixed_source() == (
+        "print(new_name)  # [old-name-used]\n"
+        "if new_name:  # [old-name-used]\n    print(1)\n      # [useless-pass-statement]\n"
+    )
+    # The test file itself is not modified
+    assert "old_name" in Path(fixable_test_file.source).read_text(encoding="utf8")
+
+
+def test_get_fixed_source_without_fix(
+    fixable_test_file: FunctionalTestFile,
+) -> None:
+    Path(fixable_test_file.source).write_text("print(1)\n", encoding="utf8")
+    lint_test = testutils.LintModuleTest(fixable_test_file)
+    lint_test.check_messages()
+    assert lint_test.get_fixed_source() == ""

@@ -97,12 +97,32 @@ class FunctionalTestFile:
         return self._file_type(".rc")
 
     @property
+    def fixed_source(self) -> str:
+        """The expected source code after ``pylint --fix``."""
+        return join(self._directory, self.base + ".fixed")
+
+    @property
     def module(self) -> str:
         package = basename(self._directory)
         return ".".join([package, self.base])
 
     @property
     def expected_output(self) -> str:
+        output, _ = self._resolve_expected_output()
+        return output
+
+    @property
+    def expected_output_is_fallback(self) -> bool:
+        """Whether ``expected_output`` was written for an older Python version.
+
+        ``<test>.312.txt`` is also read by every later version that has no file
+        of its own, so updating it from a later version would change the
+        expected output of 3.12 too.
+        """
+        _, is_fallback = self._resolve_expected_output()
+        return is_fallback
+
+    def _resolve_expected_output(self) -> tuple[str, bool]:
         files = [
             p.stem
             for p in Path(self._directory).glob(f"{split(self.base)[-1]}.[0-9]*.txt")
@@ -110,13 +130,16 @@ class FunctionalTestFile:
         output_options = [
             (int(version[0]), int(version[1:]))
             for s in files
-            if (version := s.rpartition(".")[2]).isalnum()
+            if (version := s.rpartition(".")[2]).isdigit()
         ]
         for opt in sorted(output_options, reverse=True):
             if _CURRENT_VERSION >= opt:
                 str_opt = "".join([str(s) for s in opt])
-                return join(self._directory, f"{self.base}.{str_opt}.txt")
-        return join(self._directory, self.base + ".txt")
+                return (
+                    join(self._directory, f"{self.base}.{str_opt}.txt"),
+                    _CURRENT_VERSION != opt,
+                )
+        return join(self._directory, self.base + ".txt"), False
 
     @property
     def source(self) -> str:

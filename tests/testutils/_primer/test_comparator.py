@@ -2,11 +2,18 @@
 # For details: https://github.com/pylint-dev/pylint/blob/main/LICENSE
 # Copyright (c) https://github.com/pylint-dev/pylint/blob/main/CONTRIBUTORS.txt
 
-import json
 from pathlib import Path
 from typing import cast
 
 import pytest
+from pytest_remaster import (
+    CaseData,
+    Comparison,
+    GoldenMaster,
+    discover_test_cases,
+    json_normalizer,
+    json_serializer,
+)
 
 from pylint.reporters.json_reporter import JSONMessage
 from pylint.testutils._primer.comparator import (
@@ -15,11 +22,14 @@ from pylint.testutils._primer.comparator import (
     _caret_hint,
     _is_same_subject,
     _is_symbol_rename,
+    format_fix,
     format_span,
     message_diff,
 )
 
 CASES_PATH = Path(__file__).parent / "cases"
+# The expected files are written on one line.
+JSON_COMPARISON = Comparison(normalizers=[json_normalizer])
 
 
 def _msg(**overrides: object) -> JSONMessage:
@@ -42,21 +52,28 @@ def _msg(**overrides: object) -> JSONMessage:
     return cast(JSONMessage, base)
 
 
-@pytest.mark.parametrize(
-    "directory",
-    [pytest.param(p, id=p.name) for p in CASES_PATH.iterdir() if p.is_dir()],
-)
-def test_comparator(directory: Path) -> None:
+def _summarize(comparator: Comparator) -> list[dict[str, str | int]]:
+    return [
+        {
+            "package": package,
+            "missing": len(missing["messages"]),
+            "new": len(new["messages"]),
+            "changed": len(changed),
+        }
+        for package, missing, new, changed in comparator
+    ]
+
+
+@pytest.mark.parametrize("case", discover_test_cases(CASES_PATH))
+def test_comparator(case: CaseData, golden_master: GoldenMaster) -> None:
     """Test Comparator with each fixture directory."""
-    comparator = Comparator.from_json(directory / "main.json", directory / "pr.json")
-    expected = json.loads((directory / "expected_comparator.json").read_text("utf-8"))
-    results = list(comparator)
-    assert len(results) == len(expected)
-    for (package, missing, new, changed), exp in zip(results, expected):
-        assert package == exp["package"]
-        assert len(missing["messages"]) == exp["missing"]
-        assert len(new["messages"]) == exp["new"]
-        assert len(changed) == exp["changed"]
+    comparator = Comparator.from_json(case.input / "main.json", case.input / "pr.json")
+    golden_master.check(
+        lambda: _summarize(comparator),
+        case.input / "expected_comparator.json",
+        serializer=json_serializer(),
+        comparison=JSON_COMPARISON,
+    )
 
 
 def test_format_span_without_end_position() -> None:
@@ -167,18 +184,55 @@ def test_message_diff_multiline_value_diffs_line_by_line() -> None:
     )
 
 
-def test_comparator_batched() -> None:
+def test_comparator_batched(golden_master: GoldenMaster) -> None:
     fixture = Path(__file__).parent / "batched_cases"
     comparator = Comparator.from_json(
         fixture / "main_BATCHIDX.json",
         fixture / "pr_BATCHIDX.json",
         batches=2,
     )
-    expected = json.loads((fixture / "expected_comparator.json").read_text("utf-8"))
-    results = list(comparator)
-    assert len(results) == len(expected)
-    for (package, missing, new, changed), exp in zip(results, expected):
-        assert package == exp["package"]
-        assert len(missing["messages"]) == exp["missing"]
-        assert len(new["messages"]) == exp["new"]
-        assert len(changed) == exp["changed"]
+    golden_master.check(
+        lambda: _summarize(comparator),
+        fixture / "expected_comparator.json",
+        serializer=json_serializer(),
+        comparison=JSON_COMPARISON,
+    )
+
+
+_FIX = {
+    "description": "Use a generator instead of a list comprehension",
+    "applicability": "unsafe",
+    "edits": [
+        {"line": 2, "column": 7, "endLine": 2, "endColumn": 8, "newText": ""},
+        {"line": 2, "column": 37, "endLine": 2, "endColumn": 38, "newText": ""},
+    ],
+}
+_PREVIEW = (
+    "-if any([apple > 2 for apple in basket]):\n"
+    "+if any(apple > 2 for apple in basket):"
+)
+
+
+def test_message_diff_shows_a_new_fix_as_a_code_diff() -> None:
+    """The raw edits of a fix are unreadable, the diff of the code is shown."""
+    new = _msg(fix=_FIX, fixPreview=_PREVIEW)
+    assert message_diff(ChangedMessage(old=_msg(), new=new)) == (
+        "New unsafe fix: Use a generator instead of a list comprehension\n"
+        f"```diff\n{_PREVIEW}\n```"
+    )
+    assert message_diff(ChangedMessage(old=new, new=_msg())).startswith(
+        "Removed unsafe fix: Use a generator"
+    )
+
+
+def test_message_diff_shows_both_fixes_when_the_fix_changed() -> None:
+    old = _msg(fix=_FIX, fixPreview=_PREVIEW)
+    new = _msg(fix={**_FIX, "applicability": "safe"}, fixPreview=_PREVIEW)
+    diff = message_diff(ChangedMessage(old=old, new=new))
+    assert diff.startswith("Previous unsafe fix: Use a generator")
+    assert "\n\nNew safe fix: Use a generator" in diff
+    assert "edits" not in diff
+
+
+def test_format_fix_without_fix() -> None:
+    assert format_fix(_msg()) == ""
