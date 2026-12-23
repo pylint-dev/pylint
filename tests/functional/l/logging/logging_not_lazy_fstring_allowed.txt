@@ -1,0 +1,2 @@
+logging-not-lazy:8:0:8:34::Use lazy % or fstring formatting in logging functions:UNDEFINED
+logging-format-interpolation:9:16:9:39::Use lazy % or fstring formatting in logging functions:UNDEFINED
