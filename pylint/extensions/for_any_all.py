@@ -41,7 +41,10 @@ class ConsiderUsingAnyOrAllChecker(BaseChecker):
         if node.orelse or node.body[0].orelse:
             # The else clause of the loop or of the if would be lost
             return
-        if any(isinstance(child, nodes.Await) for child in node.body[0].test.nodes_of_class(nodes.Await)):
+        if any(
+            isinstance(child, nodes.Await)
+            for child in node.body[0].test.nodes_of_class(nodes.Await)
+        ):
             # The condition would become an async generator in the suggested any()/all() call
             return
 
