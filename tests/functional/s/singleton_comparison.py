@@ -34,3 +34,9 @@ if (x < y) == None:  # [singleton-comparison]
 if (x or y) == True:  # [singleton-comparison]
     pass
 w = (x or y) == True  # [singleton-comparison]
+
+
+def check_walrus(func):
+    if (val := func()) == None:  # [singleton-comparison]
+        return val
+    return None

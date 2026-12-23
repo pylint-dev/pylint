@@ -130,3 +130,6 @@ def test_grouped_operands(a, b):
     if (a or b) != 0 and b:  # [use-implicit-booleaness-not-comparison-to-zero]
         pass
     _ = (a or b) != 0  # [use-implicit-booleaness-not-comparison-to-zero]
+    if (val := b) == 0:  # [use-implicit-booleaness-not-comparison-to-zero]
+        return val
+    return None

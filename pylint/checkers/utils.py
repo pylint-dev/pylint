@@ -2417,15 +2417,12 @@ def is_singleton_const(node: nodes.NodeNG) -> bool:
     )
 
 
-def parenthesize_operand(
-    node: nodes.NodeNG, outer_precedence: int, *, include_equal: bool = True
-) -> str:
+def parenthesize_operand(node: nodes.NodeNG, outer_precedence: int) -> str:
     """Wrap ``node.as_string()`` in parentheses if its precedence would not bind
     tighter.
     """
     text: str = node.as_string()
-    prec = node.op_precedence()
-    if prec < outer_precedence or (include_equal and prec <= outer_precedence):
+    if node.op_precedence() <= outer_precedence:
         return f"({text})"
     return text
 
