@@ -6,7 +6,7 @@ from __future__ import annotations
 
 import collections
 from collections import defaultdict
-from collections.abc import Iterator
+from collections.abc import Collection, Iterator
 from typing import TYPE_CHECKING, Literal
 
 from astroid import nodes
@@ -236,6 +236,7 @@ class FileState:
     def iter_spurious_suppression_messages(
         self,
         msgs_store: MessageDefinitionStore,
+        ignored_useless_suppressions: Collection[str] = (),
     ) -> Iterator[
         tuple[
             Literal["useless-suppression", "suppressed-message"],
@@ -243,12 +244,23 @@ class FileState:
             tuple[str] | tuple[str, int],
         ]
     ]:
+        """Yield the arguments of the messages about inline suppressions.
+
+        ``ignored_useless_suppressions`` contains the ids or symbols of messages for
+        which ``useless-suppression`` is not emitted, in addition to the ones in
+        ``INCOMPATIBLE_WITH_USELESS_SUPPRESSION``.
+        """
         for warning, lines in self._raw_module_msgs_state.items():
             for line, enable in lines.items():
                 if (
                     not enable
                     and (warning, line) not in self._ignored_msgs
                     and warning not in INCOMPATIBLE_WITH_USELESS_SUPPRESSION
+                    and not any(
+                        definition.msgid in ignored_useless_suppressions
+                        or definition.symbol in ignored_useless_suppressions
+                        for definition in msgs_store.get_message_definitions(warning)
+                    )
                 ):
                     yield "useless-suppression", line, (
                         msgs_store.get_msg_display_string(warning),

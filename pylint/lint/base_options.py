@@ -386,6 +386,18 @@ def _make_linter_options(linter: PyLinter) -> Options:
             },
         ),
         (
+            "ignored-useless-suppressions",
+            {
+                "default": (),
+                "type": "csv",
+                "metavar": "<msg ids>",
+                "help": "List of message ids or symbols for which useless-suppression "
+                "should not be emitted. This is useful when a message is only "
+                "raised with some of the configurations, platforms or Python "
+                "versions used to lint the same code.",
+            },
+        ),
+        (
             "analyse-fallback-blocks",
             {
                 "default": False,

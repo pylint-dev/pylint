@@ -238,6 +238,15 @@ Standard Checkers
 **Default:**  ``()``
 
 
+.. _ignored-useless-suppressions-option:
+
+--ignored-useless-suppressions
+""""""""""""""""""""""""""""""
+*List of message ids or symbols for which useless-suppression should not be emitted. This is useful when a message is only raised with some of the configurations, platforms or Python versions used to lint the same code.*
+
+**Default:**  ``()``
+
+
 .. _init-hook-option:
 
 --init-hook
@@ -516,6 +525,8 @@ Standard Checkers
    ignore-patterns = ["^\\.#"]
 
    ignored-modules = []
+
+   ignored-useless-suppressions = []
 
    # init-hook =
 

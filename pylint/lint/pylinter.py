@@ -950,7 +950,7 @@ class PyLinter(
 
         # warn about spurious inline messages handling
         spurious_messages = self.file_state.iter_spurious_suppression_messages(
-            self.msgs_store
+            self.msgs_store, self.config.ignored_useless_suppressions
         )
         for msgid, line, args in spurious_messages:
             self.add_message(msgid, line, None, args)
@@ -992,7 +992,7 @@ class PyLinter(
             raise astroid.AstroidError from e
         # warn about spurious inline messages handling
         spurious_messages = self.file_state.iter_spurious_suppression_messages(
-            self.msgs_store
+            self.msgs_store, self.config.ignored_useless_suppressions
         )
         for msgid, line, args in spurious_messages:
             self.add_message(msgid, line, None, args)
