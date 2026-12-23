@@ -1632,7 +1632,7 @@ a metaclass class method.",
                         and inferred.getattr("__set__")
                     ):
                         return
-                except astroid.AttributeInferenceError:
+                except astroid.exceptions.InferenceError:
                     pass
 
             # astroid infers a property from the decorator's name too
