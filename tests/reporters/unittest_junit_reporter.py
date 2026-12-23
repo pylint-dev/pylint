@@ -11,7 +11,7 @@ from io import StringIO
 from pathlib import Path
 
 import pytest
-from pytest_remaster import CaseData, GoldenMaster, discover_test_cases
+from pytest_remaster import CaseData, Comparison, GoldenMaster, discover_test_cases
 
 from pylint.interfaces import HIGH
 from pylint.message import Message
@@ -42,7 +42,7 @@ def test_full_output(
         # ``syntax_error`` has an ``expected.pypy.xml`` override. Remastering
         # rewrites the file that was compared, so each interpreter keeps its own.
         dimensions={"implementation": platform.python_implementation().lower()},
-        normalizer=lambda output: output.replace("\\", "/"),
+        comparison=Comparison(normalizers=[lambda output: output.replace("\\", "/")]),
     )
 
 
