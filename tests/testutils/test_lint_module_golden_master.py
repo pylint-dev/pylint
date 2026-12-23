@@ -104,7 +104,9 @@ def test_run_test_golden_master_absolute_filename(tmp_path: Path) -> None:
 def test_run_test_without_golden_master() -> None:
     """Without the fixture, the output is compared and never rewritten."""
     _lint_module(FIXTURE_DIRECTORY / "ok_output_ok_test", "exec_used.py").runTest()
-    with pytest.raises(AssertionError, match="Wrong output"):
+    with pytest.raises(AssertionError, match="Wrong output") as excinfo:
         _lint_module(
             FIXTURE_DIRECTORY / "wrong_output_ok_test", "exec_used.py"
         ).runTest()
+    # Nothing can be remastered without the fixture: the hint must not say so.
+    assert "Pass the 'golden_master' fixture" in str(excinfo.value)
