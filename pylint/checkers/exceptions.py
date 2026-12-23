@@ -54,6 +54,37 @@ def _annotated_unpack_infer(
         yield stmt, inferred
 
 
+def _is_unknown(inferred: InferenceResult | None) -> bool:
+    """Return whether the inference failed or was ambiguous."""
+    return inferred is None or isinstance(inferred, util.UninferableBase)
+
+
+def _is_runtime_tuple(node: InferenceResult) -> bool:
+    """Return whether ``node`` is a tuple built at runtime, e.g. ``tuple(errors)``."""
+    return (
+        isinstance(node, astroid.Instance)
+        and not isinstance(node, nodes.Tuple)
+        and node.is_subtype_of("builtins.tuple")
+    )
+
+
+def _has_unknown_items(node: InferenceResult) -> bool:
+    """Return whether ``node`` is a tuple with items that can't be inferred."""
+    if isinstance(node, nodes.Tuple):
+        return any(_is_unknown(utils.safe_infer(item)) for item in node.elts)
+    return _is_runtime_tuple(node)
+
+
+def _may_be_tuple(node: nodes.NodeNG) -> bool:
+    """Return whether ``node`` is a tuple, or can't be inferred."""
+    inferred = utils.safe_infer(node)
+    return (
+        _is_unknown(inferred)
+        or isinstance(inferred, nodes.Tuple)
+        or _is_runtime_tuple(inferred)
+    )
+
+
 def _is_raising(body: list[nodes.NodeNG]) -> bool:
     """Return whether the given statement node raises an exception."""
     return any(isinstance(node, nodes.Raise) for node in body)
@@ -430,21 +461,20 @@ class ExceptionsChecker(checkers.BaseChecker):
         if isinstance(exc, nodes.Tuple):
             # Check if it is a tuple of exceptions.
             inferred = [utils.safe_infer(elt) for elt in exc.elts]
-            if any(isinstance(node, util.UninferableBase) for node in inferred):
+            if any(_is_unknown(node) for node in inferred):
                 # Don't emit if we don't know every component.
                 return
             if all(
-                node
-                and (
-                    utils.inherit_from_std_ex(node)
-                    or (
-                        isinstance(node, nodes.ClassDef)
-                        and not utils.has_known_bases(node)
-                    )
+                utils.inherit_from_std_ex(node)
+                or (
+                    isinstance(node, nodes.ClassDef) and not utils.has_known_bases(node)
                 )
                 for node in inferred
             ):
                 return
+        elif part is handler.type and _is_runtime_tuple(exc):
+            # Don't emit either, unless it is nested in another tuple.
+            return
 
         if not isinstance(exc, nodes.ClassDef):
             # Don't emit the warning if the inferred stmt
@@ -489,6 +519,11 @@ class ExceptionsChecker(checkers.BaseChecker):
             exceptions: list[InferenceResult] = []
             if handler.type:
                 exceptions_in_handler = utils.safe_infer(handler.type)
+                if not exceptions_in_handler or _has_unknown_items(
+                    exceptions_in_handler
+                ):
+                    # Break when we cannot infer anything reliably.
+                    return None
                 if isinstance(exceptions_in_handler, nodes.Tuple):
                     exceptions = list(
                         {
@@ -497,11 +532,8 @@ class ExceptionsChecker(checkers.BaseChecker):
                             if isinstance(exception, (nodes.Name, nodes.Attribute))
                         }
                     )
-                elif exceptions_in_handler:
-                    exceptions = [exceptions_in_handler]
                 else:
-                    # Break when we cannot infer anything reliably.
-                    return None
+                    exceptions = [exceptions_in_handler]
             return exceptions
 
         bare_raise = False
@@ -542,13 +574,8 @@ class ExceptionsChecker(checkers.BaseChecker):
     @utils.only_required_for_messages("wrong-exception-operation")
     def visit_binop(self, node: nodes.BinOp) -> None:
         if isinstance(node.parent, nodes.ExceptHandler):
-            both_sides_tuple_or_uninferable = isinstance(
-                utils.safe_infer(node.left), (nodes.Tuple, util.UninferableBase)
-            ) and isinstance(
-                utils.safe_infer(node.right), (nodes.Tuple, util.UninferableBase)
-            )
             # Tuple concatenation allowed
-            if both_sides_tuple_or_uninferable:
+            if _may_be_tuple(node.left) and _may_be_tuple(node.right):
                 if node.op == "+":
                     return
                 suggestion = f"Did you mean '({node.left.as_string()} + {node.right.as_string()})' instead?"

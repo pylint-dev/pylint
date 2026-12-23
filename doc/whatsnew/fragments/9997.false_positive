@@ -1,0 +1,3 @@
+Fix false positives for ``catching-non-exception``, ``try-except-raise`` and ``wrong-exception-operation`` when an ``except`` clause uses a tuple whose items can't be inferred, for example ``tuple(filter(None, errors))``.
+
+Refs #9997
