@@ -168,7 +168,7 @@ specify this by adding a ``.out`` file. This file should have the following name
 ``name_of_configuration_testfile.error_code.out``. So, if your test is called ``bad_configuration.toml``
 and should exit with exit code 2 the ``.out`` file should be named ``bad_configuration.2.out``.
 You don't need to write its content: create the file empty and run the test, pytest-remaster_
-writes Pylint's output in it, with ``{abspath}`` and ``{relpath}`` in place of the path of the
+writes Pylint's output in it, with ``{{ abspath }}`` and ``{{ relpath }}`` in place of the path of the
 configuration file. When the output changes later, the test rewrites the file and fails, so you
 can review the change with ``git diff``.
 
