@@ -1,0 +1,3 @@
+Fix a false positive for ``no-member`` when a value is inferred to several possible types and one of them may have the attribute without defining it, for example because it is only annotated in the class body or because a base class cannot be resolved. A dataclass attribute assigned from a function that wraps ``dataclasses.field()`` was one such case.
+
+Closes #9972
