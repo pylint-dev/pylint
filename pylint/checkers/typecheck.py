@@ -2166,6 +2166,8 @@ accessed. Python regular expressions are accepted.",
     def visit_unaryop(self, node: nodes.UnaryOp) -> None:
         """Detect TypeErrors for unary operands."""
         for error in node.type_errors():
+            if utils.decorators_may_change_type(error.operand):
+                continue
             # Let the error customize its output.
             self.add_message("invalid-unary-operand-type", args=str(error), node=node)
 

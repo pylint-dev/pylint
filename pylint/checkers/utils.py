@@ -915,6 +915,33 @@ def _is_property_decorator(decorator: nodes.Name) -> bool:
     return False
 
 
+def decorators_may_change_type(inferred: nodes.NodeNG) -> bool:
+    """Return whether `inferred` is a function or method whose decorators
+    may have turned it into something other than a function.
+
+    astroid ignores decorators when inferring a function or a method, so a
+    method decorated with an unknown decorator or with a class (a
+    descriptor such as a third-party ``cached_property``) is still
+    inferred as a method, although accessing it may give any value.
+    """
+    # A BoundMethod proxies an UnboundMethod, which proxies the function.
+    while isinstance(inferred, astroid.UnboundMethod):
+        inferred = inferred._proxied
+    if not (isinstance(inferred, nodes.FunctionDef) and inferred.decorators):
+        return False
+    for decorator in inferred.decorators.nodes:
+        inferred_decorator = safe_infer(decorator)
+        if isinstance(inferred_decorator, nodes.FunctionDef):
+            continue
+        if isinstance(inferred_decorator, nodes.ClassDef) and (
+            inferred_decorator.qname()
+            in {"builtins.staticmethod", "builtins.classmethod"}
+        ):
+            continue
+        return True
+    return False
+
+
 def decorated_with(
     func: (
         nodes.ClassDef | nodes.FunctionDef | astroid.BoundMethod | astroid.UnboundMethod
