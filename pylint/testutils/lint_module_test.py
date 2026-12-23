@@ -329,9 +329,9 @@ class LintModuleTest:
             for line in sorted(unexpected, key=sort_by_line_number):
                 error_msg += f"{line}\n"
             error_msg += (
-                "\nYou can update the expected output automatically with:\n'"
-                f'pytest --remaster -k "test_functional[{self._test_file.base}]"\'\n\n'
-                "Here's the update text in case you can't:\n"
+                "\nPass the 'golden_master' fixture of pytest-remaster to 'runTest()'"
+                " and 'pytest --remaster' will update the expected output.\n\n"
+                "Here's the updated text in the meantime:\n"
             )
             expected_csv = StringIO()
             writer = csv.writer(expected_csv, dialect="test")
