@@ -332,6 +332,7 @@ All messages in the warning category:
    warning/pointless-exception-statement
    warning/pointless-statement
    warning/pointless-string-statement
+   warning/possibly-unused-argument
    warning/possibly-unused-variable
    warning/preferred-module
    warning/protected-access

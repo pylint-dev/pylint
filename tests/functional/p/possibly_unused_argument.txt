@@ -1,0 +1,14 @@
+possibly-unused-argument:5:23:5:29:with_locals:Possibly unused argument 'second':HIGH
+multiple-statements:10:34:10:49:with_locals_on_one_line:More than one statement on a single line:HIGH
+possibly-unused-argument:10:28:10:31:with_locals_on_one_line:Possibly unused argument 'arg':HIGH
+possibly-unused-argument:13:28:13:31:async_with_locals:Possibly unused argument 'arg':HIGH
+possibly-unused-argument:17:0:17:None:star_arguments:Possibly unused argument 'args':HIGH
+possibly-unused-argument:17:26:17:29:star_arguments:Possibly unused argument 'key':HIGH
+possibly-unused-argument:17:0:17:None:star_arguments:Possibly unused argument 'kwargs':HIGH
+unused-argument:21:19:21:22:without_locals:Unused argument 'arg':HIGH
+unused-argument:26:22:26:25:locals_in_default:Unused argument 'arg':HIGH
+unused-argument:30:21:30:24:locals_in_lambda:Unused argument 'arg':HIGH
+unused-argument:34:30:34:33:locals_in_nested_function:Unused argument 'arg':HIGH
+redefined-builtin:40:23:40:29:custom_locals:Redefining built-in 'locals':UNDEFINED
+unused-argument:40:18:40:21:custom_locals:Unused argument 'arg':HIGH
+possibly-unused-argument:45:21:45:26:Fruit.method:Possibly unused argument 'color':INFERENCE

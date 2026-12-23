@@ -1,0 +1,8 @@
+Add ``possibly-unused-argument`` (W0645), emitted instead of ``unused-argument`` when the
+function calls ``locals()``, which might use the argument. This matches the existing
+``possibly-unused-variable`` check for variables.
+
+If you disabled ``unused-argument`` for such a function, disable
+``possibly-unused-argument`` instead.
+
+Closes #4912

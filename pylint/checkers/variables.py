@@ -476,7 +476,7 @@ def _is_nonlocal_name(node: nodes.Name, frame: nodes.LocalsDictNodeNG) -> bool:
     )
 
 
-def _has_locals_call_after_node(stmt: nodes.NodeNG, scope: nodes.FunctionDef) -> bool:
+def _get_locals_calls(scope: nodes.FunctionDef) -> Iterator[nodes.Call]:
     skip_nodes = (
         nodes.FunctionDef,
         nodes.ClassDef,
@@ -489,9 +489,22 @@ def _has_locals_call_after_node(stmt: nodes.NodeNG, scope: nodes.FunctionDef) ->
             utils.is_builtin_object(inferred)
             and getattr(inferred, "name", None) == "locals"
         ):
-            if stmt.lineno < call.lineno:
-                return True
-    return False
+            yield call
+
+
+def _has_locals_call_after_node(stmt: nodes.NodeNG, scope: nodes.FunctionDef) -> bool:
+    return any(stmt.lineno < call.lineno for call in _get_locals_calls(scope))
+
+
+def _has_locals_call_in_body(node: nodes.FunctionDef) -> bool:
+    """Check for a locals() call that returns the arguments of the function.
+
+    A call in a default value or in a lambda returns the names of another scope.
+    """
+    return any(
+        call.scope() is node and not node.args.parent_of(call)
+        for call in _get_locals_calls(node)
+    )
 
 
 MSGS: dict[str, MessageDefinitionTuple] = {
@@ -643,6 +656,13 @@ MSGS: dict[str, MessageDefinitionTuple] = {
         "left side has %d label%s, right side has %d value%s",
         "unbalanced-dict-unpacking",
         "Used when there is an unbalanced dict unpacking in assignment or for loop",
+    ),
+    "W0645": (
+        "Possibly unused argument %r",
+        "possibly-unused-argument",
+        "Used when a function or method argument might not be used. "
+        "The possibility comes from the fact that locals() is called in the body, "
+        "which could consume or not the said argument.",
     ),
 }
 
@@ -1855,6 +1875,7 @@ class VariablesChecker(BaseChecker):
             self.linter.is_message_enabled("unused-variable")
             or self.linter.is_message_enabled("possibly-unused-variable")
             or self.linter.is_message_enabled("unused-argument")
+            or self.linter.is_message_enabled("possibly-unused-argument")
         ):
             return
 
@@ -3289,7 +3310,12 @@ class VariablesChecker(BaseChecker):
         if name in nonlocal_names:
             return
 
-        self.add_message("unused-argument", args=name, node=stmt, confidence=confidence)
+        message_name = (
+            "possibly-unused-argument"
+            if _has_locals_call_in_body(node)
+            else "unused-argument"
+        )
+        self.add_message(message_name, args=name, node=stmt, confidence=confidence)
 
     def _is_exception_binding_used_in_handler(
         self, stmt: nodes.NodeNG, name: str
