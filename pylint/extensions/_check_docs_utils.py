@@ -210,12 +210,11 @@ def args_with_annotation(args_node: nodes.Arguments) -> set[str]:
 
     if args_node.posonlyargs:
         posonlyargs_annotations = args_node.posonlyargs_annotations
-        if not any(args_node.posonlyargs_annotations):
-            num_args = len(args_node.posonlyargs)
-            posonlyargs_annotations = annotations[
-                annotation_offset : annotation_offset + num_args
-            ]
-            annotation_offset += num_args
+        if not any(posonlyargs_annotations):
+            if any(args_node.type_comment_posonlyargs):
+                posonlyargs_annotations = args_node.type_comment_posonlyargs
+            else:
+                posonlyargs_annotations = [None] * len(args_node.posonlyargs)
 
         for arg, annotation in zip(args_node.posonlyargs, posonlyargs_annotations):
             if annotation:
