@@ -2059,7 +2059,10 @@ class VariablesChecker(BaseChecker):
                     if isinstance(i, nodes.FunctionDef)
                 )
             )
-        ) and not utils.node_ignores_exception(node, NameError):
+        ) and not utils.node_ignores_exception(node, NameError) and not (
+            self._postponed_evaluation_enabled
+            and utils.is_node_in_type_annotation_context(node)
+        ):
             self.add_message("undefined-variable", args=node.name, node=node)
 
     def _should_node_be_skipped(
