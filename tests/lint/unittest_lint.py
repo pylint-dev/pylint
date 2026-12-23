@@ -364,6 +364,68 @@ def test_enable_message_block_sibling_scope(initialized_linter: PyLinter) -> Non
     assert linter.is_message_enabled("R1708", 17)
 
 
+def test_block_disable_trailing_indented_comments(
+    initialized_linter: PyLinter, tmp_path: Path
+) -> None:
+    """Line-scoped block disables must cover trailing indented comments in the block.
+
+    Regression test for issue #9673.
+    """
+    test_file = tmp_path / "trailing_comments.py"
+    test_file.write_text(
+        """\
+def func1():
+    # pylint: disable=line-too-long
+    print("short")
+    # trailing indented comment inside func1
+    # pylint: enable=line-too-long
+
+# unindented module-level comment
+print()
+
+def func2():
+    # pylint: disable=line-too-long
+    print("short")
+
+    # indented comment after a blank line inside func2
+
+def func3(cond):
+    if cond:
+        # pylint: disable=line-too-long
+        print("short")
+        # trailing indented comment inside if-block
+    # comment at func3 indent outside if-block
+    print()
+""",
+        encoding="utf-8",
+    )
+    linter = initialized_linter
+    linter.open()
+    linter.set_current_module("trailing_comments")
+    astroid = linter.get_ast(str(test_file), "trailing_comments")
+    assert astroid is not None
+    linter.file_state = FileState("trailing_comments", linter.msgs_store, astroid)
+    linter.process_tokens(tokenize_module(astroid))
+
+    # func1: trailing indented comment on line 4 is suppressed;
+    # enable pragma on line 5 re-enables; module-level comment on line 7 is enabled.
+    assert not linter.is_message_enabled("C0301", 3)
+    assert not linter.is_message_enabled("C0301", 4)
+    assert linter.is_message_enabled("C0301", 5)
+    assert linter.is_message_enabled("C0301", 7)
+    assert linter.is_message_enabled("C0301", 8)
+
+    # func2: indented comment after a blank line on line 14 is suppressed.
+    assert not linter.is_message_enabled("C0301", 12)
+    assert not linter.is_message_enabled("C0301", 14)
+
+    # func3: trailing indented comment inside if-block (line 20) is suppressed,
+    # while comment at func3 indent (line 21) is outside if-block and remains enabled.
+    assert not linter.is_message_enabled("C0301", 19)
+    assert not linter.is_message_enabled("C0301", 20)
+    assert linter.is_message_enabled("C0301", 21)
+
+
 def test_enable_by_symbol(initialized_linter: PyLinter) -> None:
     """Messages can be controlled by symbolic names.
 
