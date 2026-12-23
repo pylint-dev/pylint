@@ -153,3 +153,76 @@ class EnumClass:
         other_set = set(self.ENUM_SET)
         for obj in self.ENUM_SET:
             other_set.remove(obj)
+
+
+def leave_the_loop_after_the_change(numbers, names, flags):
+    """No message when the loop ends before its next iteration."""
+    my_list = [1, 2, 3]
+    my_dict = {"1": 1}
+    my_set = {1, 2, 3}
+    for entry in my_list:
+        if entry in numbers:
+            my_list.remove(entry)
+            my_list.append(entry + 1)
+            break
+    for entry in my_dict:
+        if entry in names:
+            my_dict[entry + "2"] = 1
+            break
+    for entry in my_set:
+        if entry in flags:
+            my_set.discard(entry)
+            if not my_set:
+                print("empty")
+            return
+    for entry in my_list:
+        my_list.append(entry)
+        raise ValueError(entry)
+    for entry in my_list:
+        for _ in numbers:
+            print(entry)
+        else:
+            my_list.remove(entry)
+            break
+
+
+def stay_in_the_loop_after_the_change(numbers):
+    """The loop may iterate again after the change."""
+    my_list = [1, 2, 3]
+    for entry in my_list:
+        for number in numbers:
+            if number == entry:
+                my_list.remove(entry)  # [modified-iterating-list]
+                break
+    for entry in my_list:
+        my_list.append(entry)  # [modified-iterating-list]
+        if entry in numbers:
+            continue
+        break
+    for entry in my_list:
+        for number in numbers:
+            my_list.append(number)  # [modified-iterating-list]
+            if number == entry:
+                break
+            return
+    for entry in my_list:
+        my_list.append(entry)  # [modified-iterating-list]
+        if entry in numbers:
+            break
+
+
+def exit_that_does_not_reach_the_loop():
+    """A handler or a function keeps the loop running."""
+    my_list = [1, 2, 3]
+    for entry in my_list:
+        try:
+            my_list.remove(entry)  # [modified-iterating-list]
+            print(1 / entry)
+            break
+        except ZeroDivisionError:
+            print("next")
+    for entry in my_list:
+        def remove(value):
+            my_list.remove(value)  # [modified-iterating-list]
+            return value
+        remove(entry)
