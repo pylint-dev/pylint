@@ -1,2 +1,3 @@
 [TYPECHECK]
 ignore-on-opaque-inference=n
+ignored-classes=Ignored
