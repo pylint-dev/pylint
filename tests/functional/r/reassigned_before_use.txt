@@ -1,0 +1,10 @@
+reassigned-before-use:13:4:13:11:Option:'enabled' is reassigned before its value from line 12 is used:HIGH
+reassigned-before-use:17:4:17:8:Option:'size' is reassigned before its value from line 15 is used:HIGH
+reassigned-before-use:20:4:20:9:Option:'color' is reassigned before its value from line 19 is used:HIGH
+reassigned-before-use:21:4:21:9:Option:'color' is reassigned before its value from line 20 is used:HIGH
+reassigned-before-use:24:4:24:9:Option:'first' is reassigned before its value from line 23 is used:HIGH
+reassigned-before-use:30:4:30:8:AttrsClassic:'size' is reassigned before its value from line 29 is used:HIGH
+reassigned-before-use:36:4:36:8:AttrsModern:'size' is reassigned before its value from line 35 is used:HIGH
+reassigned-before-use:41:4:41:7:Color:'RED' is reassigned before its value from line 40 is used:HIGH
+reassigned-before-use:50:4:50:8:UsedInMethod:'name' is reassigned before its value from line 45 is used:HIGH
+reassigned-before-use:59:8:59:13:function.Local:'value' is reassigned before its value from line 58 is used:HIGH

@@ -185,6 +185,10 @@ Basic checker Messages
 :break-in-finally (W0137): *'break' discouraged inside 'finally' clause*
   Emitted when the `break` keyword is found inside a finally clause. This will
   raise a SyntaxWarning starting in Python 3.14.
+:reassigned-before-use (W0139): *%r is reassigned before its value from line %s is used*
+  Emitted when a name is assigned twice in a class body and the first value is
+  never used. This often means that one of the two names is a copy and paste
+  mistake.
 :comparison-with-callable (W0143): *Comparing against a callable, did you omit the parenthesis?*
   This message is emitted when pylint detects that a comparison with a callable
   was made, which might suggest that some parenthesis were omitted, resulting
