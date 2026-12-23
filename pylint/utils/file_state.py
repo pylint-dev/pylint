@@ -15,6 +15,7 @@ from typing import TYPE_CHECKING, Literal
 from astroid import nodes
 
 from pylint.constants import (
+    ALWAYS_INCOMPATIBLE_WITH_USELESS_SUPPRESSION,
     INCOMPATIBLE_WITH_USELESS_SUPPRESSION,
     MessageDisableReason,
     WarningScope,
@@ -239,6 +240,7 @@ class FileState:
     def iter_spurious_suppression_messages(
         self,
         msgs_store: MessageDefinitionStore,
+        strict: bool = False,
     ) -> Iterator[
         tuple[
             Literal["useless-suppression", "suppressed-message"],
@@ -246,12 +248,17 @@ class FileState:
             tuple[str] | tuple[str, int],
         ]
     ]:
+        incompatible = (
+            ALWAYS_INCOMPATIBLE_WITH_USELESS_SUPPRESSION
+            if strict
+            else INCOMPATIBLE_WITH_USELESS_SUPPRESSION
+        )
         for warning, lines in self._raw_module_msgs_state.items():
             for line, enable in lines.items():
                 if (
                     not enable
                     and (warning, line) not in self._ignored_msgs
-                    and warning not in INCOMPATIBLE_WITH_USELESS_SUPPRESSION
+                    and warning not in incompatible
                 ):
                     yield "useless-suppression", line, (
                         msgs_store.get_msg_display_string(warning),

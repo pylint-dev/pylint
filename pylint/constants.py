@@ -110,6 +110,16 @@ HUMAN_READABLE_TYPES = {
 # - deprecated-{module, argument, class, method, decorator}:
 #   can cause false positives for multi-interpreter projects
 #   when linting with an interpreter on a lower python version
+# - duplicate-code: like cyclic-import, it is only known once
+#   all modules have been checked
+# With strict-useless-suppression, only the messages in
+# ALWAYS_INCOMPATIBLE_WITH_USELESS_SUPPRESSION are ignored.
+ALWAYS_INCOMPATIBLE_WITH_USELESS_SUPPRESSION = frozenset(
+    [
+        "R0401",  # cyclic-import
+        "R0801",  # duplicate-code
+    ]
+)
 INCOMPATIBLE_WITH_USELESS_SUPPRESSION = frozenset(
     [
         "R0401",  # cyclic-import

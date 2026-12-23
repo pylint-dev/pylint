@@ -451,6 +451,15 @@ Standard Checkers
 **Default:**  ``()``
 
 
+.. _strict-useless-suppression-option:
+
+--strict-useless-suppression
+""""""""""""""""""""""""""""
+*Also emit useless-suppression for the deprecated-* messages. They are skipped by default because a suppression may only be needed with another Python version, so this is best used for a one-off cleanup rather than kept in a configuration file. Suppressions of cyclic-import and duplicate-code are never checked.*
+
+**Default:**  ``False``
+
+
 .. _unsafe-load-any-extension-option:
 
 --unsafe-load-any-extension
@@ -542,6 +551,8 @@ Standard Checkers
    score = true
 
    source-roots = []
+
+   strict-useless-suppression = false
 
    unsafe-load-any-extension = false
 

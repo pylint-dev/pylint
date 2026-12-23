@@ -1,0 +1,8 @@
+[MAIN]
+strict-useless-suppression=yes
+
+[MESSAGES CONTROL]
+deprecated-modules=uninstalled
+
+[testoptions]
+exclude_from_minimal_messages_config=true

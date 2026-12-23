@@ -226,6 +226,21 @@ def _make_linter_options(linter: PyLinter) -> Options:
             },
         ),
         (
+            "strict-useless-suppression",
+            {
+                "default": False,
+                "type": "yn",
+                "metavar": "<y or n>",
+                "group": "Messages control",
+                "help": "Also emit useless-suppression for the deprecated-* "
+                "messages. They are skipped by default because a suppression "
+                "may only be needed with another Python version, so this is "
+                "best used for a one-off cleanup rather than kept in a "
+                "configuration file. Suppressions of cyclic-import and "
+                "duplicate-code are never checked.",
+            },
+        ),
+        (
             "msg-template",
             {
                 "type": "string",
