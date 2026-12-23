@@ -5,8 +5,9 @@
 from __future__ import annotations
 
 import collections
+import tokenize
 from collections import defaultdict
-from collections.abc import Iterator
+from collections.abc import Iterator, Sequence
 from typing import TYPE_CHECKING, Literal
 
 from astroid import nodes
@@ -52,6 +53,62 @@ class FileState:
         """If this FileState is the base state made during initialization of
         PyLinter.
         """
+        self._line_comment_cols: dict[int, int | None] = {}
+        self._max_token_line: int = 0
+
+    def collect_comment_line_cols(self, tokens: Sequence[tokenize.TokenInfo]) -> None:
+        """Record column offsets of comment-only lines from the module token stream."""
+        line_comment_cols: dict[int, int | None] = {}
+        max_line = 0
+        non_code_tokens = {
+            tokenize.COMMENT,
+            tokenize.NL,
+            tokenize.NEWLINE,
+            tokenize.INDENT,
+            tokenize.DEDENT,
+            tokenize.ENCODING,
+            tokenize.ENDMARKER,
+        }
+        for tok_type, _, start, end, _ in tokens:
+            if end[0] > max_line:
+                max_line = end[0]
+            if tok_type == tokenize.COMMENT:
+                if start[0] not in line_comment_cols:
+                    line_comment_cols[start[0]] = start[1]
+            elif tok_type not in non_code_tokens:
+                for lineno in range(start[0], end[0] + 1):
+                    line_comment_cols[lineno] = None
+        self._line_comment_cols = line_comment_cols
+        self._max_token_line = max_line
+
+    def _get_extended_block_last_line(self, node: nodes.NodeNG) -> int:
+        """Extend a block node's end line to include trailing indented comments."""
+        last = node.tolineno
+        if isinstance(node, nodes.Module) or not self._line_comment_cols:
+            return last
+        body = getattr(node, "body", None)
+        if not isinstance(body, list) or not body:
+            return last
+        first_stmt = body[0]
+        if (
+            first_stmt.fromlineno is None
+            or node.fromlineno is None
+            or first_stmt.fromlineno <= node.fromlineno
+            or first_stmt.col_offset is None
+        ):
+            return last
+        body_col = first_stmt.col_offset
+        line = last + 1
+        while line <= self._max_token_line:
+            if line not in self._line_comment_cols:
+                line += 1
+                continue
+            comment_col = self._line_comment_cols[line]
+            if comment_col is None or comment_col < body_col:
+                break
+            last = line
+            line += 1
+        return last
 
     def _set_state_on_block_lines(
         self,
@@ -100,7 +157,11 @@ class FileState:
     ) -> None:
         """Set the state of a message in a block of lines."""
         first = node.fromlineno
-        last = node.tolineno
+        last = (
+            self._get_extended_block_last_line(node)
+            if msg.scope == WarningScope.LINE
+            else node.tolineno
+        )
         for lineno, state in list(lines.items()):
             original_lineno = lineno
             if first > lineno or last < lineno:
