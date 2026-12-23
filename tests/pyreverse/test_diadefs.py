@@ -560,6 +560,80 @@ def test_all_associated_with_classes_rebuilt_on_each_inference(
     ]
 
 
+@pytest.mark.parametrize(
+    "level, expected",
+    [
+        (0, ["Order"]),
+        (1, ["Customer", "Item", "Order"]),
+        (2, ["Customer", "Item", "Order", "Price"]),
+    ],
+)
+def test_show_associated_follows_nested_annotations(
+    default_args: Sequence[str], level: int, expected: list[str]
+) -> None:
+    """The classes named inside an annotation are associated with the target class."""
+    module = parse(
+        """
+    class Price: ...
+
+    class Customer: ...
+
+    class Item:
+        prices: dict[str, Price | None]
+
+    class Order:
+        customer: Customer | None = None
+
+        def __init__(self, items: list[Item]):
+            self.items = items
+
+    class Unrelated: ...
+    """,
+        module_name="sample",
+    )
+    project = Project("sample")
+    project.add_module(module)
+    config = PyreverseConfig(
+        show_associated=level, classes=["Order"], module_names=False
+    )
+    handler = DiadefsHandler(config=config, args=default_args)
+
+    diagram = handler.get_diadefs(project, Linker(project))[-1]
+
+    assert sorted(obj.title for obj in diagram.objects) == expected
+
+
+def test_show_associated_ignores_classes_made_up_by_astroid(
+    default_args: Sequence[str],
+) -> None:
+    """``type[...]`` and type variables do not add a class, but a named tuple does."""
+    module = parse(
+        """
+    from collections import namedtuple
+    from typing import TypeVar
+
+    T = TypeVar("T")
+    Point = namedtuple("Point", "x y")
+
+    class Item: ...
+
+    class Order:
+        item_class: type[Item]
+        values: list[T]
+        points: list[Point]
+    """,
+        module_name="sample",
+    )
+    project = Project("sample")
+    project.add_module(module)
+    config = PyreverseConfig(show_associated=1, classes=["Order"], module_names=False)
+    handler = DiadefsHandler(config=config, args=default_args)
+
+    diagram = handler.get_diadefs(project, Linker(project))[-1]
+
+    assert sorted(obj.title for obj in diagram.objects) == ["Item", "Order", "Point"]
+
+
 def test_regression_dataclasses_inference(
     HANDLER: DiadefsHandler, get_project: GetProjectCallable
 ) -> None:

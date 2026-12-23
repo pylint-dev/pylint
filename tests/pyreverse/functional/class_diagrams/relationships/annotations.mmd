@@ -1,0 +1,71 @@
+classDiagram
+  class A {
+  }
+  class AnnotationOnly {
+    alternative_optional : A | None
+    alternative_union : A | B
+    annotated : Annotated[A, B]
+    attribute : list[A.Inner]
+    builtin_dict : dict[str, A]
+    class_object : type[A]
+    class_var : ClassVar[A]
+    generic : Box[A]
+    high : int
+    literal : Literal['A']
+    low : int
+    nested : dict[str, list[A | None]]
+    optional : Optional[A]
+    returned : Callable[[A], B]
+    type_variable : list[T]
+    typing_list : List[A]
+    union : Union[A, B]
+    unrelated : dict[str, int | None]
+  }
+  class B {
+  }
+  class Box {
+  }
+  class ClassLevelDefault {
+    items : list[A]
+    optional : A | None
+  }
+  class DeclaredThenAssigned {
+    created : A | None
+    other : list[A]
+    received : list[A]
+  }
+  class Inner {
+  }
+  class InstanceDefault {
+    nested : dict[str, list[A]]
+    optional : A | None
+  }
+  class Parameter {
+    nested : dict[str, list[A]]
+    optional : A | None
+  }
+  AnnotationOnly --> A : optional
+  AnnotationOnly --> A : alternative_optional
+  AnnotationOnly --> A : typing_list
+  AnnotationOnly --> A : builtin_dict
+  AnnotationOnly --> A : union
+  AnnotationOnly --> A : alternative_union
+  AnnotationOnly --> A : nested
+  AnnotationOnly --> A : generic
+  AnnotationOnly --> A : class_var
+  AnnotationOnly --> A : class_object
+  AnnotationOnly --> A : annotated
+  ClassLevelDefault --> A : optional
+  ClassLevelDefault --> A : items
+  DeclaredThenAssigned --> A : other
+  InstanceDefault --> A : optional
+  InstanceDefault --> A : nested
+  AnnotationOnly --> Inner : attribute
+  AnnotationOnly --> B : union
+  AnnotationOnly --> B : alternative_union
+  AnnotationOnly --> B : returned
+  AnnotationOnly --> Box : generic
+  A --* DeclaredThenAssigned : created
+  A --o DeclaredThenAssigned : received
+  A --o Parameter : optional
+  A --o Parameter : nested

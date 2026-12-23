@@ -12,7 +12,7 @@ from __future__ import annotations
 import os
 import traceback
 from abc import ABC, abstractmethod
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Iterable, Iterator, Sequence
 
 import astroid
 import astroid.exceptions
@@ -21,7 +21,7 @@ from astroid import nodes
 from astroid.typing import InferenceResult
 
 from pylint import constants
-from pylint.checkers.utils import safe_infer
+from pylint.checkers.utils import is_module_member, safe_infer
 from pylint.pyreverse import utils
 from pylint.pyreverse.node_info import ClassInfo, FunctionInfo, InfoDict, ModuleInfo
 
@@ -120,10 +120,10 @@ class Linker(IdGeneratorMixIn, utils.LocalsVisitor):
         # Chain: Composition → Aggregation → Association
         self.compositions_handler = CompositionsHandler()
         aggregation_handler = AggregationsHandler()
-        association_handler = AssociationsHandler()
+        self.associations_handler = AssociationsHandler()
 
         self.compositions_handler.set_next(aggregation_handler)
-        aggregation_handler.set_next(association_handler)
+        aggregation_handler.set_next(self.associations_handler)
 
     def visit_project(self, node: Project) -> None:
         """Visit a pyreverse.utils.Project node and optionally assign a unique id."""
@@ -161,10 +161,12 @@ class Linker(IdGeneratorMixIn, utils.LocalsVisitor):
         # Process class attributes
         for local_nodes in node.locals.values():
             for local_node in local_nodes:
-                if isinstance(local_node, nodes.AssignName) and isinstance(
-                    local_node.parent, nodes.Assign
-                ):
+                if not isinstance(local_node, nodes.AssignName):
+                    continue
+                if isinstance(local_node.parent, nodes.Assign):
                     self.compositions_handler.handle(local_node, node, info)
+                elif isinstance(local_node.parent, nodes.AnnAssign):
+                    self.associations_handler.handle(local_node, node, info)
 
     def visit_functiondef(self, node: nodes.FunctionDef) -> None:
         """Visit an nodes.Function node and optionally assign a unique id."""
@@ -459,15 +461,17 @@ class AssociationsHandler(AbstractRelationshipHandler):
         info.associations_type[name] = list(current | resolved_types)
 
 
-def resolve_to_class_def(types: set[nodes.NodeNG]) -> set[nodes.ClassDef]:
+def resolve_to_class_def(types: Iterable[nodes.NodeNG]) -> set[nodes.ClassDef]:
     """Resolve a set of nodes to ClassDef nodes."""
     class_defs = set()
     for node in types:
         if isinstance(node, nodes.ClassDef):
             class_defs.add(node)
-        elif isinstance(node, nodes.Name):
+        elif isinstance(node, (nodes.Name, nodes.Attribute)):
             inferred = safe_infer(node)
-            if isinstance(inferred, nodes.ClassDef):
+            # ``type[A]`` and type variables are inferred as placeholder classes that
+            # do not belong to any module
+            if isinstance(inferred, nodes.ClassDef) and inferred.root().name:
                 class_defs.add(inferred)
         elif isinstance(node, astroid.Instance):
             # Instance of a class -> get the actual class
@@ -475,27 +479,38 @@ def resolve_to_class_def(types: set[nodes.NodeNG]) -> set[nodes.ClassDef]:
     return class_defs
 
 
-def extract_element_types(inferred_types: set[InferenceResult]) -> set[nodes.NodeNG]:
-    """Extract element types in case the inferred type is a container.
+def _iter_annotation_names(
+    annotation: nodes.NodeNG,
+) -> Iterator[nodes.Name | nodes.Attribute]:
+    """Yield the names used in an annotation, however deep they are nested."""
+    match annotation:
+        case nodes.Name() | nodes.Attribute():
+            yield annotation
+        case nodes.Subscript(
+            slice=nodes.Tuple(elts=[annotated, *_])
+        ) if is_module_member(
+            annotation.value, "typing.Annotated", "typing_extensions.Annotated"
+        ):
+            # the other elements are metadata, not types
+            yield from _iter_annotation_names(annotated)
+        case nodes.Subscript() | nodes.BinOp() | nodes.Tuple():
+            for child in annotation.get_children():
+                yield from _iter_annotation_names(child)
 
-    This function checks if the inferred type is a container type (like list, dict, etc.)
-    and extracts the element type(s) from it. If the inferred type is a direct type (like a class),
-    it adds that type directly to the set of element types it returns.
+
+def extract_element_types(
+    inferred_types: Iterable[InferenceResult],
+) -> set[nodes.NodeNG]:
+    """Extract the element types of the annotations found in ``inferred_types``.
+
+    An annotation such as ``dict[str, list[A | None]]`` is replaced by all the names it
+    is made of. Direct types (like a class) are kept as they are.
     """
-    element_types = set()
+    element_types: set[nodes.NodeNG] = set()
 
     for inferred_type in inferred_types:
-        if isinstance(inferred_type, nodes.Subscript):
-            slice_node = inferred_type.slice
-
-            # Handle both Tuple (dict[K,V]) and single element (list[T])
-            elements = (
-                slice_node.elts if isinstance(slice_node, nodes.Tuple) else [slice_node]
-            )
-
-            for elt in elements:
-                if isinstance(elt, (nodes.Name, nodes.ClassDef)):
-                    element_types.add(elt)
+        if isinstance(inferred_type, (nodes.Subscript, nodes.BinOp)):
+            element_types.update(_iter_annotation_names(inferred_type))
         else:
             element_types.add(inferred_type)
 
