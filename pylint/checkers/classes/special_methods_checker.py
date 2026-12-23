@@ -205,9 +205,9 @@ class SpecialMethodsChecker(BaseChecker):
 
         if decorated_with(node, ["builtins.staticmethod"]):
             # We expect to not take in consideration self.
-            all_args = node.args.args
+            all_args = [*node.args.posonlyargs, *node.args.args]
         else:
-            all_args = node.args.args[1:]
+            all_args = [*node.args.posonlyargs, *node.args.args][1:]
         mandatory = len(all_args) - len(node.args.defaults)
         optional = len(node.args.defaults)
         current_params = mandatory + optional
