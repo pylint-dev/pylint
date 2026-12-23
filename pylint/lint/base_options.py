@@ -394,7 +394,7 @@ def _make_linter_options(linter: PyLinter) -> Options:
                 "help": "List of message ids or symbols for which useless-suppression "
                 "should not be emitted. This is useful when a message is only "
                 "raised with some of the configurations, platforms or Python "
-                "versions used to lint the same code.",
+                "versions used to lint the same code. Unknown names are ignored.",
             },
         ),
         (

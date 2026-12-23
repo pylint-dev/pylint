@@ -16,6 +16,7 @@ from pylint.constants import (
     MessageDisableReason,
     WarningScope,
 )
+from pylint.exceptions import UnknownMessageError
 
 if TYPE_CHECKING:
     from pylint.message import MessageDefinition, MessageDefinitionStore
@@ -248,19 +249,23 @@ class FileState:
 
         ``ignored_useless_suppressions`` contains the ids or symbols of messages for
         which ``useless-suppression`` is not emitted, in addition to the ones in
-        ``INCOMPATIBLE_WITH_USELESS_SUPPRESSION``.
+        ``INCOMPATIBLE_WITH_USELESS_SUPPRESSION``. Old names are resolved to the current
+        messages and unknown names are skipped.
         """
+        ignored_msgids: set[str] = set()
+        for msgid_or_symbol in ignored_useless_suppressions:
+            try:
+                definitions = msgs_store.get_message_definitions(msgid_or_symbol)
+            except UnknownMessageError:
+                continue
+            ignored_msgids.update(definition.msgid for definition in definitions)
         for warning, lines in self._raw_module_msgs_state.items():
             for line, enable in lines.items():
                 if (
                     not enable
                     and (warning, line) not in self._ignored_msgs
                     and warning not in INCOMPATIBLE_WITH_USELESS_SUPPRESSION
-                    and not any(
-                        definition.msgid in ignored_useless_suppressions
-                        or definition.symbol in ignored_useless_suppressions
-                        for definition in msgs_store.get_message_definitions(warning)
-                    )
+                    and warning not in ignored_msgids
                 ):
                     yield "useless-suppression", line, (
                         msgs_store.get_msg_display_string(warning),

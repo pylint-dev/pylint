@@ -1,1 +1,1 @@
-useless-suppression:6:0:None:None::Useless suppression of 'exec-used':UNDEFINED
+useless-suppression:7:0:None:None::Useless suppression of 'exec-used':UNDEFINED
