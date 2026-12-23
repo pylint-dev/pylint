@@ -60,6 +60,8 @@ BUILTIN_DECORATORS = {"builtins.property", "builtins.classmethod"}
 # takes different arguments there without breaking substitutability, because
 # callers name the concrete class instead of going through the base one.
 CONSTRUCTOR_METHODS = {"__new__", "__init__", "__init_subclass__", "__post_init__"}
+
+
 def _compare_names(a: nodes.Name, b: nodes.Name) -> bool:
     try:
         return set(a.infer()) == set(b.infer())
