@@ -9,8 +9,8 @@ directory.
 Let's say you have a regression_list_crash.toml file to test. Then, if there is an error in the
 conf, add an empty ``regression_list_crash.2.out`` alongside your file, where ``2`` is the
 expected exit code. Its content is the expected output of pylint, a golden master handled by
-pytest-remaster: run the test and it writes the output there, with ``{abspath}`` and
-``{relpath}`` in place of the path of the configuration file.
+pytest-remaster: run the test and it writes the output there, with ``{{ abspath }}`` and
+``{{ relpath }}`` in place of the path of the configuration file.
 
 You must also define a ``regression_list_crash.result.json`` if you want to check the parsed
 configuration. This file will be loaded as a dict and will override the default value of the
@@ -53,20 +53,6 @@ CONFIGURATION_PATHS = [
 ]
 
 
-def _as_expected_output(output: str, configuration_path: str) -> str:
-    """Turn pylint's output into the content of an ``.out`` file.
-
-    The ``.out`` files are read with ``str.format``, so braces are doubled and
-    the paths of the configuration file become ``{abspath}`` and ``{relpath}``.
-    """
-    relpath = str(Path(configuration_path).relative_to(USER_SPECIFIC_PATH))
-    output = output.replace("{", "{{").replace("}", "}}")
-    output = output.replace(configuration_path, "{abspath}").replace(
-        relpath, "{relpath}"
-    )
-    return output.rstrip() + "\n"
-
-
 def _check_output(
     golden_master: GoldenMaster,
     configuration_path: str,
@@ -74,11 +60,14 @@ def _check_output(
     output: str,
 ) -> None:
     path = Path(configuration_path)
-    expected_path = path.parent / f"{path.stem}.{expected_code}.out"
-    if output or expected_path.exists():
-        golden_master.check(
-            _as_expected_output(output, configuration_path), expected_path
-        )
+    golden_master.check(
+        output,
+        path.parent / f"{path.stem}.{expected_code}.out",
+        placeholders={
+            "abspath": configuration_path,
+            "relpath": str(path.relative_to(USER_SPECIFIC_PATH)),
+        },
+    )
 
 
 @pytest.fixture()
