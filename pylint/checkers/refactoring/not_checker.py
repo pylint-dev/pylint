@@ -76,6 +76,7 @@ class NotChecker(checkers.BaseChecker):
                     _type.is_subtype_of(qname) for qname in self.skipped_classnames
                 ):
                     return
+
             def _operand(node: nodes.NodeNG) -> str:
                 text = node.as_string()
                 if isinstance(
