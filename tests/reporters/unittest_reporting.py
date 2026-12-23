@@ -23,6 +23,7 @@ from pylint.message.message import Message
 from pylint.reporters import BaseReporter, MultiReporter
 from pylint.reporters.text import (
     ColorizedTextReporter,
+    GithubReporter,
     ParseableTextReporter,
     TextReporter,
 )
@@ -357,6 +358,23 @@ def test_multi_reporter_independant_messages() -> None:
     assert (
         message.msg == check_message
     ), "Message object should not be changed by reporters."
+
+
+def test_github_reporter_escapes_message() -> None:
+    """A workflow command must stay on one line, and ``%`` starts an escape in it."""
+    output = StringIO()
+    linter = PyLinter(reporter=GithubReporter(output))
+    checkers.initialize(linter)
+    linter.config.persistent = 0
+    linter.set_current_module("my_mod", "my_mod.py")
+    linter.add_message(
+        "duplicate-code", line=1, args=(2, "==a:[1:2]\n==b:[1:2]\r\nx = '%0A'")
+    )
+    assert output.getvalue().splitlines() == [
+        "************* Module my_mod",
+        "::notice file=my_mod.py,line=1,endline=,col=0,title=R0801::"
+        "Similar lines in 2 files%0A==a:[1:2]%0A==b:[1:2]%0D%0Ax = '%250A'",
+    ]
 
 
 def test_display_results_is_renamed() -> None:

@@ -1,0 +1,4 @@
+The ``github`` output format now escapes line breaks and ``%`` in messages, so GitHub shows the whole
+message in the annotation. Only the first line of ``duplicate-code`` was shown.
+
+Refs #12175
