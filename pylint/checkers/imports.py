@@ -1143,7 +1143,9 @@ class ImportsChecker(DeprecatedMixin, BaseChecker):
     def _is_same_module(
         current_module: nodes.Module, imported_module: nodes.Module | None
     ) -> bool:
-        """Return True if *imported_module* refers to *current_module* or cannot be distinguished."""
+        """Return True if *imported_module* refers to *current_module* or cannot be
+        distinguished.
+        """
         if (
             imported_module is None
             or imported_module is current_module
