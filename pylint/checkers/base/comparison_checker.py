@@ -7,7 +7,7 @@
 import math
 
 import astroid
-from astroid import nodes
+from astroid import nodes, objects
 
 from pylint.checkers import utils
 from pylint.checkers.base.basic_checker import _BasicChecker
@@ -352,7 +352,9 @@ class ComparisonChecker(_BasicChecker):
                 inferred = inferred._proxied
                 if isinstance(inferred, astroid.UnboundMethod):
                     inferred = inferred._proxied
-            if not isinstance(inferred, nodes.FunctionDef):
+            if not isinstance(inferred, nodes.FunctionDef) or isinstance(
+                inferred, objects.Property
+            ):
                 continue
             # Ignore callables that raise, as well as typing constants
             # implemented as functions (that raise via their decorator)
