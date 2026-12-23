@@ -18,7 +18,8 @@ def translate():
     return _("hello"), value
 
 
-def callback(_):  # [redefined-outer-name]
+def callback(_, *_math):
+    # Arguments follow ``ignored-argument-names``.
     return _
 
 

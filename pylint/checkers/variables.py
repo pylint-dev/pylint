@@ -1820,7 +1820,8 @@ class VariablesChecker(BaseChecker):
                 # like ``_`` imported from ``gettext``.
                 if not self._is_name_ignored(stmt, name) or (
                     isinstance(definition, (nodes.Import, nodes.ImportFrom))
-                    and self.linter.config.dummy_variables_rgx.match(name)
+                    and not isinstance(stmt, nodes.Arguments)
+                    and not isinstance(stmt.parent, nodes.Arguments)
                 ):
                     self.add_message(
                         "redefined-outer-name", args=(name, line), node=stmt
