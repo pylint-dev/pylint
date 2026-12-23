@@ -76,8 +76,24 @@ class NotChecker(checkers.BaseChecker):
                     _type.is_subtype_of(qname) for qname in self.skipped_classnames
                 ):
                     return
+            def _operand(node: nodes.NodeNG) -> str:
+                text = node.as_string()
+                if isinstance(
+                    node,
+                    (
+                        nodes.BoolOp,
+                        nodes.IfExp,
+                        nodes.Compare,
+                        nodes.NamedExpr,
+                        nodes.Lambda,
+                        nodes.UnaryOp,
+                    ),
+                ):
+                    return f"({text})"
+                return text
+
             suggestion = (
-                f"{left.as_string()} {self.reverse_op[operator]} {right.as_string()}"
+                f"{_operand(left)} {self.reverse_op[operator]} {_operand(right)}"
             )
             self.add_message(
                 "unnecessary-negation", node=node, args=(node.as_string(), suggestion)
