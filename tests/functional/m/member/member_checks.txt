@@ -22,3 +22,13 @@ no-member:252:10:252:40:check_mangled_members:Instance of 'Child' has no '_Child
 no-member:255:10:255:35:check_mangled_members:Instance of 'Child' has no '_Parent__external' member:INFERENCE
 no-member:269:10:269:22:check_unmangled_members:Class '___' has no '___value' member; maybe '__value'?:INFERENCE
 no-member:284:10:284:44:check_mangled_slots:Class 'SlotHolder' has no '_SlotHolder__slot_value' member:INFERENCE
+no-member:324:14:324:36:WrappedFields.use:Instance of 'AnnotatedMember' has no 'missing' member:INFERENCE
+no-member:324:14:324:36:WrappedFields.use:Instance of 'Field' has no 'missing' member:INFERENCE
+no-member:326:14:326:33:WrappedFields.use:Instance of 'Field' has no 'member' member:INFERENCE
+no-member:326:14:326:33:WrappedFields.use:Instance of 'NoMember' has no 'member' member:INFERENCE
+no-member:334:10:334:61:check_several_owners:Instance of 'AnnotatedMember' has no 'missing' member:INFERENCE
+no-member:334:10:334:61:check_several_owners:Instance of 'NoMember' has no 'missing' member:INFERENCE
+no-member:337:10:337:58:check_several_owners:Instance of 'NoMember' has no 'missing' member:INFERENCE
+no-member:337:10:337:58:check_several_owners:Instance of 'ONE' has no 'missing' member:INFERENCE
+no-member:340:10:340:47:check_several_owners:Instance of 'NoMember' has no 'member' member:INFERENCE
+no-member:341:10:341:47:check_several_owners:Instance of 'NoMember' has no 'member' member:INFERENCE
