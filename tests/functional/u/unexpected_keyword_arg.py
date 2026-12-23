@@ -369,4 +369,3 @@ def dict_pop_after_call():
     data = {"wrong": 1, "right": 2}
     _target_kwonly(**data)  # [unexpected-keyword-arg]
     data.pop("wrong")
-
