@@ -387,8 +387,7 @@ class LintModuleTest:
         self, actual_output: list[OutputLine], golden_master: GoldenMaster
     ) -> None:
         __tracebackhide__ = True  # pylint: disable=unused-variable
-        output = self.serialize_output(actual_output)
-        hint = self._why_not_remastered(output)
+        hint = self._why_not_remastered(actual_output)
         if hint:
             # pylint: disable-next=import-outside-toplevel
             from pytest_remaster import GoldenMaster
@@ -396,8 +395,9 @@ class LintModuleTest:
             golden_master = GoldenMaster(remaster=False)
         try:
             golden_master.check(
-                output,
+                actual_output,
                 self._test_file.expected_output,
+                serializer=self.serialize_output,
                 # The version file (``<test>.312.txt``) is picked by
                 # FunctionalTestFile, since it applies to every later version
                 # too. An output that differs on one implementation goes in
@@ -409,7 +409,7 @@ class LintModuleTest:
                 raise
             pytest.fail(f"{exc}\n{hint}", pytrace=False)
 
-    def _why_not_remastered(self, output: str) -> str:
+    def _why_not_remastered(self, output: list[OutputLine]) -> str:
         """Explain why the expected output must not be rewritten, if it must not."""
         expected_output = Path(self._test_file.expected_output)
         # Plugins may give an absolute filename, then ``base`` is a path too
