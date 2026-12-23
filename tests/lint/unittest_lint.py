@@ -1402,3 +1402,48 @@ def test_pragma_line_number_is_reset_between_modules(tmp_path: Path) -> None:
     assert [(m.symbol, m.module, m.line) for m in reporter.messages] == [
         ("too-many-lines", "long_module", 1)
     ]
+
+
+def test_inline_comment_pragma_does_not_suppress_subsequent_lines(
+    tmp_path: Path,
+) -> None:
+    """An inline disable pragma appended to a comment must only suppress
+    line-scoped messages on that comment line, while a standalone pragma
+    still applies to the rest of the module.
+
+    Regression test for issue #3367.
+    """
+    inline_mod = tmp_path / "inline_disable.py"
+    inline_mod.write_text(
+        "# ABCDEFGHI\n"
+        "# ABCDEFGHI\n"
+        "# ABCDEFGHI # pylint: disable=line-too-long\n"
+        "# ABCDEFGHI\n"
+        "# ABCDEFGHI\n"
+        "FOO = 4220395029830592830980832\n",
+        encoding="utf-8",
+    )
+    standalone_mod = tmp_path / "standalone_disable.py"
+    standalone_mod.write_text(
+        "# pylint: disable=line-too-long\n"
+        "# ABCDEFGHI\n"
+        "FOO = 4220395029830592830980832\n",
+        encoding="utf-8",
+    )
+    reporter = testutils.GenericTestReporter()
+    linter = PyLinter()
+    linter.set_reporter(reporter)
+    checkers.initialize(linter)
+    linter.config.max_line_length = 10
+    linter.config.persistent = 0
+    linter.disable("all")
+    linter.enable("line-too-long")
+    linter.open()
+    linter.check([str(inline_mod), str(standalone_mod)])
+    assert [(m.symbol, m.module, m.line) for m in reporter.messages] == [
+        ("line-too-long", "inline_disable", 1),
+        ("line-too-long", "inline_disable", 2),
+        ("line-too-long", "inline_disable", 4),
+        ("line-too-long", "inline_disable", 5),
+        ("line-too-long", "inline_disable", 6),
+    ]
