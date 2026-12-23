@@ -2765,16 +2765,13 @@ class VariablesChecker(BaseChecker):
                 VariablesChecker._maybe_used_and_assigned_at_once(elt)
                 for elt in defstmt.value.elts
                 if isinstance(elt, (*NODES_WITH_VALUE_ATTR, nodes.IfExp, nodes.Match))
-            )
+            ) or any(defstmt.value.nodes_of_class(nodes.IfExp))
         match value := defstmt.value:
             case nodes.IfExp():
                 return True
             case nodes.Lambda(body=nodes.IfExp()):
                 return True
-            case nodes.Dict() if any(
-                isinstance(item[0], nodes.IfExp) or isinstance(item[1], nodes.IfExp)
-                for item in value.items
-            ):
+            case nodes.Dict() if any(value.nodes_of_class(nodes.IfExp)):
                 return True
             case nodes.Call():
                 pass

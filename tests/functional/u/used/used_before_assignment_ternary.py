@@ -41,6 +41,13 @@ def dictionary_items_valid():
         0: y if (y:=input()) else "",
         z if (z:=input()) else "": 0,
     }
+    var = {
+        "status": {
+            "a": (
+                str(nested if (nested:=2) else None)
+            ),
+        },
+    }
 
 def complex_valid():
     """assignment within complex call expression"""
