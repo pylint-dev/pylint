@@ -2,4 +2,4 @@ Fix false positives for ``modified-iterating-list``, ``modified-iterating-dict``
 ``modified-iterating-set`` when a ``break``, ``return`` or ``raise`` in the same block
 ends the loop right after the change.
 
-Refs #9999
+Refs #12150
