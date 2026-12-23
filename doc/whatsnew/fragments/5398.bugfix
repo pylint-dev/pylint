@@ -1,0 +1,6 @@
+A dot can be escaped with a backslash in ``ignore-paths`` again, for example in
+``.*/migrations/.*\.py``. Any other backslash is still a Windows path delimiter.
+Some patterns with an escaped dot now ignore more files than before, because the dot is
+read as a dot.
+
+Closes #5398

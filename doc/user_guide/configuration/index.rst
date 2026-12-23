@@ -25,14 +25,17 @@ configuration overrides. For all other options, Pylint will use its default valu
     automatically. When writing regular expression options by hand, single-quoted
     `literal strings <https://toml.io/en/v1.0.0#string>`_ avoid the extra escaping.
 
-    The ``ignore-paths`` option reserves backslashes as Windows path separators,
-    so they cannot escape regular expression metacharacters. Use a character class
-    instead. For example:
+    In the ``ignore-paths`` option a backslash is a Windows path separator. The only
+    character it can escape is a dot: ``\.``. This does not work if the dot is followed
+    by ``*``, ``+`` or ``?`` (``tests\.*``), or if the pattern has a single backslash
+    before any other character except a slash (``tests\unit``). Then every backslash in
+    the pattern is a separator. Use a character class instead of other escapes, such as
+    ``[0-9]`` for ``\d``. For example:
 
     .. code-block:: toml
 
        [tool.pylint.main]
-       ignore-paths = ['^.*[.]pyi$']
+       ignore-paths = ['^.*/migrations/.*\.py$']
 
 .. note::
 
