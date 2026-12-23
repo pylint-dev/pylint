@@ -1,0 +1,5 @@
+Fixed a crash in ``useless-parent-delegation`` when the default value of a parameter is
+an undefined name in both the overriding and the overridden method, for example because
+it comes from a wildcard import of a module that is not installed.
+
+Closes #12144
