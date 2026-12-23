@@ -96,7 +96,11 @@ def _get_first_import(
     alias: str | None,
 ) -> tuple[nodes.Import | nodes.ImportFrom | None, str | None]:
     """Return the node where [base.]<name> is imported or None if not found."""
-    fullname = f"{base}.{name}" if base else name
+    if level:
+        prefix = "." * level
+        fullname = f"{prefix}{base + '.' if base else ''}{name}"
+    else:
+        fullname = f"{base}.{name}" if base else name
 
     first = None
     found = False

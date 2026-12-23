@@ -43,3 +43,7 @@ del sys, ElementTree, xml.etree.ElementTree, encoders, email.encoders
 
 from pandas._libs import algos as libalgos
 import pandas._libs.algos as algos  # [reimported]
+
+
+import json
+from . import json as my_json
