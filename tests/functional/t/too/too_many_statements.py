@@ -124,7 +124,7 @@ def long_function_with_inline_def(fake): # [too-many-statements]
     fake += 1
 
 
-def exmaple_function():  # [too-many-statements]
+def exmaple_function():
     a = 1
     b = 2
     c = 3

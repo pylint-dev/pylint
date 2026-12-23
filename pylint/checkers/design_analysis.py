@@ -620,7 +620,7 @@ class MisdesignChecker(BaseChecker):
                 args=(locnum, self.linter.config.max_locals),
             )
         # init new statements counter
-        self._stmts.append(1)
+        self._stmts.append(0)
 
     visit_asyncfunctiondef = visit_functiondef
 
