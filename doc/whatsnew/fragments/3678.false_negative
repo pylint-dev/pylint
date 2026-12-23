@@ -1,0 +1,6 @@
+``deprecated-class`` is now emitted for the aliases of ``OSError`` kept for
+compatibility since Python 3.3: ``EnvironmentError``, ``IOError``, ``WindowsError``,
+``mmap.error``, ``resource.error``, ``select.error`` and ``socket.error``. It is also
+emitted for the deprecated classes of a module that are used in an ``except`` clause.
+
+Closes #3678

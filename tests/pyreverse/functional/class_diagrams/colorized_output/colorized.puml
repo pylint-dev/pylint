@@ -37,6 +37,7 @@ class "StdlibChecker" as pylint.checkers.stdlib.StdlibChecker #44BB99 {
   visit_functiondef(node: nodes.FunctionDef) -> None
   visit_if(node: nodes.If) -> None
   visit_ifexp(node: nodes.IfExp) -> None
+  visit_name(node: nodes.Name) -> None
   visit_unaryop(node: nodes.UnaryOp) -> None
 }
 pylint.checkers.exceptions.ExceptionsChecker --* colorized.CheckerCollector : checker1
