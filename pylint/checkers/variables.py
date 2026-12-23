@@ -104,6 +104,54 @@ def _wildcard_import_binds(stmt: nodes.ImportFrom, name: str) -> bool:
         return False
 
 
+def _imports_module(stmt: nodes.Import | nodes.ImportFrom, qname: str) -> bool:
+    """Check if the statement imports the module or one of its submodules."""
+    if isinstance(stmt, nodes.Import):
+        imported = [name for name, _ in stmt.names]
+    elif stmt.level == 1:
+        imported = [f"{stmt.root().name}.{stmt.modname}"]
+    else:
+        imported = [stmt.modname]
+    return any(f"{name}.".startswith(f"{qname}.") for name in imported)
+
+
+def _get_function_evaluating(node: nodes.NodeNG) -> nodes.NodeNG | None:
+    """Return the function that evaluates the node when it is called, if any.
+
+    Decorators and default values are evaluated where the function is defined.
+    """
+    child = node
+    for ancestor in node.node_ancestors():
+        if isinstance(ancestor, (nodes.FunctionDef, nodes.Lambda)):
+            is_default = (
+                child is ancestor.args
+                and not utils.is_node_in_type_annotation_context(node)
+            )
+            is_decorator = isinstance(child, nodes.Decorators)
+            if not (is_default or is_decorator):
+                return ancestor
+        child = ancestor
+    return None
+
+
+def _is_submodule_bound_by_import(node: nodes.Name) -> bool:
+    """Check if the name is a submodule that a previous import bound in its package.
+
+    In ``pkg/__init__.py``, ``from .sub import *`` also binds ``sub`` itself.
+    """
+    module = node.root()
+    if not module.package:
+        return False
+    function = _get_function_evaluating(node)
+    return any(
+        _imports_module(stmt, f"{module.name}.{node.name}")
+        and stmt.frame().parent_of(node)
+        and ((function and stmt.frame() is not function) or _is_before(stmt, node))
+        and not in_type_checking_block(stmt)
+        for stmt in module.nodes_of_class((nodes.Import, nodes.ImportFrom))
+    )
+
+
 def _get_unpacking_extra_info(node: nodes.Assign, inferred: InferenceResult) -> str:
     """Return extra information to add to the message for unpacking-non-sequence
     and unbalanced-tuple/dict-unpacking errors.
@@ -2059,6 +2107,7 @@ class VariablesChecker(BaseChecker):
                     if isinstance(i, nodes.FunctionDef)
                 )
             )
+            or _is_submodule_bound_by_import(node)
         ) and not utils.node_ignores_exception(node, NameError):
             self.add_message("undefined-variable", args=node.name, node=node)
 
@@ -3773,6 +3822,7 @@ class VariablesChecker(BaseChecker):
                     name in nodes.Module.scope_attrs
                     or utils.is_builtin(name)
                     or name in self.linter.config.additional_builtins
+                    or _is_submodule_bound_by_import(name_node)
                 )
             ):
                 undefined.add(name)
