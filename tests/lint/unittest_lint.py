@@ -1402,3 +1402,25 @@ def test_pragma_line_number_is_reset_between_modules(tmp_path: Path) -> None:
     assert [(m.symbol, m.module, m.line) for m in reporter.messages] == [
         ("too-many-lines", "long_module", 1)
     ]
+
+
+def test_disable_all_on_a_continuation_line(tmp_path: Path) -> None:
+    """``all`` ignores the file wherever it is in the list of a multi-line pragma."""
+    module = tmp_path / "ignored.py"
+    module.write_text(
+        "# pylint: disable=unused-import,\n# pylint: all\nimport re\n",
+        encoding="utf-8",
+    )
+    reporter = testutils.GenericTestReporter()
+    linter = PyLinter()
+    linter.set_reporter(reporter)
+    checkers.initialize(linter)
+    linter.config.persistent = 0
+    linter.enable("deprecated-pragma")
+    linter.enable("file-ignored")
+    linter.open()
+    linter.check([str(module)])
+    assert [(m.symbol, m.line) for m in reporter.messages] == [
+        ("deprecated-pragma", 1),
+        ("file-ignored", 1),
+    ]
