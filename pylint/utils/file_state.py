@@ -70,8 +70,7 @@ class FileState:
             tokenize.ENDMARKER,
         }
         for tok_type, _, start, end, _ in tokens:
-            if end[0] > max_line:
-                max_line = end[0]
+            max_line = max(max_line, end[0])
             if tok_type == tokenize.COMMENT:
                 if start[0] not in line_comment_cols:
                     line_comment_cols[start[0]] = start[1]
