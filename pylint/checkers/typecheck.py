@@ -1372,9 +1372,11 @@ accessed. Python regular expressions are accepted.",
             return
 
         # Unwrap to get the actual function node object
-        match function_node:
-            case astroid.BoundMethod(_proxied=astroid.UnboundMethod(_proxied=p)):
-                function_node = p
+        while isinstance(function_node, astroid.UnboundMethod):
+            function_node = function_node._proxied
+        if isinstance(function_node, objects.PartialFunction):
+            # A partial shares the arguments node of the function that it wraps.
+            function_node = function_node.args.parent
 
         # Make sure that it's a valid function that we can analyze.
         # Ordered from less expensive to more expensive checks.

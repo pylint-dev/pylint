@@ -1,0 +1,4 @@
+assignment-from-no-return:50:0:50:36::Assigning result of a function call, but 'show_one' returns None:INFERENCE
+assignment-from-no-return:57:0:57:27::Assigning result of a function call, but 'partial(show, 1)' returns None:INFERENCE
+assignment-from-no-return:58:0:58:44::Assigning result of a function call, but 'partial(partial(show, 1), 2)' returns None:INFERENCE
+assignment-from-none:59:0:59:48::Assigning result of a function call, where the function returns None:UNDEFINED
