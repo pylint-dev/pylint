@@ -197,7 +197,7 @@ class JSON2Reporter(BaseReporter):
 
         return {
             "messageTypeCount": counts_dict,
-            "modulesLinted": len(stats.by_module),
+            "modulesLinted": len(stats.modules_names),
             "score": score,
         }
 

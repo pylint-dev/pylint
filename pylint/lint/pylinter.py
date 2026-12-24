@@ -908,7 +908,7 @@ class PyLinter(
                 continue
             try:
                 self._lint_file(fileitem, module, check_astroid_module)
-                self.stats.modules_names.add(fileitem.filepath)
+                self._count_module(fileitem.filepath)
             except Exception as ex:  # pylint: disable=broad-except
                 template_path = prepare_crash_report(
                     ex, fileitem.filepath, self.crash_file_path
@@ -920,6 +920,13 @@ class PyLinter(
                     )
                 else:
                     self.add_message("fatal", args=msg, confidence=HIGH)
+
+    def _count_module(self, filepath: str) -> None:
+        """Count a module as checked, or as skipped if it has a skip-file pragma."""
+        if self._ignore_file:
+            self.stats.skipped += 1
+        else:
+            self.stats.modules_names.add(filepath)
 
     def _lint_file(
         self,
@@ -990,6 +997,7 @@ class PyLinter(
             check_astroid_module(ast_node)
         except Exception as e:  # pragma: no cover
             raise astroid.AstroidError from e
+        self._count_module(file.filepath)
         # warn about spurious inline messages handling
         spurious_messages = self.file_state.iter_spurious_suppression_messages(
             self.msgs_store
@@ -1313,12 +1321,11 @@ class PyLinter(
                 msg += f" -- below fail-under threshold ({self.config.fail_under})"
 
             if verbose:
-                checked_files_count = self.stats.node_count["module"]
-                unchecked_files_count = self.stats.undocumented["module"]
-                checked_files = ", ".join(self.stats.modules_names)
+                checked_files = sorted(self.stats.modules_names)
                 msg += (
-                    f"\nChecked {checked_files_count} files/modules ({checked_files}),"
-                    f" skipped {unchecked_files_count} files/modules"
+                    f"\nChecked {len(checked_files)} files/modules"
+                    f" ({', '.join(checked_files)}),"
+                    f" skipped {self.stats.skipped} files/modules"
                 )
 
         if self.config.score:

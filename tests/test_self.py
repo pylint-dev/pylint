@@ -255,7 +255,42 @@ class TestRunTC:
         stripped = out.getvalue().strip()
         assert "Checked 1 files/modules" in stripped
         assert "unnecessary_lambda.py" in stripped
-        assert "skipped 0 files/modules" in stripped
+        assert "skipped 1 files/modules" in stripped
+
+    @pytest.mark.parametrize(
+        "jobs", [1, pytest.param(2, marks=pytest.mark.needs_two_cores)]
+    )
+    def test_count_of_checked_files(self, tmp_path: Path, jobs: int) -> None:
+        """Only the files that were really checked are counted and listed."""
+        contents = {
+            "ignored.py": "",
+            "no_docstring.py": "import os\n",
+            "skip_file.py": "# pylint: skip-file\n",
+            "with_docstring.py": '"""Docstring."""\n',
+        }
+        for name, content in contents.items():
+            (tmp_path / name).write_text(content, encoding="utf-8")
+        checked = [
+            str(tmp_path / name) for name in ("no_docstring.py", "with_docstring.py")
+        ]
+        args = [
+            *(str(tmp_path / name) for name in contents),
+            "--ignore=ignored.py",
+            "--disable=all",
+            "--enable=unused-import",
+            f"--jobs={jobs}",
+        ]
+
+        out = StringIO()
+        self._run_pylint([*args, "--verbose"], out=out)
+        assert (
+            f"Checked 2 files/modules ({', '.join(checked)}), skipped 2 files/modules"
+            in out.getvalue()
+        )
+
+        json_out = StringIO()
+        self._run_pylint(args, out=json_out, reporter=JSON2Reporter(json_out))
+        assert json.loads(json_out.getvalue())["statistics"]["modulesLinted"] == 2
 
     def test_no_out_encoding(self) -> None:
         """Test redirection of stdout with non ascii characters."""

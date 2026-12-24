@@ -1,0 +1,6 @@
+Fix the number of checked and skipped files. With ``--verbose``, modules without a
+docstring were counted as skipped, files matching ``ignore-patterns`` or ``ignore-paths``
+were not, and the list of checked files was empty with ``--jobs``. The ``modulesLinted``
+count of the ``json2`` reporter also included the configuration file and the command line.
+
+Refs #10073
