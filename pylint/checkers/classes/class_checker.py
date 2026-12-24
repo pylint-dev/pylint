@@ -668,6 +668,27 @@ def _has_same_layout_slots(
     return False
 
 
+def _is_stored(call: nodes.Call) -> bool:
+    """Check if the result of ``call`` is assigned as is to a name or attribute."""
+    match call.parent:
+        case (
+            nodes.Assign(targets=[nodes.AssignName() | nodes.AssignAttr()])
+            | nodes.AnnAssign()
+        ):
+            return True
+    return False
+
+
+def _defers_method_body(call: nodes.Call, method: nodes.FunctionDef) -> bool:
+    """Check if ``call`` creates a coroutine or generator without running its body.
+
+    A generator that is not stored, or is decorated, may be consumed on the spot.
+    """
+    if isinstance(method, nodes.AsyncFunctionDef):
+        return True
+    return method.is_generator() and not method.decorators and _is_stored(call)
+
+
 def _assigned_value(node: nodes.AssignAttr) -> nodes.NodeNG | None:
     """Return the value bound to ``node``, if a single one can be pinpointed.
 
@@ -2457,6 +2478,9 @@ a metaclass class method.",
                                     for method_attr in accessed.get(method.name, ())
                                     if isinstance(method_attr.parent, nodes.Call)
                                     and method_attr.parent.func is method_attr
+                                    and not _defers_method_body(
+                                        method_attr.parent, method
+                                    )
                                 )
                             )
                     for _node in access_nodes:

@@ -1,0 +1,5 @@
+Fix a false positive for ``access-member-before-definition`` when ``__init__`` stores the
+generator returned by one of its methods, or calls an ``async`` method, before assigning
+an attribute that the method reads: its body only runs later.
+
+Refs #12181

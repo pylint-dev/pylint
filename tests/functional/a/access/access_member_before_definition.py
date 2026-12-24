@@ -171,3 +171,60 @@ class CalledOutsideInit:
 
     def use_later(self):
         return self.later
+
+
+class StoredGenerators:
+    """The body of a generator does not run before the first iteration."""
+
+    def __init__(self):
+        self._iterator = self.stream()
+        self._annotated: object = self.stream()
+        self._async_iterator = self.async_stream()
+        self.later = 1
+
+    def stream(self):
+        yield self.later
+
+    async def async_stream(self):
+        yield self.later
+
+
+class ScheduledCoroutine:
+    """The body of a coroutine does not run before it is awaited."""
+
+    def __init__(self, loop):
+        self._task = loop.create_task(self.run())
+        self.later = 1
+
+    async def run(self):
+        return self.later
+
+
+def run_generator(func):
+    return lambda self: list(func(self))
+
+
+class ConsumedGenerator:
+    def __init__(self):
+        self.values = list(self.stream())  # [access-member-before-definition]
+        for value in self.stream():  # [access-member-before-definition]
+            print(value)
+        self.first, self.second = self.stream()  # [access-member-before-definition]
+        self.result = self.run_now()  # [access-member-before-definition]
+        self.later = 1
+
+    def stream(self):
+        yield self.later
+
+    @run_generator
+    def run_now(self):
+        yield self.later
+
+
+class StoredMethodResult:
+    def __init__(self):
+        self.value = self.use_later()  # [access-member-before-definition]
+        self.later = 1
+
+    def use_later(self):
+        return self.later
