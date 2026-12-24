@@ -1,0 +1,6 @@
+Calling an instance whose ``__call__`` method is annotated with ``NoReturn`` or ``Never``, such
+as ``pytest.xfail``, is now known to never return. This fixes false positives for
+``possibly-used-before-assignment`` and ``inconsistent-return-statements``, and ``unreachable``
+is emitted for the code that follows.
+
+Refs #9674

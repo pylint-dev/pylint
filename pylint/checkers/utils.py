@@ -2430,6 +2430,14 @@ def is_terminating_func(node: nodes.Call) -> bool:
     return _calls_terminating_func(node)
 
 
+def _get_call_method(instance: astroid.Instance) -> InferenceResult | None:
+    """Return the ``__call__`` method that runs when ``instance`` is called."""
+    try:
+        return next(instance.igetattr("__call__"), None)
+    except astroid.InferenceError:
+        return None
+
+
 def _calls_terminating_func(node: nodes.Call) -> bool:
     """Return whether ``node`` calls a function that never returns.
 
@@ -2450,6 +2458,8 @@ def _calls_terminating_func(node: nodes.Call) -> bool:
             continue
         if hasattr(inferred, "qname") and inferred.qname() in TERMINATING_FUNCS_QNAMES:
             return True
+        if isinstance(inferred, astroid.Instance):
+            inferred = _get_call_method(inferred)
         match inferred:
             case astroid.BoundMethod(_proxied=astroid.UnboundMethod(_proxied=p)):
                 # Unwrap to get the actual function node object
