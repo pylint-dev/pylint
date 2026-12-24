@@ -2969,6 +2969,29 @@ class VariablesChecker(BaseChecker):
             and name in frame_locals
         )
 
+    @staticmethod
+    def _is_loop_iterable_checked_not_empty(node: nodes.For) -> bool:
+        """Return True if the loop follows ``if not x: return`` or ``assert x``."""
+        if not isinstance(node.iter, nodes.Name):
+            return False
+        name = node.iter.name
+        sibling = node.previous_sibling()
+        while sibling is not None:
+            match sibling:
+                case nodes.Assert(test=nodes.Name(name=test_name)) | nodes.If(
+                    test=nodes.UnaryOp(op="not", operand=nodes.Name(name=test_name)),
+                    body=[*_, nodes.Return() | nodes.Raise()],
+                ):
+                    if test_name == name:
+                        return True
+            if any(
+                assign_name.name == name
+                for assign_name in sibling.nodes_of_class(nodes.AssignName)
+            ):
+                return False
+            sibling = sibling.previous_sibling()
+        return False
+
     # pylint: disable-next=too-many-branches,too-many-statements
     def _loopvar_name(self, node: nodes.Name) -> None:
         scope = node.scope()
@@ -3082,6 +3105,9 @@ class VariablesChecker(BaseChecker):
                     and node.name in comprehension_scope.locals
                 ):
                     return
+
+        if self._is_loop_iterable_checked_not_empty(assign):
+            return
 
         # For functions we can do more by inferring the length of the itered object
         try:
