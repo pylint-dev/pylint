@@ -57,6 +57,49 @@ DEFAULT_ARGUMENT_SYMBOLS = dict(
 )
 
 
+def _is_os_module(node: nodes.NodeNG) -> bool:
+    """Return whether node refers to the ``os`` module."""
+    inferred = utils.safe_infer(node)
+    return isinstance(inferred, nodes.Module) and inferred.qname() == "os"
+
+
+def _is_os_environ(node: nodes.NodeNG) -> bool:
+    """Return whether node refers to ``os.environ``."""
+    if isinstance(node, nodes.Attribute):
+        return node.attrname == "environ" and _is_os_module(node.expr)
+    if isinstance(node, nodes.Name):
+        # ``from os import environ``
+        _, assignments = node.lookup(node.name)
+        return any(
+            isinstance(statement, nodes.ImportFrom)
+            and statement.modname == "os"
+            and "environ" in dict(statement.names)
+            for statement in assignments
+        )
+    return False
+
+
+def _environment_default_value(default: nodes.NodeNG) -> str | None:
+    """Return a short description if the default reads an environment variable.
+
+    Environment variables are read once, when the function is defined, so the
+    default silently keeps the value the variable had at import time.
+    """
+    if isinstance(default, nodes.Call):
+        if isinstance(default.func, nodes.Attribute):
+            if default.func.attrname == "getenv" and _is_os_module(default.func.expr):
+                return "os.getenv()"
+            if default.func.attrname == "get" and _is_os_environ(default.func.expr):
+                return "os.environ.get()"
+        inferred = utils.safe_infer(default.func)
+        if isinstance(inferred, nodes.FunctionDef) and inferred.qname() == "os.getenv":
+            return "os.getenv()"
+        return None
+    if isinstance(default, nodes.Subscript) and _is_os_environ(default.value):
+        return "os.environ[]"
+    return None
+
+
 def report_by_type_stats(
     sect: reporter_nodes.Section,
     stats: LinterStats,
@@ -123,7 +166,9 @@ class BasicChecker(_BasicChecker):
             "Dangerous default value %s as argument",
             "dangerous-default-value",
             "Used when a mutable value as list or dictionary is detected in "
-            "a default value for an argument.",
+            "a default value for an argument, or when an environment variable "
+            "is read in a default value, which is evaluated only once when the "
+            "function is defined.",
         ),
         "W0104": (
             "Statement seems to have no effect",
@@ -639,6 +684,15 @@ class BasicChecker(_BasicChecker):
         self, default: nodes.NodeNG, msg_node: nodes.NodeNG
     ) -> None:
         """Emit dangerous-default-value if the inferred default is mutable."""
+        environment_default = _environment_default_value(default)
+        if environment_default is not None:
+            self.add_message(
+                "dangerous-default-value",
+                node=msg_node,
+                args=(environment_default,),
+                confidence=INFERENCE,
+            )
+            return
         value = utils.safe_infer(default)
         if not isinstance(value, astroid.Instance):
             return
