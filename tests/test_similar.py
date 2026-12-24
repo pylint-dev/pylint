@@ -9,6 +9,7 @@ import re
 import warnings
 from io import StringIO
 from os.path import abspath, dirname, join
+from pathlib import Path
 from typing import TextIO
 
 import pytest
@@ -296,3 +297,40 @@ class TestSymilarCodeChecker:
             ],
             expected_output=expected_output,
         )
+
+    @pytest.mark.needs_two_cores
+    def test_duplicate_code_same_filename_parallel(self, tmp_path: Path) -> None:
+        """Duplicate code across same-named files in parallel mode keeps distinct paths
+        and reports on a duplicated module instead of the last clean file.
+
+        Regression test for https://github.com/pylint-dev/pylint/issues/2145.
+        """
+        block = "".join(f"VAR_{i} = {i}\n" for i in range(6))
+        paths = []
+        for folder, filename, content in (
+            ("dir_a", "the_file.py", block),
+            ("dir_b", "the_file.py", block),
+            ("dir_c", "other.py", "CLEAN = 1\n"),
+        ):
+            subdir = tmp_path / folder
+            subdir.mkdir()
+            filepath = subdir / filename
+            filepath.write_text(content, encoding="utf-8")
+            paths.append(str(filepath))
+
+        out = StringIO()
+        self._run_pylint(
+            [
+                *paths,
+                "--disable=all",
+                "--enable=duplicate-code",
+                "--min-similarity-lines=4",
+                "--jobs=2",
+            ],
+            out=out,
+        )
+        output = out.getvalue()
+        assert "************* Module the_file" in output
+        assert "************* Module other" not in output
+        assert f"=={paths[0]}:[0:6]" in output
+        assert f"=={paths[1]}:[0:6]" in output

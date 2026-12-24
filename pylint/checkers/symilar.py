@@ -37,7 +37,7 @@ import re
 import sys
 import tokenize
 import warnings
-from collections import defaultdict
+from collections import Counter, defaultdict
 from collections.abc import Callable, Generator, Iterable, Sequence
 from io import BufferedIOBase, BufferedReader, BytesIO
 from itertools import chain
@@ -356,6 +356,7 @@ class Symilar:
         stream: STREAM_TYPES,
         encoding: str | None = None,
         tree: nodes.Module | None = None,
+        path: str | None = None,
     ) -> None:
         """Append a file to search for similarities."""
         if isinstance(stream, BufferedIOBase):
@@ -385,6 +386,7 @@ class Symilar:
                     linter._is_one_message_enabled if linter is not None else None
                 ),
                 tree=tree,
+                path=path,
             )
         )
 
@@ -710,8 +712,10 @@ class LineSet:
         ignore_signatures: bool = False,
         line_enabled_callback: Callable[[str, int], bool] | None = None,
         tree: nodes.Module | None = None,
+        path: str | None = None,
     ) -> None:
         self.name = name
+        self.path = path
         self._real_lines = lines
         self._stripped_lines = stripped_lines(
             lines,
@@ -733,7 +737,7 @@ class LineSet:
         return self._stripped_lines[index]
 
     def __lt__(self, other: LineSet) -> bool:
-        return self.name < other.name
+        return (self.name, self.path or "") < (other.name, other.path or "")
 
     def __hash__(self) -> int:
         return id(self)
@@ -879,7 +883,11 @@ class SimilaritiesChecker(BaseRawFileChecker, Symilar):
             )
         with node.stream() as stream:
             self.append_stream(
-                self.linter.current_name, stream, node.file_encoding, tree=node
+                self.linter.current_name,
+                stream,
+                node.file_encoding,
+                tree=node,
+                path=self.linter.current_file,
             )
 
     def close(self) -> None:
@@ -887,18 +895,34 @@ class SimilaritiesChecker(BaseRawFileChecker, Symilar):
         total = sum(len(lineset) for lineset in self.linesets)
         duplicated = 0
         stats = self.linter.stats
+        name_counts = Counter(lineset.name for lineset in self.linesets)
+        strip_prefix = self.linter.reporter.path_strip_prefix
         for num, couples in self._compute_sims():
             msg = []
             lineset = start_line = end_line = None
             for lineset, start_line, end_line in couples:
-                msg.append(f"=={lineset.name}:[{start_line}:{end_line}]")
+                location = (
+                    lineset.path.replace(strip_prefix, "", 1)
+                    if lineset.path and name_counts[lineset.name] > 1
+                    else lineset.name
+                )
+                msg.append(f"=={location}:[{start_line}:{end_line}]")
             msg.sort()
 
             if lineset:
                 for line in lineset.real_lines[start_line:end_line]:
                     msg.append(line.rstrip())
 
-            self.add_message("R0801", args=(_count_files(couples), "\n".join(msg)))
+            target_lineset = min(couples)[0]
+            prev_name = self.linter.current_name
+            prev_file = self.linter.current_file
+            self.linter.current_name = target_lineset.name
+            self.linter.current_file = target_lineset.path or target_lineset.name
+            try:
+                self.add_message("R0801", args=(_count_files(couples), "\n".join(msg)))
+            finally:
+                self.linter.current_name = prev_name
+                self.linter.current_file = prev_file
             duplicated += num * (len(couples) - 1)
         nb_duplicated_lines = int(duplicated)
         percent_duplicated_lines = _percent_duplicated(duplicated, total)
