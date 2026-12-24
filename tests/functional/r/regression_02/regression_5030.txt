@@ -1,0 +1,1 @@
+comparison-with-callable:11:11:11:25:is_type_list:Comparing against a callable, did you omit the parenthesis?:UNDEFINED

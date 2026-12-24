@@ -352,6 +352,20 @@ class ComparisonChecker(_BasicChecker):
                 inferred = inferred._proxied
                 if isinstance(inferred, astroid.UnboundMethod):
                     inferred = inferred._proxied
+            if isinstance(inferred, nodes.ClassDef):
+                # A directly referenced class is a bare callable too:
+                # ``MyClass == 786`` likely omits the call, and
+                # ``type(x) == list`` should use ``is``. A call result
+                # such as ``type(x)`` itself is a computed value, not a
+                # bare reference, so only names and attributes count.
+                if isinstance(operand, (nodes.Name, nodes.Attribute)) and not (
+                    inferred.qname().startswith("typing.")
+                ):
+                    # Typing constructs such as ``typing.Any`` are compared
+                    # against legitimately, mirroring the exemption for
+                    # typing constants implemented as functions below.
+                    number_of_bare_callables += 1
+                continue
             if not isinstance(inferred, nodes.FunctionDef):
                 continue
             # Ignore callables that raise, as well as typing constants
