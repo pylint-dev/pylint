@@ -684,6 +684,29 @@ def _assigned_value(node: nodes.AssignAttr) -> nodes.NodeNG | None:
     return parent.value
 
 
+def _is_after_attribute_test(node: _AccessNodes, attr: str) -> bool:
+    """Check if the function of ``node`` already tested that ``attr`` exists."""
+    owner = node.expr.name
+    return any(
+        call.lineno <= node.lineno and _tests_attribute(call, owner, attr)
+        for call in node.frame().nodes_of_class(nodes.Call)
+    )
+
+
+def _tests_attribute(call: nodes.Call, owner: str, attr: str) -> bool:
+    """Check for ``hasattr(owner, "attr")`` or ``getattr(owner, "attr", default)``."""
+    match call:
+        case nodes.Call(
+            func=nodes.Name(name="hasattr"),
+            args=[nodes.Name(name=name), nodes.Const(value=value)],
+        ) | nodes.Call(
+            func=nodes.Name(name="getattr"),
+            args=[nodes.Name(name=name), nodes.Const(value=value), _],
+        ):
+            return (name, value) == (owner, attr)
+    return False
+
+
 MSGS: dict[str, MessageDefinitionTuple] = {
     "F0202": (
         "Unable to check methods signature (%s / %s)",
@@ -2447,6 +2470,8 @@ a metaclass class method.",
                             frame.name == "__init__"
                             and isinstance(method, nodes.FunctionDef)
                             and method.parent is node
+                            and method.name in accessed
+                            and not _is_after_attribute_test(_node, attr)
                         ):
                             # A method called on self before the assignment does
                             # not see the attribute either: its call sites in
@@ -2466,6 +2491,7 @@ a metaclass class method.",
                             and not astroid.are_exclusive(
                                 _node.statement(), defstmt, excs
                             )
+                            and not _is_after_attribute_test(_node, attr)
                         ):
                             self.add_message(
                                 "access-member-before-definition",
