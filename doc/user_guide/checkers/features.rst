@@ -1576,3 +1576,7 @@ Variables checker Messages
   Invalid assignment to self or cls in instance or class method respectively.
 :unbalanced-dict-unpacking (W0644): *Possible unbalanced dict unpacking with %s: left side has %d label%s, right side has %d value%s*
   Used when there is an unbalanced dict unpacking in assignment or for loop
+:possibly-unused-argument (W0645): *Possibly unused argument %r*
+  Used when a function or method argument might not be used. The possibility
+  comes from the fact that locals() is called in the body, which could consume
+  or not the said argument.
