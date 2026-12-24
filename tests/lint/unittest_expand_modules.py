@@ -42,9 +42,9 @@ def test_expand_modules_with_shadowed_namespace_package(
     subpackage.mkdir(parents=True)
     (subpackage / "__init__.py").touch()
     (subpackage / "module.py").touch()
-    # is_namespace() from astroid reports "not a namespace package" as soon as one
-    # portion of the package is in site-packages or in the standard library. Fake it
-    # instead of writing into the site-packages of the test environment.
+    # Before astroid 4.4.0, is_namespace() reported "not a namespace package" as soon as
+    # one portion of the package was in site-packages. Fake it instead of writing into
+    # the site-packages of the test environment.
     shadowing_site_packages = tmp_path / "site-packages"
     (shadowing_site_packages / namespace).mkdir(parents=True)
     monkeypatch.syspath_prepend(str(project))
@@ -84,6 +84,32 @@ def test_expand_namespace_directory_shadowed_by_module(
 
     assert not errors
     assert list(modules) == [str(script)]
+
+
+@pytest.mark.parametrize("namespace", ["json", "time"])
+def test_expand_namespace_directory_named_like_imported_module(
+    namespace: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Expand a namespace package named like an already imported module.
+
+    is_namespace() from astroid reports "not a namespace package" for a builtin
+    module such as ``time`` and for a module found in ``sys.modules`` such as
+    ``json``, without looking at the directory the name is resolved from.
+    """
+    project = tmp_path / "project"
+    subpackage = project / namespace / "subpackage"
+    subpackage.mkdir(parents=True)
+    (subpackage / "__init__.py").touch()
+    (subpackage / "module.py").touch()
+    monkeypatch.syspath_prepend(str(project))
+
+    modules, errors = expand_modules([str(subpackage)], [str(project)], [], [], [])
+
+    assert not errors
+    assert {Path(path).name: module["name"] for path, module in modules.items()} == {
+        "__init__.py": f"{namespace}.subpackage",
+        "module.py": f"{namespace}.subpackage.module",
+    }
 
 
 def test__is_in_ignore_list_re_match() -> None:
