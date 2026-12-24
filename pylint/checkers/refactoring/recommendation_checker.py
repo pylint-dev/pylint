@@ -376,6 +376,46 @@ class RecommendationChecker(checkers.BaseChecker):
             )
 
     @utils.only_required_for_messages("consider-using-f-string")
+    def visit_binop(self, node: nodes.BinOp) -> None:
+        """Suggest interpolation for values embedded between string literals."""
+        if not self._py36_plus or node.op != "+":
+            return
+        if isinstance(node.parent, nodes.BinOp) and node.parent.op == "+":
+            return
+        if not isinstance(node.right, nodes.Const) or not isinstance(
+            node.right.value, str
+        ):
+            return
+
+        operand = node.left
+        has_value = False
+        while isinstance(operand, nodes.BinOp) and operand.op == "+":
+            value = operand.right
+            if not isinstance(value, nodes.Const):
+                # Keep complex expressions out of interpolation suggestions.
+                if not isinstance(value, nodes.Name) and not (
+                    isinstance(value, nodes.Call)
+                    and len(value.args) == 1
+                    and isinstance(value.args[0], nodes.Name)
+                    and not value.keywords
+                    and self._is_builtin(value.func, "str")
+                ):
+                    return
+                inferred = utils.safe_infer(value)
+                if not inferred or inferred.pytype() != "builtins.str":
+                    return
+                has_value = True
+            elif not isinstance(value.value, str):
+                return
+            operand = operand.left
+        if (
+            has_value
+            and isinstance(operand, nodes.Const)
+            and isinstance(operand.value, str)
+        ):
+            self.add_message("consider-using-f-string", node=node, confidence=INFERENCE)
+
+    @utils.only_required_for_messages("consider-using-f-string")
     def visit_const(self, node: nodes.Const) -> None:
         if self._py36_plus:
             # f-strings require Python 3.6
