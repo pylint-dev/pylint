@@ -473,6 +473,16 @@ def _has_mangled_attribute(owner: astroid.Instance | nodes.ClassDef, name: str) 
     return False
 
 
+def _is_dataclass_attribute(
+    owner: astroid.Instance | nodes.ClassDef, name: str
+) -> bool:
+    """Return whether ``name`` is a synthesized attribute on a dataclass owner."""
+    if name not in {"__dataclass_fields__", "__dataclass_params__"}:
+        return False
+    cls = owner._proxied if isinstance(owner, astroid.Instance) else owner
+    return cls.is_dataclass or any(base.is_dataclass for base in cls.ancestors())
+
+
 def _emit_no_member(
     node: nodes.Attribute | nodes.AssignAttr | nodes.DelAttr,
     owner: InferenceResult,
@@ -491,6 +501,8 @@ def _emit_no_member(
         * the owner is a class and the name can be found in its metaclass.
         * the name is a private name mangled by the class that declares it,
           accessed through that class or a subclass.
+        * the name is a synthesized dataclass attribute accessed on a dataclass
+          or a subclass or instance of one.
         * The access node is protected by an except handler, which handles
           AttributeError, Exception or bare except.
         * The node is guarded behind and `IF` or `IFExp` node
@@ -523,6 +535,8 @@ def _emit_no_member(
         if utils.is_attribute_typed_annotation(owner, node.attrname):
             return False
         if _has_mangled_attribute(owner, node.attrname):
+            return False
+        if _is_dataclass_attribute(owner, node.attrname):
             return False
     if isinstance(owner, objects.Super):
         # Verify if we are dealing with an invalid Super object.

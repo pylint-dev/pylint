@@ -1,0 +1,4 @@
+Fixed a false positive for ``no-member`` when accessing ``__dataclass_fields__``
+or ``__dataclass_params__`` on a dataclass, its subclasses, or instances of either.
+
+Closes #9183
