@@ -126,9 +126,9 @@ def get_expected_output(
         configuration_path,
         exit_code,
     )
-    return exit_code, output.format(
-        abspath=configuration_path,
-        relpath=Path(configuration_path).relative_to(user_specific_path),
+    relpath = Path(configuration_path).relative_to(user_specific_path)
+    return exit_code, output.replace("{{ abspath }}", str(configuration_path)).replace(
+        "{{ relpath }}", str(relpath)
     )
 
 
