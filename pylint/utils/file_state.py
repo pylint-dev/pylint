@@ -245,7 +245,7 @@ class FileState:
             tuple[str] | tuple[str, int],
         ]
     ]:
-        """Yield the arguments of the messages about inline suppressions.
+        """Yield the arguments of ``useless-suppression`` and ``suppressed-message``.
 
         ``ignored_useless_suppressions`` contains the ids or symbols of messages for
         which ``useless-suppression`` is not emitted, in addition to the ones in
