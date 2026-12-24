@@ -119,3 +119,50 @@ DEFERRED = Wrapper(lambda: defined_later())
 
 def defined_later():
     return "later"
+
+
+# A recursive definition: without the lambda, the name is not defined yet.
+NESTED = {"leaf": str, "node": lambda x: NESTED["leaf"](x)}
+ANNOTATED_NESTED: dict = {"leaf": str, "node": lambda x: ANNOTATED_NESTED["leaf"](x)}
+# +1: [unnecessary-lambda]
+NOT_RECURSIVE: dict = {"node": lambda x: NESTED["leaf"](x)}
+
+
+class ClassBody:  # pylint: disable=too-few-public-methods
+    """The lambda uses the global name, it can't see the one from the class body."""
+
+    # +1: [unnecessary-lambda]
+    defined_later = Wrapper(lambda: defined_later())
+
+
+class Parent:
+    """Rebinds some of its attributes after the instance is created."""
+
+    def __init__(self, connect, register):
+        self.connect = connect
+        self.unsubscribe = connect()
+        self.stop = connect()
+        register(lambda: self.unsubscribe())
+        register(lambda: self.stop())
+        self.stop = connect()
+        # +1: [unnecessary-lambda]
+        register(lambda: self.connect())
+        # +1: [unnecessary-lambda]
+        register(lambda: self.reconnect())
+
+    def reconnect(self):
+        self.unsubscribe()
+        self.unsubscribe = self.connect()
+
+    def register_later(self, register):
+        register(lambda: self.unsubscribe())
+        register(lambda: self.unsubscribe.cancel())
+        # +1: [unnecessary-lambda]
+        register(lambda: self.connect())
+
+
+class Child(Parent):
+    """The attribute is rebound in the parent class."""
+
+    def register_in_child(self, register):
+        register(lambda: self.unsubscribe())
