@@ -1,0 +1,4 @@
+Fix a false positive for ``access-member-before-definition`` when the ``AttributeError`` of
+the access is caught, for example in a method that computes a value once and stores it.
+
+Refs #9997

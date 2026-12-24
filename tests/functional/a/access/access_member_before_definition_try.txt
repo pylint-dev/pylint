@@ -1,0 +1,4 @@
+access-member-before-definition:57:18:57:28:NotHandled.other_exception:Access to member 'other' before its definition line 60:UNDEFINED
+access-member-before-definition:64:18:64:28:NotHandled.any_exception:Access to member 'broad' before its definition line 67:UNDEFINED
+access-member-before-definition:73:18:73:30:NotHandled.in_handler:Access to member 'handler' before its definition line 74:UNDEFINED
+access-member-before-definition:78:18:78:33:NotHandled.other_suppressed:Access to member 'suppressed' before its definition line 79:UNDEFINED
