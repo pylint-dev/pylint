@@ -6,13 +6,28 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from astroid import nodes
+from astroid import Instance, nodes
 
 from pylint.checkers import BaseChecker
 from pylint.checkers.utils import is_none, node_type, only_required_for_messages
 
 if TYPE_CHECKING:
+    from astroid.typing import SuccessfulInferenceResult
+
     from pylint.lint import PyLinter
+
+
+def _get_type_name(inferred: SuccessfulInferenceResult) -> str:
+    """Return the name of the type of ``inferred``, the enum class for a member."""
+    type_name: str = inferred.pytype()
+    if isinstance(inferred, Instance):
+        # astroid gives each enum member its own class, defined by the assignment
+        definition = inferred._proxied.parent
+        if isinstance(definition, (nodes.Assign, nodes.AnnAssign)):
+            scope = definition.scope()
+            if isinstance(scope, nodes.ClassDef) and scope.is_subtype_of("enum.Enum"):
+                type_name = scope.qname()
+    return type_name
 
 
 class MultipleTypesChecker(BaseChecker):
@@ -103,7 +118,7 @@ class MultipleTypesChecker(BaseChecker):
         _type = node_type(node.value)
         if _type:
             self._assigns[-1].setdefault(target.as_string(), []).append(
-                (node, _type.pytype())
+                (node, _get_type_name(_type))
             )
 
 
