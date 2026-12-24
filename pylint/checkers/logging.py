@@ -274,7 +274,7 @@ class LoggingChecker(checkers.BaseChecker):
         valid_types = ["lazy %"]
 
         if not self.linter.is_message_enabled(
-            "logging-fstring-formatting", node.fromlineno
+            "logging-fstring-interpolation", node.fromlineno
         ):
             valid_types.append("fstring")
         if not self.linter.is_message_enabled(
