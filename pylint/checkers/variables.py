@@ -3306,6 +3306,8 @@ class VariablesChecker(BaseChecker):
         Special cases where we don't care about the error:
         1. When the node's function is immediately called, e.g. (lambda: i)()
         2. When the node's function is returned from within the loop, e.g. return lambda: i
+        3. When the node's function is a nested function that is only called later
+           in the same iteration, e.g. def nested(): print(i) followed by nested()
         """
         if not self.linter.is_message_enabled("cell-var-from-loop"):
             return
@@ -3344,11 +3346,62 @@ class VariablesChecker(BaseChecker):
                 if (
                     maybe_for
                     and maybe_for.parent_of(node_scope)
-                    and not utils.is_being_called(node_scope)
                     and node_scope.parent
                     and not isinstance(node_scope.statement(), nodes.Return)
+                    and not self._is_only_called(node_scope, assign_scope, node.name)
                 ):
                     self.add_message("cell-var-from-loop", node=node, args=node.name)
+
+    @staticmethod
+    def _is_only_called(
+        function: nodes.FunctionDef | nodes.Lambda,
+        scope: nodes.LocalsDictNodeNG,
+        variable: str,
+    ) -> bool:
+        """Return True if ``function`` is called right away, or if every use of its
+        name in ``scope`` is a call that runs in the iteration that defined it.
+
+        Such a call sits in ``function`` itself or in a later statement of the block
+        that defines it, outside any generator expression, and no later statement
+        of that block assigns ``variable``. Each call then reads the value
+        ``variable`` had at definition time. Decorators, async functions, generators and
+        generator expressions can keep the function or its variables alive past
+        the call, and code elsewhere can call a function defined at module or
+        class level or declared ``global``.
+        """
+        if utils.is_being_called(function):
+            return True
+        if (
+            not isinstance(function, nodes.FunctionDef)
+            or isinstance(function, nodes.AsyncFunctionDef)
+            or function.decorators
+            or function.is_generator()
+            or function.parent.scope() is not scope
+        ):
+            return False
+        if not isinstance(scope, nodes.FunctionDef) or any(
+            function.nodes_of_class(nodes.GeneratorExp)
+        ):
+            return False
+        block = function.parent.child_sequence(function)
+        later = block[block.index(function) + 1 :]
+        uses = utils.name_reads_and_globals(scope).get(function.name, ())
+        # A ``global`` declaration is never a call, so it keeps the warning.
+        if not uses or not all(
+            utils.is_being_called(use)
+            and any(statement.parent_of(use) for statement in (function, *later))
+            and not any(
+                isinstance(parent, nodes.GeneratorExp)
+                for parent in use.node_ancestors()
+            )
+            for use in uses
+        ):
+            return False
+        return not any(
+            assign.name == variable
+            for statement in later
+            for assign in statement.nodes_of_class(nodes.AssignName)
+        )
 
     def _should_ignore_redefined_builtin(self, stmt: nodes.NodeNG) -> bool:
         if not isinstance(stmt, nodes.ImportFrom):
