@@ -185,6 +185,8 @@ Basic checker Messages
 :break-in-finally (W0137): *'break' discouraged inside 'finally' clause*
   Emitted when the `break` keyword is found inside a finally clause. This will
   raise a SyntaxWarning starting in Python 3.14.
+:constant-boolean-assignment (W0139): *The first operand of '%s' always determines the assigned value*
+  Used when a literal prevents evaluation of the remaining operands.
 :comparison-with-callable (W0143): *Comparing against a callable, did you omit the parenthesis?*
   This message is emitted when pylint detects that a comparison with a callable
   was made, which might suggest that some parenthesis were omitted, resulting

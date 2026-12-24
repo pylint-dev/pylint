@@ -259,6 +259,11 @@ class BasicChecker(_BasicChecker):
             "Used when an exception is created without being assigned, raised or returned "
             "for subsequent use elsewhere.",
         ),
+        "W0139": (
+            "The first operand of '%s' always determines the assigned value",
+            "constant-boolean-assignment",
+            "Used when a literal prevents evaluation of the remaining operands.",
+        ),
         "W0134": (
             "'return' shadowed by the 'finally' clause.",
             "return-in-finally",
@@ -999,6 +1004,23 @@ class BasicChecker(_BasicChecker):
                     self.add_message(
                         "redeclared-assigned-name", args=(name,), node=target
                     )
+
+    @utils.only_required_for_messages("constant-boolean-assignment")
+    def visit_boolop(self, node: nodes.BoolOp) -> None:
+        """Check for short-circuit assignments with an unreachable right side."""
+        if (
+            not isinstance(node.parent, (nodes.Assign, nodes.AnnAssign))
+            or node.parent.value is not node
+        ):
+            return
+        first = node.values[0]
+        if isinstance(first, nodes.Const) and bool(first.value) == (node.op == "or"):
+            self.add_message(
+                "constant-boolean-assignment",
+                node=node,
+                args=(node.op,),
+                confidence=HIGH,
+            )
 
     @utils.only_required_for_messages(
         "self-assigning-variable", "redeclared-assigned-name"

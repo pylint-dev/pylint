@@ -1,0 +1,2 @@
+constant-boolean-assignment:4:8:4:20::The first operand of 'or' always determines the assigned value:HIGH
+constant-boolean-assignment:5:13:5:24::The first operand of 'and' always determines the assigned value:HIGH
