@@ -9,8 +9,10 @@
 from __future__ import annotations
 
 import argparse
+import gc
 import os
 import sys
+from collections.abc import Iterator
 from concurrent.futures.process import BrokenProcessPool, ProcessPoolExecutor
 from pathlib import Path
 from pickle import PickleError
@@ -31,6 +33,7 @@ from pylint.lint import PyLinter, augmented_sys_path
 from pylint.lint.parallel import _worker_check_single_file as worker_check_single_file
 from pylint.lint.parallel import _worker_initialize as worker_initialize
 from pylint.lint.parallel import check_parallel
+from pylint.lint.utils import _GC_YOUNG_THRESHOLD
 from pylint.reporters.progress_reporters import ProgressReporter
 from pylint.testutils import GenericTestReporter as Reporter
 from pylint.testutils.utils import _test_cwd
@@ -41,6 +44,14 @@ if TYPE_CHECKING:
     from unittest.mock import MagicMock
 
     from astroid import nodes
+
+
+@pytest.fixture(autouse=True)
+def restore_gc_thresholds() -> Iterator[None]:
+    """A worker keeps its thresholds, and some tests initialize one in-process."""
+    original = gc.get_threshold()
+    yield
+    gc.set_threshold(*original)
 
 
 def _gen_file_data(idx: int = 0) -> FileItem:
@@ -143,6 +154,28 @@ class ParallelTestChecker(BaseRawFileChecker):
         self.data.append(record)
 
 
+class GarbageCollectorThresholdsChecker(BaseRawFileChecker):
+    """Send the thresholds of the garbage collector of each worker to the parent."""
+
+    name = "garbage-collector-thresholds"
+    msgs = {"R9998": ("Test", "garbage-collector-thresholds-test", "Test.")}
+
+    def __init__(self, linter: PyLinter) -> None:
+        super().__init__(linter)
+        self.thresholds: list[tuple[int, int, int]] = []
+
+    def process_module(self, node: nodes.Module) -> None:
+        """Nothing to check: the thresholds are read in ``get_map_data``."""
+
+    def get_map_data(self) -> tuple[int, int, int]:
+        return gc.get_threshold()
+
+    def reduce_map_data(
+        self, linter: PyLinter, data: list[tuple[int, int, int]]
+    ) -> None:
+        self.thresholds = data
+
+
 class ExtraSequentialTestChecker(SequentialTestChecker):
     """A checker that does not need to consolidate data across run invocations."""
 
@@ -184,6 +217,12 @@ class TestCheckParallelFramework:
         linter = PyLinter(reporter=Reporter())
         worker_initialize(linter=dill.dumps(linter))
         assert isinstance(pylint.lint.parallel._worker_linter, type(linter))
+
+    def test_worker_initialize_collects_garbage_less_often(self) -> None:
+        before = gc.get_threshold()
+        assert before[0] < _GC_YOUNG_THRESHOLD
+        worker_initialize(linter=dill.dumps(PyLinter(reporter=Reporter())))
+        assert gc.get_threshold() == (_GC_YOUNG_THRESHOLD, *before[1:])
 
     def test_worker_initialize_with_package_paths(self) -> None:
         linter = PyLinter(reporter=Reporter())
@@ -751,6 +790,20 @@ class TestCheckParallel:
         assert str(stats_single_proc.by_msg) == str(
             stats_check_parallel.by_msg
         ), "Single-proc and check_parallel() should return the same thing"
+
+    @pytest.mark.needs_two_cores
+    def test_workers_collect_garbage_less_often(self) -> None:
+        """The workers are other processes: the setting of the parent is not theirs."""
+        num_files = 4
+        linter = PyLinter(reporter=Reporter())
+        checker = GarbageCollectorThresholdsChecker(linter)
+        linter.register_checker(checker)
+        before = gc.get_threshold()
+
+        check_parallel(linter, jobs=2, files=_gen_file_datas(num_files))
+
+        assert checker.thresholds == [(_GC_YOUNG_THRESHOLD, *before[1:])] * num_files
+        assert gc.get_threshold() == before
 
     @pytest.mark.timeout(5)
     def test_no_deadlock_due_to_initializer_error(self) -> None:
