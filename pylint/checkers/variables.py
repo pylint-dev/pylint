@@ -178,6 +178,45 @@ def _has_outer_binding(
     return _is_bound_before_class(class_node, lookup_scope, bindings)
 
 
+def _called_before_assignment(
+    node: nodes.Name,
+    frame: nodes.LocalsDictNodeNG,
+    defframe: nodes.LocalsDictNodeNG,
+    defstmt: _base_nodes.Statement,
+) -> bool:
+    """Does an enclosing function directly call a closure before binding a name?"""
+    if not (
+        isinstance(frame, nodes.FunctionDef)
+        and isinstance(defframe, nodes.FunctionDef)
+        and frame.parent is defframe
+        and defstmt.parent is defframe
+        and frame.fromlineno < defstmt.fromlineno
+        and defframe.locals.get(frame.name) == [frame]
+        and not frame.decorators
+        and not isinstance(frame, nodes.AsyncFunctionDef)
+    ):
+        return False
+
+    # Limit this to eager reads on entry. A guard or a deferred expression
+    # could otherwise postpone the read until the variable has been bound.
+    first = next(iter(frame.body), None)
+    if not isinstance(first, (nodes.Expr, nodes.Return, nodes.Assign)):
+        return False
+    value = first.value
+    if value is not node and not (isinstance(value, nodes.Call) and node in value.args):
+        return False
+
+    for statement in defframe.body:
+        if not frame.tolineno < statement.fromlineno < defstmt.fromlineno:
+            continue
+        if isinstance(statement, (nodes.Expr, nodes.Assign)) and isinstance(
+            call := statement.value, nodes.Call
+        ):
+            if isinstance(call.func, nodes.Name) and call.func.name == frame.name:
+                return not frame.is_generator()
+    return False
+
+
 def _detect_global_scope(
     node: nodes.Name,
     frame: nodes.LocalsDictNodeNG,
@@ -2161,6 +2200,15 @@ class VariablesChecker(BaseChecker):
         defnode = utils.assign_parent(found_nodes[0])
         defstmt = defnode.statement()
         defframe = defstmt.frame()
+
+        if _called_before_assignment(node, frame, defframe, defstmt):
+            self.add_message(
+                "possibly-used-before-assignment",
+                args=node.name,
+                node=node,
+                confidence=CONTROL_FLOW,
+            )
+            return (VariableVisitConsumerAction.RETURN, found_nodes)
 
         # The class reuses itself in the class scope.
         is_recursive_klass: bool = (
