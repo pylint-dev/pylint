@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import tokenize
 from collections import defaultdict
+from collections.abc import Callable
 from typing import TYPE_CHECKING
 
 from pylint import exceptions, interfaces
@@ -29,6 +30,42 @@ if TYPE_CHECKING:
 
 CONTROL_PRAGMAS = frozenset({"disable", "disable-next", "enable"})
 
+# Tokens that neither start nor end a logical line, and therefore do not change
+# the physical line range of a statement.
+_IGNORED_LINE_TOKENS = frozenset(
+    {
+        tokenize.COMMENT,
+        tokenize.DEDENT,
+        tokenize.ENCODING,
+        tokenize.ENDMARKER,
+        tokenize.INDENT,
+        tokenize.NL,
+    }
+)
+
+
+def _statement_end_lines(tokens: list[tokenize.TokenInfo]) -> dict[int, int]:
+    """Map the first line of each statement to the last line it occupies.
+
+    A compound statement's header is its own logical line, so the range of a
+    ``def`` or ``class`` statement stops at the end of its signature, not at the
+    end of its body.
+    """
+    ranges: dict[int, int] = {}
+    at_statement_start = True
+    start_line = 0
+    for token_type, _, start, _, _ in tokens:
+        if token_type in _IGNORED_LINE_TOKENS:
+            continue
+        if token_type == tokenize.NEWLINE:
+            ranges[start_line] = start[0]
+            at_statement_start = True
+            continue
+        if at_statement_start:
+            start_line = start[0]
+            at_statement_start = False
+    return ranges
+
 
 class _MessageStateHandler:
     """Class that handles message disabling & enabling and processing of inline
@@ -43,12 +80,12 @@ class _MessageStateHandler:
             if len(v) == 3 or v[3].get("default_enabled", True)
         }
         self._msgs_state: dict[str, bool] = {}
-        self._options_methods = {
+        self._options_methods: dict[str, Callable[..., None]] = {
             "enable": self.enable,
             "disable": self.disable,
             "disable-next": self.disable_next,
         }
-        self._bw_options_methods = {
+        self._bw_options_methods: dict[str, Callable[..., None]] = {
             "disable-msg": self._options_methods["disable"],
             "enable-msg": self._options_methods["enable"],
         }
@@ -64,13 +101,20 @@ class _MessageStateHandler:
         """
 
     def _set_one_msg_status(
-        self, scope: str, msg: MessageDefinition, line: int | None, enable: bool
+        self,
+        scope: str,
+        msg: MessageDefinition,
+        line: int | None,
+        enable: bool,
+        end_line: int | None = None,
     ) -> None:
         """Set the status of an individual message."""
         if scope in {"module", "line"}:
             assert isinstance(line, int)  # should always be int inside module scope
 
-            self.linter.file_state.set_msg_status(msg, line, enable, scope)
+            self.linter.file_state.set_msg_status(
+                msg, line, enable, scope, end_line=end_line
+            )
             if not enable and msg.symbol != "locally-disabled":
                 self.linter.add_message(
                     "locally-disabled", line=line, args=(msg.symbol, msg.msgid)
@@ -140,6 +184,7 @@ class _MessageStateHandler:
         scope: str = "package",
         line: int | None = None,
         ignore_unknown: bool = False,
+        end_line: int | None = None,
     ) -> None:
         """Do some tests and then iterate over message definitions to set state."""
         assert scope in {"package", "module", "line"}
@@ -147,7 +192,9 @@ class _MessageStateHandler:
         message_definitions = self._get_messages_to_set(msgid, enable, ignore_unknown)
 
         for message_definition in message_definitions:
-            self._set_one_msg_status(scope, message_definition, line, enable)
+            self._set_one_msg_status(
+                scope, message_definition, line, enable, end_line=end_line
+            )
 
         # sync configuration object
         self.linter.config.enable = []
@@ -199,8 +246,13 @@ class _MessageStateHandler:
         _: str = "package",
         line: int | None = None,
         ignore_unknown: bool = False,
+        end_line: int | None = None,
     ) -> None:
-        """Disable a message for the next line."""
+        """Disable a message for the next line.
+
+        When the next line starts a statement that spans several lines, the
+        message is disabled for every line of that statement.
+        """
         if not line:
             raise exceptions.NoLineSuppliedError
         self._set_msg_status(
@@ -209,6 +261,7 @@ class _MessageStateHandler:
             scope="line",
             line=line + 1,
             ignore_unknown=ignore_unknown,
+            end_line=end_line,
         )
         self._register_by_id_managed_msg(msgid, line + 1)
 
@@ -338,6 +391,54 @@ class _MessageStateHandler:
             msgids = [msg_descr]
         return any(self._is_one_message_enabled(msgid, line) for msgid in msgids)
 
+    @staticmethod
+    def _disable_next_end_line(
+        tokens: list[tokenize.TokenInfo],
+        line: int,
+        statement_ranges: dict[int, int] | None,
+    ) -> tuple[int | None, dict[int, int]]:
+        """Return the last line of the statement that follows ``line``.
+
+        The ranges are computed once per module, when the first ``disable-next``
+        pragma needs them.
+        """
+        if statement_ranges is None:
+            statement_ranges = _statement_end_lines(tokens)
+        return statement_ranges.get(line + 1), statement_ranges
+
+    def _set_pragma_status(
+        self,
+        meth: Callable[..., None],
+        action: str,
+        msgid: str,
+        line: int,
+        end_line: int | None,
+        pragma_line: int,
+    ) -> None:
+        """Apply a control pragma to a single message."""
+        try:
+            if end_line is None:
+                meth(msgid, "module", line)
+            else:
+                meth(msgid, "module", line, end_line=end_line)
+        except (
+            exceptions.DeletedMessageError,
+            exceptions.MessageBecameExtensionError,
+        ) as e:
+            self.linter.add_message(
+                "useless-option-value",
+                args=(action, e),
+                line=pragma_line,
+                confidence=HIGH,
+            )
+        except exceptions.UnknownMessageError:
+            self.linter.add_message(
+                "unknown-option-value",
+                args=(action, msgid),
+                line=pragma_line,
+                confidence=HIGH,
+            )
+
     def process_tokens(self, tokens: list[tokenize.TokenInfo]) -> None:
         """Process tokens from the current module to search for module/block level
         options.
@@ -348,6 +449,7 @@ class _MessageStateHandler:
         prev_line = None
         saw_newline = True
         seen_newline = True
+        statement_ranges: dict[int, int] | None = None
         for tok_type, content, start, _, _ in tokens:
             if prev_line and prev_line != start[0]:
                 saw_newline = seen_newline
@@ -387,6 +489,16 @@ class _MessageStateHandler:
                                 pragma_repr.action.replace("-msg", ""),
                             ),
                         )
+                    l_start = start[0]
+                    if not saw_newline:
+                        # If we did not see a newline between the previous line and
+                        # now, we saw a backslash so treat the two lines as one.
+                        l_start -= 1
+                    end_line = None
+                    if pragma_repr.action == "disable-next":
+                        end_line, statement_ranges = self._disable_next_end_line(
+                            tokens, l_start, statement_ranges
+                        )
                     for msgid in pragma_repr.messages:
                         # Add the line where a control pragma was encountered.
                         if pragma_repr.action in CONTROL_PRAGMAS:
@@ -401,30 +513,14 @@ class _MessageStateHandler:
                             self.linter.add_message("file-ignored", line=start[0])
                             self._ignore_file = True
                             return
-                            # If we did not see a newline between the previous line and now,
-                            # we saw a backslash so treat the two lines as one.
-                        l_start = start[0]
-                        if not saw_newline:
-                            l_start -= 1
-                        try:
-                            meth(msgid, "module", l_start)
-                        except (
-                            exceptions.DeletedMessageError,
-                            exceptions.MessageBecameExtensionError,
-                        ) as e:
-                            self.linter.add_message(
-                                "useless-option-value",
-                                args=(pragma_repr.action, e),
-                                line=start[0],
-                                confidence=HIGH,
-                            )
-                        except exceptions.UnknownMessageError:
-                            self.linter.add_message(
-                                "unknown-option-value",
-                                args=(pragma_repr.action, msgid),
-                                line=start[0],
-                                confidence=HIGH,
-                            )
+                        self._set_pragma_status(
+                            meth,
+                            pragma_repr.action,
+                            msgid,
+                            l_start,
+                            end_line,
+                            start[0],
+                        )
 
             except UnRecognizedOptionError as err:
                 self.linter.add_message(
