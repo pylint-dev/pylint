@@ -1818,6 +1818,15 @@ Standard Checkers
 **Default:**  ``fmt: on,fmt: off,noqa:,noqa,nosec,isort:skip,mypy:``
 
 
+.. _spelling-ignore-line-rgx-option:
+
+--spelling-ignore-line-rgx
+""""""""""""""""""""""""""
+*Regexp for a comment or docstring line that should not be checked for spelling errors.*
+
+**Default:**  ``None``
+
+
 .. _spelling-ignore-words-option:
 
 --spelling-ignore-words
@@ -1862,6 +1871,8 @@ Standard Checkers
    spelling-dict = ""
 
    spelling-ignore-comment-directives = "fmt: on,fmt: off,noqa:,noqa,nosec,isort:skip,mypy:"
+
+   # spelling-ignore-line-rgx =
 
    spelling-ignore-words = ""
 
