@@ -1,0 +1,3 @@
+Fix a false positive for ``unnecessary-dunder-call`` when calling descriptor methods ``__get__``, ``__set__`` and ``__delete__`` directly.
+
+Closes #8265

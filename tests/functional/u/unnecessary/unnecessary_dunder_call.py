@@ -142,3 +142,26 @@ lambda6 = lambda x,y: x.__or__(y) # [unnecessary-dunder-call]
 lambda7 = lambda x: x.__iter__() # [unnecessary-dunder-call]
 lambda8 = lambda z: z.__hash__() # [unnecessary-dunder-call]
 lambda9 = lambda n: (4).__rmul__(n) # [unnecessary-dunder-call]
+
+
+# Explicit descriptor binding has no equivalent function or operator.
+class Descriptor:
+    def __get__(self, instance, owner=None):
+        return instance.value
+
+    def __set__(self, instance, value):
+        instance.value = value
+
+    def __delete__(self, instance):
+        del instance.value
+
+class DescriptorTarget:
+    def __init__(self):
+        self.value = 0
+
+
+descriptor = Descriptor()
+target = DescriptorTarget()
+descriptor.__set__(target, 1)
+assert descriptor.__get__(target, DescriptorTarget) == 1
+descriptor.__delete__(target)
