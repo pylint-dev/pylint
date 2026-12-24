@@ -265,6 +265,13 @@ class BasicChecker(_BasicChecker):
             "Emitted when a 'return' statement is found in a 'finally' block. This will overwrite "
             "the return value of a function and should be avoided.",
         ),
+        "W0139": (
+            "%r is reassigned before its value from line %s is used",
+            "reassigned-before-use",
+            "Emitted when a name is assigned twice in a class body and the first value "
+            "is never used. This often means that one of the two names is a copy and "
+            "paste mistake.",
+        ),
     }
 
     reports = (("RP0101", "Statistics by type", report_by_type_stats),)
@@ -447,6 +454,7 @@ class BasicChecker(_BasicChecker):
         increment branch counter.
         """
         self.linter.stats.node_count["klass"] += 1
+        self._check_reassigned_before_use(node)
         try:
             if not any(
                 ancestor.qname() == "typing.NamedTuple" for ancestor in node.ancestors()
@@ -457,6 +465,55 @@ class BasicChecker(_BasicChecker):
         for child in node.body:
             if isinstance(child, nodes.AnnAssign) and child.value is not None:
                 self._check_dangerous_default(child.value, child)
+
+    def _check_reassigned_before_use(self, node: nodes.ClassDef) -> None:
+        # Most classes assign each name once: don't look for uses in those.
+        names = [
+            target.name
+            for statement in node.body
+            for target in self._get_assigned_names(statement)
+        ]
+        if len(set(names)) == len(names):
+            return
+        dummy_variables_rgx = self.linter.config.dummy_variables_rgx
+        unused: dict[str, nodes.AssignName] = {}
+        for statement in node.body:
+            assigned = self._get_assigned_names(statement)
+            for child in statement.nodes_of_class(
+                (
+                    nodes.Name,
+                    nodes.AssignName,
+                    nodes.DelName,
+                    nodes.FunctionDef,
+                    nodes.ClassDef,
+                )
+            ):
+                if child not in assigned:
+                    unused.pop(child.name, None)
+            for target in assigned:
+                name = target.name
+                if name in unused and not (
+                    dummy_variables_rgx and dummy_variables_rgx.match(name)
+                ):
+                    self.add_message(
+                        "reassigned-before-use",
+                        node=target,
+                        args=(name, unused[name].lineno),
+                        confidence=HIGH,
+                    )
+                unused[name] = target
+
+    @staticmethod
+    def _get_assigned_names(statement: nodes.NodeNG) -> list[nodes.AssignName]:
+        """Get the names that statement gives a value to, without unpacking."""
+        match statement:
+            case nodes.Assign(targets=targets):
+                return [name for name in targets if isinstance(name, nodes.AssignName)]
+            case nodes.AnnAssign(
+                target=nodes.AssignName() as name, value=nodes.NodeNG()
+            ):
+                return [name]
+        return []
 
     @utils.only_required_for_messages(
         "pointless-statement",
