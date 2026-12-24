@@ -5,6 +5,7 @@
 """Unit tests for the imports checker."""
 
 import os
+from pathlib import Path
 
 import astroid
 from pytest import CaptureFixture, MonkeyPatch
@@ -300,3 +301,46 @@ class TestImportsChecker(CheckerTestCase):
         output, errors = capsys.readouterr()
         assert "Cyclic import (module1 -> module1.derived)" in output
         assert errors == ""
+
+    @staticmethod
+    def test_import_self_extensionless_script_with_stdlib_name(
+        tmp_path: Path, capsys: CaptureFixture[str]
+    ) -> None:
+        """An extensionless script named like a stdlib module must not trigger
+        ``import-self`` when importing that stdlib module, while a genuine
+        self-import still does.
+
+        Regression test for issue #7289.
+        """
+        script = tmp_path / "gzip"
+        script.write_text(
+            "#!/usr/bin/python3\n"
+            '"""Test script."""\n'
+            "import gzip\n"
+            "from gzip import open as gzip_open\n"
+            "print(gzip, gzip_open)\n",
+            encoding="utf-8",
+        )
+        self_mod = tmp_path / "self_import_mod.py"
+        self_mod.write_text(
+            '"""Self-importing module."""\nimport self_import_mod\n',
+            encoding="utf-8",
+        )
+        astroid.MANAGER.clear_cache()
+        try:
+            Run(
+                [str(script), "--disable=all", "--enable=import-self", "-sn"],
+                exit=False,
+            )
+            script_output, script_errors = capsys.readouterr()
+            Run(
+                [str(self_mod), "--disable=all", "--enable=import-self", "-sn"],
+                exit=False,
+            )
+            self_output, self_errors = capsys.readouterr()
+        finally:
+            astroid.MANAGER.clear_cache()
+        assert "import-self" not in script_output
+        assert script_errors == ""
+        assert "import-self" in self_output
+        assert self_errors == ""
