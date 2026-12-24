@@ -17,7 +17,12 @@ from astroid.modutils import is_stdlib_module
 
 from pylint.exceptions import InvalidArgsError
 from pylint.pyreverse.diagrams import ClassDiagram, PackageDiagram
-from pylint.pyreverse.inspector import Linker, Project
+from pylint.pyreverse.inspector import (
+    Linker,
+    Project,
+    extract_element_types,
+    resolve_to_class_def,
+)
 from pylint.pyreverse.utils import LocalsVisitor
 
 # diagram generators ##########################################################
@@ -163,12 +168,11 @@ class DiaDefGenerator:
         for association_nodes in list(info.instance_attrs_type.values()) + list(
             info.locals_type.values()
         ):
-            for node in association_nodes:
-                if isinstance(node, astroid.Instance):
-                    node = node._proxied
-                if not (isinstance(node, nodes.ClassDef) and self.show_node(node)):
-                    continue
-                yield node
+            class_defs = resolve_to_class_def(extract_element_types(association_nodes))
+            # sorted to get predictable results when the number of levels is limited
+            for node in sorted(class_defs, key=lambda x: x.qname()):
+                if self.show_node(node):
+                    yield node
 
     def extract_classes(
         self, klass_node: nodes.ClassDef, anc_level: int, association_level: int
