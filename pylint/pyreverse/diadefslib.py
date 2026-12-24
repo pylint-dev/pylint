@@ -9,6 +9,7 @@ from __future__ import annotations
 import argparse
 import warnings
 from collections.abc import Generator, Sequence
+from importlib.util import resolve_name
 from typing import Any
 
 import astroid
@@ -238,8 +239,26 @@ class DefaultDiadefGenerator(LocalsVisitor, DiaDefGenerator):
 
     def visit_importfrom(self, node: nodes.ImportFrom) -> None:
         """Visit nodes.ImportFrom  and catch modules for package diagram."""
-        if self.pkgdiagram and self._should_include_by_depth(node):
+        if not self.pkgdiagram or not self._should_include_by_depth(node):
+            return
+        if node.modname:
             self.pkgdiagram.add_from_depend(node, node.modname)
+            return
+
+        # In "from . import sibling", the imported module is in node.names,
+        # since there is no explicit module name before "import".
+        module = node.root()
+        package = module.name if module.package else module.name.rpartition(".")[0]
+        assert node.level
+        try:
+            base_package = resolve_name("." * node.level, package)
+        except ImportError:
+            return
+
+        for name, _ in node.names:
+            fullname = f"{base_package}.{name}"
+            if fullname != module.name and fullname in self.linker.project.locals:
+                self.pkgdiagram.add_from_depend(node, fullname)
 
 
 class ClassDiadefGenerator(DiaDefGenerator):

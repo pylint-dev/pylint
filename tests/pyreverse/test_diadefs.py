@@ -95,6 +95,40 @@ def mock_node() -> Callable[[str], Mock]:
     return _mock_node
 
 
+def test_package_diagram_resolves_relative_module_imports(
+    tmp_path: Path, get_project: GetProjectCallable, default_config: PyreverseConfig
+) -> None:
+    package = tmp_path / "relative_imports"
+    nested = package / "nested"
+    nested.mkdir(parents=True)
+    (package / "__init__.py").write_text("value = 1\n", encoding="utf-8")
+    (package / "source.py").write_text(
+        "from typing import TYPE_CHECKING\n"
+        "from . import target as aliased, source, value\n"
+        "from .other import Other\n"
+        "if TYPE_CHECKING:\n"
+        "    from . import type_target\n",
+        encoding="utf-8",
+    )
+    (package / "target.py").touch()
+    (package / "type_target.py").touch()
+    (package / "other.py").write_text("class Other: pass\n", encoding="utf-8")
+    (nested / "__init__.py").write_text(
+        "from .. import target\nfrom ... import unavailable\n", encoding="utf-8"
+    )
+
+    project = get_project(str(package))
+    handler = DiadefsHandler(config=default_config, args=[str(package)])
+    package_diagram, _ = handler.get_diadefs(project, Linker(project))
+
+    assert _process_relations(package_diagram.relationships) == [
+        ("depends", "relative_imports.nested", "relative_imports.target"),
+        ("depends", "relative_imports.source", "relative_imports.other"),
+        ("depends", "relative_imports.source", "relative_imports.target"),
+        ("type_depends", "relative_imports.source", "relative_imports.type_target"),
+    ]
+
+
 def test_option_values(
     default_config: PyreverseConfig,
     default_args: Sequence[str],
