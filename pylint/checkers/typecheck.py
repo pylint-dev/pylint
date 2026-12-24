@@ -146,18 +146,20 @@ def _node_names(node: SuccessfulInferenceResult) -> Iterable[str]:
     return node.locals.keys()  # type: ignore[no-any-return]
 
 
+def _own_names(node: nodes.ClassDef | bases.Instance) -> Iterable[str]:
+    """Get the names defined by ``node`` itself, without those of its ancestors."""
+    return itertools.chain(node.instance_attrs, node.locals)
+
+
 @_node_names.register(nodes.ClassDef)
 @_node_names.register(astroid.Instance)
 def _(node: nodes.ClassDef | bases.Instance) -> Iterable[str]:
-    values = itertools.chain(node.instance_attrs.keys(), node.locals.keys())
-
     try:
         mro = node.mro()[1:]
     except (NotImplementedError, TypeError, astroid.MroError):
         mro = node.ancestors()
 
-    other_values = [value for cls in mro for value in _node_names(cls)]
-    return itertools.chain(values, other_values)
+    return itertools.chain(_own_names(node), *(_own_names(cls) for cls in mro))
 
 
 def _string_distance(seq1: str, seq2: str, seq1_length: int, seq2_length: int) -> int:
