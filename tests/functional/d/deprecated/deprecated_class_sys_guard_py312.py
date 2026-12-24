@@ -4,7 +4,7 @@
 import of it that only runs on older versions, behind a version guard, is
 not a use of a deprecated class.
 """
-# pylint: disable=unused-import
+# pylint: disable=unused-import,useless-version-check
 
 import sys
 
