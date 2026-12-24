@@ -926,7 +926,9 @@ class TypeChecker(BaseChecker):
                 "multiple potential results while evaluating a Python object, "
                 "but some branches might not be evaluated, which results in "
                 "partial inference. In that case, it might be useful to still emit "
-                "no-member and other checks for the rest of the inferred objects.",
+                "no-member and other checks for the rest of the inferred objects. "
+                "Objects matched by ignored-classes or ignored-modules are handled "
+                "like opaque objects.",
             },
         ),
         (
@@ -1221,6 +1223,10 @@ accessed. Python regular expressions are accepted.",
                 self.linter.config.ignored_classes,
                 self.linter.config.ignored_modules,
             ):
+                if self.linter.config.ignore_on_opaque_inference:
+                    # Like an opaque object, an ignored owner may have the
+                    # attribute: don't judge the other owners alone.
+                    return
                 continue
 
             # If any of the inferred owners defines a dynamic ``__getattr__``
