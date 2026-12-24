@@ -1280,7 +1280,11 @@ accessed. Python regular expressions are accepted.",
                     ),
                     ignored_none=self.linter.config.ignore_none,
                 ):
-                    continue
+                    if is_none(owner):
+                        continue
+                    # This owner may have the attribute: judging the other
+                    # inferred owners alone would emit a false positive.
+                    return
                 missingattr.add((owner, name))
                 continue
             else:
