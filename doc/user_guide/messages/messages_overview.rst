@@ -658,6 +658,7 @@ All messages in the refactor category:
    refactor/property-with-parameters
    refactor/redefined-argument-from-local
    refactor/redefined-variable-type
+   refactor/redundant-type-conversion
    refactor/redundant-typehint-argument
    refactor/simplifiable-condition
    refactor/simplifiable-if-expression

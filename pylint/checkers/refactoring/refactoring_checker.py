@@ -43,6 +43,68 @@ _ComparisonEdge: TypeAlias = tuple[_ComparisonOperand, _ComparisonOperand]
 
 KNOWN_INFINITE_ITERATORS = {"itertools.count", "itertools.cycle"}
 BUILTIN_EXIT_FUNCS = frozenset(("quit", "exit"))
+# Exact scalar builtins where a 1-arg conversion is a no-op if the argument
+# already has that exact type (subclasses such as bool/IntEnum are excluded).
+_REDUNDANT_CONVERSION_TYPES = {
+    "builtins.int": "int",
+    "builtins.float": "float",
+    "builtins.str": "str",
+    "builtins.bool": "bool",
+}
+_GUARANTEED_CALL_RETURN_TYPES = {
+    "builtins.int": frozenset(
+        {
+            "builtins.int",
+            "builtins.len",
+            "builtins.ord",
+            "builtins.id",
+            "builtins.hash",
+        }
+    ),
+    "builtins.float": frozenset({"builtins.float"}),
+    "builtins.str": frozenset(
+        {
+            "builtins.str",
+            "builtins.repr",
+            "builtins.ascii",
+            "builtins.bin",
+            "builtins.oct",
+            "builtins.hex",
+            "builtins.chr",
+        }
+    ),
+    "builtins.bool": frozenset(
+        {
+            "builtins.bool",
+            "builtins.isinstance",
+            "builtins.issubclass",
+            "builtins.callable",
+            "builtins.hasattr",
+            "builtins.any",
+            "builtins.all",
+        }
+    ),
+}
+# 1-arg rounding functions only return exact ``builtins.int`` for standard numeric
+# types; custom classes may return floats, arrays, or symbolic types from dunders.
+_NUMERIC_ROUNDING_FUNCS = frozenset(
+    {
+        "builtins.round",
+        "math.ceil",
+        "math.floor",
+        "math.trunc",
+    }
+)
+_NUMERIC_ROUNDING_ARG_TYPES = frozenset(
+    {
+        "builtins.int",
+        "builtins.float",
+        "builtins.bool",
+        "decimal.Decimal",
+        "_decimal.Decimal",
+        "fractions.Fraction",
+    }
+)
 _REVERSED_COMPARE = {">": "<", ">=": "<=", "==": "=="}
 # Give up above this many distinct operands in one run of comparisons. Both the
 # cycle search and the path search are recursive, so a machine-generated
@@ -626,6 +688,13 @@ class RefactoringChecker(checkers.BaseTokenChecker):
             "impossible-comparison",
             "Emitted when a boolean condition contains a chain of comparisons that "
             "is logically contradictory and can never be true (e.g. ``a > b and b > a``).",
+        ),
+        "R1740": (
+            "Redundant '%s()' conversion; argument is already of this type",
+            "redundant-type-conversion",
+            "Emitted when a type conversion builtin such as ``int()``, ``float()``, "
+            "``str()``, or ``bool()`` is called on an argument that is already guaranteed "
+            "to have that exact type.",
         ),
     }
     options = (
@@ -1288,6 +1357,7 @@ class RefactoringChecker(checkers.BaseTokenChecker):
         "use-list-literal",
         "use-dict-literal",
         "use-a-generator",
+        "redundant-type-conversion",
     )
     def visit_call(self, node: nodes.Call) -> None:
         self._check_raising_stopiteration_in_generator_next_call(node)
@@ -1298,6 +1368,7 @@ class RefactoringChecker(checkers.BaseTokenChecker):
         self._check_consider_using_with(node)
         self._check_use_list_literal(node)
         self._check_use_dict_literal(node)
+        self._check_redundant_type_conversion(node)
 
     @utils.only_required_for_messages("use-yield-from")
     def visit_yield(self, node: nodes.Yield) -> None:
@@ -2246,6 +2317,84 @@ class RefactoringChecker(checkers.BaseTokenChecker):
                 args=(self._dict_literal_suggestion(node),),
                 node=node,
                 confidence=INFERENCE,
+            )
+
+    @staticmethod
+    def _has_exact_inferred_type(
+        node: nodes.NodeNG, target_qnames: frozenset[str]
+    ) -> bool:
+        """Return True if ``node`` infers exclusively to an exact type in
+        ``target_qnames``.
+        """
+        inferred = utils.infer_all(node)
+        return bool(inferred) and all(
+            isinstance(item, (nodes.Const, bases.Instance))
+            and item.pytype() in target_qnames
+            for item in inferred
+        )
+
+    @classmethod
+    def _is_guaranteed_exact_type(cls, node: nodes.NodeNG, target_qname: str) -> bool:
+        """Return True if ``node`` is guaranteed to evaluate to exact
+        ``target_qname``.
+        """
+        if target_qname == "builtins.str" and isinstance(node, nodes.JoinedStr):
+            return True
+        if (
+            target_qname == "builtins.bool"
+            and isinstance(node, nodes.UnaryOp)
+            and node.op == "not"
+        ):
+            return True
+
+        if cls._has_exact_inferred_type(node, frozenset({target_qname})):
+            return True
+
+        if isinstance(node, nodes.Call):
+            allowed = _GUARANTEED_CALL_RETURN_TYPES[target_qname]
+            if (
+                target_qname == "builtins.int"
+                and len(node.args) == 1
+                and not node.keywords
+                and not isinstance(node.args[0], nodes.Starred)
+                and cls._has_exact_inferred_type(
+                    node.args[0], _NUMERIC_ROUNDING_ARG_TYPES
+                )
+            ):
+                allowed = allowed | _NUMERIC_ROUNDING_FUNCS
+            func_inferred = utils.infer_all(node.func)
+            if func_inferred and all(
+                isinstance(func, (nodes.FunctionDef, nodes.ClassDef))
+                and func.qname() in allowed
+                for func in func_inferred
+            ):
+                return True
+
+        return False
+
+    def _check_redundant_type_conversion(self, node: nodes.Call) -> None:
+        """Check for redundant 1-arg scalar conversions such as ``int(1)``."""
+        if (
+            len(node.args) != 1
+            or node.keywords
+            or isinstance(node.args[0], nodes.Starred)
+        ):
+            return
+        func_inferred = utils.safe_infer(node.func)
+        if not isinstance(func_inferred, nodes.ClassDef):
+            return
+        target_qname = func_inferred.qname()
+        short_name = _REDUNDANT_CONVERSION_TYPES.get(target_qname)
+        if not short_name:
+            return
+        arg = node.args[0]
+        if self._is_guaranteed_exact_type(arg, target_qname):
+            confidence = HIGH if isinstance(arg, nodes.Const) else INFERENCE
+            self.add_message(
+                "redundant-type-conversion",
+                node=node,
+                args=(short_name,),
+                confidence=confidence,
             )
 
     @staticmethod
