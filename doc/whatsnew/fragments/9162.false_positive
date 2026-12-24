@@ -1,0 +1,3 @@
+Avoid ``consider-using-with`` for resources passed to ``enter_context`` on a stack supplied by the caller.
+
+Refs #9162
