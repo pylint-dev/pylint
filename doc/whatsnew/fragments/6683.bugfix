@@ -1,0 +1,3 @@
+Sanitize non-identifier characters in ``pyreverse`` PlantUML node aliases and edges so paths, spaces, and hyphens produce valid PlantUML output.
+
+Closes #6683
