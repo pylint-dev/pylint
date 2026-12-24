@@ -1,0 +1,3 @@
+Omit the location suffix in ``unpacking-non-sequence`` (and ``unbalanced-tuple-unpacking``) when the inferred value comes from a synthetic module with no name, such as ``typing.NewType`` or ``typing.TypeVar``, instead of reporting a broken ``defined at line 10 of`` suffix with no module name.
+
+Refs #4961
