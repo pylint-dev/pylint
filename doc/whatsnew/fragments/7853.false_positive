@@ -1,0 +1,4 @@
+Fix false positives for ``assignment-from-none`` and ``assignment-from-no-return``
+when the called function is chosen conditionally and may return a value.
+
+Closes #7853
