@@ -94,6 +94,35 @@ def test_open_pylinter_prefer_stubs(linter: PyLinter) -> None:
         MANAGER.prefer_stubs = False
 
 
+@pytest.mark.parametrize(
+    ("module_name", "source_import", "expected_message"),
+    [
+        ("signal", "import enum", "Unused import enum"),
+        ("http", "from enum import IntEnum", "Unused IntEnum imported from enum"),
+    ],
+)
+def test_unused_import_in_file_shadowing_stdlib(
+    linter: PyLinter,
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    module_name: str,
+    source_import: str,
+    expected_message: str,
+) -> None:
+    source = tmp_path / f"{module_name}.py"
+    source.write_text(f"import pathlib\n\n{source_import}\n", encoding="utf-8")
+    monkeypatch.setattr(MANAGER, "astroid_cache", MANAGER.astroid_cache.copy())
+    linter.disable("all")
+    linter.enable("unused-import")
+
+    linter.check([str(source)])
+
+    assert [(message.line, message.msg) for message in linter.reporter.messages] == [
+        (1, "Unused import pathlib"),
+        (3, expected_message),
+    ]
+
+
 @pytest.fixture
 def color_linter() -> PyLinter:
     """A linter with the default reporters registered."""

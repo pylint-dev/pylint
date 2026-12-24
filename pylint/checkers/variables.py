@@ -266,6 +266,30 @@ def _infer_name_module(node: nodes.Import, name: str) -> Generator[InferenceResu
     return node.infer(context)  # type: ignore[no-any-return]
 
 
+def _source_imports(
+    name: str, definitions: list[nodes.NodeNG]
+) -> Iterator[_base_nodes.ImportNode]:
+    for stmt in definitions:
+        if not isinstance(stmt, (nodes.Import, nodes.ImportFrom)):
+            continue
+        module = stmt.parent
+        if not isinstance(module, nodes.Module) or stmt in module.body:
+            yield stmt
+            continue
+
+        # Astroid module extenders can replace locals with imports used for
+        # inference. Look for explicit imports of the name in the actual file.
+        for source_import in module.nodes_of_class(
+            (nodes.Import, nodes.ImportFrom),
+            skip_klass=(nodes.ClassDef, nodes.FunctionDef),
+        ):
+            if any(
+                name == (alias or imported.split(".", 1)[0])
+                for imported, alias in source_import.names
+            ):
+                yield source_import
+
+
 def _fix_dot_imports(
     not_consumed: Consumption,
 ) -> list[tuple[str, _base_nodes.ImportNode]]:
@@ -284,9 +308,7 @@ def _fix_dot_imports(
             for stmt in stmts
         ):
             continue
-        for stmt in stmts:
-            if not isinstance(stmt, (nodes.ImportFrom, nodes.Import)):
-                continue
+        for stmt in _source_imports(name, stmts):
             for imports in stmt.names:
                 second_name = None
                 import_module_name = imports[0]
