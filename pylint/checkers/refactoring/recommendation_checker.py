@@ -54,7 +54,7 @@ class RecommendationChecker(checkers.BaseChecker):
             "are more efficient than ``sets``.",
         ),
         "C0209": (
-            "Formatting a regular string which could be an f-string",
+            "Formatting a regular string which could be an f-string%s",
             "consider-using-f-string",
             "Used when we detect a string that is being formatted with format() or % "
             "which could potentially be an f-string. The use of f-strings is preferred. "
@@ -431,8 +431,7 @@ class RecommendationChecker(checkers.BaseChecker):
                     ):
                         return
 
-            # If all tests pass, then raise message
-            self.add_message("consider-using-f-string", node=node)
+            expression: nodes.Call | nodes.BinOp = node.parent.parent
 
         elif isinstance(node.parent, nodes.BinOp) and node.parent.op == "%":
             # Backslashes can't be in f-string expressions
@@ -455,5 +454,11 @@ class RecommendationChecker(checkers.BaseChecker):
                 case nodes.Dict(items=items) | nodes.List(elts=items) if len(items) > 1:
                     return
 
-            # If all tests pass, then raise message
-            self.add_message("consider-using-f-string", node=node)
+            expression = node.parent
+        else:
+            return
+
+        hint = ""
+        if expression.tolineno - expression.fromlineno >= 2:
+            hint = ". Consider using intermediate variables for readability"
+        self.add_message("consider-using-f-string", node=node, args=(hint,))

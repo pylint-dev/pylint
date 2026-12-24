@@ -1,0 +1,4 @@
+Suggest intermediate variables in ``consider-using-f-string`` messages for
+formatting expressions spanning more than two lines.
+
+Closes #5391

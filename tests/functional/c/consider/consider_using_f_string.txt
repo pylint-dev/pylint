@@ -28,3 +28,6 @@ consider-using-f-string:119:8:119:19:assignment_bad:Formatting a regular string 
 consider-using-f-string:120:8:120:19:assignment_bad:Formatting a regular string which could be an f-string:UNDEFINED
 consider-using-f-string:121:8:121:22:assignment_bad:Formatting a regular string which could be an f-string:UNDEFINED
 consider-using-f-string:122:8:122:19:assignment_bad:Formatting a regular string which could be an f-string:UNDEFINED
+consider-using-f-string:143:10:143:14:multiline_formatting:Formatting a regular string which could be an f-string. Consider using intermediate variables for readability:UNDEFINED
+consider-using-f-string:146:10:146:14:multiline_formatting:Formatting a regular string which could be an f-string. Consider using intermediate variables for readability:UNDEFINED
+consider-using-f-string:149:10:149:14:multiline_formatting:Formatting a regular string which could be an f-string:UNDEFINED

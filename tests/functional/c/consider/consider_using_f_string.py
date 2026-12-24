@@ -136,3 +136,15 @@ def invalid_format_string_good():
     print("{a[0] + a[1]}".format(a=[0, 1]))
     print("{".format(a=1))
     print("{".format(1))
+
+
+def multiline_formatting(value):
+    """Suggest intermediate variables only for expressions longer than two lines."""
+    print("{}".format(  # [consider-using-f-string]
+        value
+    ))
+    print("%s" % (  # [consider-using-f-string]
+        value.strip()
+    ))
+    print("{}".format(  # [consider-using-f-string]
+        value))
