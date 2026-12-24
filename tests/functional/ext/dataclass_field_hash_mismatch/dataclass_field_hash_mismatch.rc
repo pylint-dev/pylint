@@ -1,0 +1,5 @@
+[MAIN]
+load-plugins=pylint.extensions.eq_without_hash,
+
+[MESSAGES CONTROL]
+disable=too-few-public-methods
