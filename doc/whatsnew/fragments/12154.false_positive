@@ -1,0 +1,5 @@
+Fix a false positive for ``invalid-unary-operand-type`` when the operand is a function or
+method whose decorator is unknown or is a class, such as ``~is_done`` in ``prompt_toolkit``
+where ``is_done`` is decorated with ``@Condition``.
+
+Refs #12154
