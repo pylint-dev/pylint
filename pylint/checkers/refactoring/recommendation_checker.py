@@ -140,10 +140,12 @@ class RecommendationChecker(checkers.BaseChecker):
                 return
 
         if isinstance(node.parent, nodes.Subscript):
-            try:
-                subscript_value = utils.get_subscript_const_value(node.parent).value
-            except utils.InferredTypeError:
+            # ``compare_constants`` makes an index that can hold several values
+            # (e.g. ``i = 0 if cond else 1``) ambiguous.
+            inferred_index = utils.safe_infer(node.parent.slice, compare_constants=True)
+            if not isinstance(inferred_index, nodes.Const):
                 return
+            subscript_value = inferred_index.value
 
             # Check for cases where variable (Name) subscripts may be mutated within a loop
             if isinstance(node.parent.slice, nodes.Name):

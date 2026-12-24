@@ -152,3 +152,15 @@ def index_changed_by_walrus():
     for _ in range(3):
         print(text.split(",")[index])
         print(index := index + 1)
+
+
+def index_with_several_possible_values(cond):
+    text = "a,b,c"
+    index = 0
+    if cond:
+        index = 1
+    first_or_second = text.split(",")[index]
+    other_index = 0 if cond else -1
+    first_or_last = text.split(",")[other_index]
+    all_items = [text.split(",")[i] for i in (0, 1)]
+    return first_or_second, first_or_last, all_items
