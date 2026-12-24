@@ -6,6 +6,7 @@
 
 from __future__ import annotations
 
+import re
 from collections.abc import Iterable
 from typing import TYPE_CHECKING, Any
 
@@ -217,7 +218,11 @@ class ClassDiagram(Figure, FilterMixIn):
         return sorted(
             name
             for name in names
-            if all(name not in other or name == other for other in names)
+            # ``int`` is redundant next to ``int | None``, but not next to ``Point``
+            if not any(
+                name != other and re.search(rf"(?<!\w){re.escape(name)}(?!\w)", other)
+                for other in names
+            )
         )
 
     def has_node(self, node: nodes.NodeNG) -> bool:

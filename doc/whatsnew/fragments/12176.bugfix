@@ -1,0 +1,4 @@
+``pyreverse`` no longer drops an inferred attribute type because its name is part of the name of another
+one, such as ``date`` when the attribute can also be a ``datetime``.
+
+Refs #12176
