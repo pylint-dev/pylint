@@ -1,4 +1,10 @@
+from typing import NamedTuple
+
 FLYING_THINGS = ["bird", "plane", "superman", "this example"]
+
+
+class Animal(NamedTuple):
+    name: str
 
 
 def is_flying_animal(an_object):
