@@ -638,7 +638,9 @@ Parameter Documentation checker Messages
 :differing-param-doc (W9017): *"%s" differing in parameter documentation*
   Please check parameter names in declarations.
 :differing-type-doc (W9018): *"%s" differing in parameter type documentation*
-  Please check parameter names in type declarations.
+  Please check parameter names and types in type declarations. For Sphinx-style
+  docstrings, this also detects mismatched types when both declarations use
+  simple built-in type names.
 :useless-param-doc (W9019): *"%s" useless ignored parameter documentation*
   Please remove the ignored parameter documentation.
 :useless-type-doc (W9020): *"%s" useless ignored parameter type documentation*

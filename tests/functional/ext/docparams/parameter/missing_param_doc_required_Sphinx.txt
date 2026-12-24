@@ -39,3 +39,5 @@ missing-type-doc:346:4:346:11:Foo.foo:"""value"" missing in parameter type docum
 unreachable:382:8:382:17:Foo.foo:Unreachable code:HIGH
 useless-param-doc:386:4:386:55:Foo.test_useless_docs_ignored_argument_names_sphinx:"""_, _ignored"" useless ignored parameter documentation":HIGH
 useless-type-doc:386:4:386:55:Foo.test_useless_docs_ignored_argument_names_sphinx:"""_"" useless ignored parameter type documentation":HIGH
+differing-type-doc:519:0:519:33:test_documented_type_mismatch:"""count"" differing in parameter type documentation":HIGH
+differing-type-doc:527:0:527:29:test_inline_type_mismatch:"""count, item"" differing in parameter type documentation":HIGH
