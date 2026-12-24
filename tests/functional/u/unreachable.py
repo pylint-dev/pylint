@@ -358,3 +358,13 @@ def terminating_call_in_generator_expression_first_iterable():
     """The first iterable of a generator expression runs on creation."""
     _ = (item for item in sys.exit(1))
     print("Unreachable.")  # [unreachable]
+
+
+def terminating_call_in_match_case_guard(value):
+    """A case guard only runs when the pattern of its case matches."""
+    match value:
+        case 1 if sys.exit(1):
+            pass
+        case _:
+            pass
+    print("Still reachable.")

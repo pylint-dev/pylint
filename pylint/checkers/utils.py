@@ -2514,10 +2514,11 @@ def _is_conditionally_executed(node: nodes.NodeNG) -> bool:
 
     A terminating call in a lambda body, in a branch of a conditional
     expression, behind a short-circuit operator, in a comprehension element
-    or condition, in a later operand of a chained comparison, or in the
-    message of an ``assert`` only terminates the program on some paths, so
-    the following statement is still reachable. Constant conditions that
-    always select the branch containing ``node`` do not count.
+    or condition, in a later operand of a chained comparison, in the message
+    of an ``assert``, or in the guard of a ``match`` case only terminates
+    the program on some paths, so the following statement is still
+    reachable. Constant conditions that always select the branch containing
+    ``node`` do not count.
     """
     child = node
     while not child.is_statement:
@@ -2571,6 +2572,10 @@ def _is_conditionally_executed(node: nodes.NodeNG) -> bool:
                     return True
             case nodes.Assert():
                 if child is parent.fail:
+                    return True
+            case nodes.MatchCase():
+                # A guard only runs when the pattern of its case matches.
+                if child is parent.guard:
                     return True
         child = parent
     return False
