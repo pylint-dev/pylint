@@ -1,0 +1,7 @@
+An unrecognized option in a configuration file is now a usage error, as it already was
+on the command line: pylint reports ``unrecognized-option`` and exits with code 32
+without linting. Previously the exit code could be 0 if the score was high enough.
+Remove the unknown option, or disable ``unrecognized-option`` in the configuration file
+to keep the old behaviour.
+
+Closes #7170
