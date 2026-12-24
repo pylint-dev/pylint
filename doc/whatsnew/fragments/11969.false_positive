@@ -1,0 +1,4 @@
+Fix a false positive for ``unnecessary-lambda`` when the lambda is assigned in a class body,
+where it is used as a method and cannot always be replaced by the function it calls.
+
+Refs #11969
