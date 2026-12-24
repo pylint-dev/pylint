@@ -1,0 +1,5 @@
+Fix the "External dependencies" report and the ``--int-import-graph`` and ``--ext-import-graph``
+files when ``--jobs`` is greater than 1. Most imports between the modules of a package were
+listed as external.
+
+Refs #12187

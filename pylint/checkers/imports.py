@@ -520,21 +520,29 @@ class ImportsChecker(DeprecatedMixin, BaseChecker):
 
     def get_map_data(
         self,
-    ) -> tuple[defaultdict[str, set[str]], defaultdict[str, set[str]]]:
+    ) -> tuple[defaultdict[str, set[str]], defaultdict[str, set[str]], dict[str, str]]:
         if self.linter.is_message_enabled("cyclic-import"):
-            return (self.import_graph, self._excluded_edges)
-        return (defaultdict(set), defaultdict(set))
+            return (self.import_graph, self._excluded_edges, self._module_pkg)
+        return (defaultdict(set), defaultdict(set), self._module_pkg)
 
     def reduce_map_data(
         self,
         linter: PyLinter,
-        data: list[tuple[defaultdict[str, set[str]], defaultdict[str, set[str]]]],
+        data: list[
+            tuple[
+                defaultdict[str, set[str]], defaultdict[str, set[str]], dict[str, str]
+            ]
+        ],
     ) -> None:
+        # The reports need it to tell internal dependencies from external ones
+        self._module_pkg = {}
+        for _, _, module_pkg in data:
+            self._module_pkg.update(module_pkg)
+
         if self.linter.is_message_enabled("cyclic-import"):
             self.import_graph = defaultdict(set)
             self._excluded_edges = defaultdict(set)
-            for to_update in data:
-                graph, excluded_edges = to_update
+            for graph, excluded_edges, _ in data:
                 self.import_graph.update(graph)
                 self._excluded_edges.update(excluded_edges)
 
