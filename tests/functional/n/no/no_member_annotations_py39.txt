@@ -1,0 +1,4 @@
+no-member:43:4:43:27::Instance of 'dict' has no '__annotations__' member:INFERENCE
+no-member:44:4:44:25::Class 'Empty' has no '__annotations__' member:INFERENCE
+no-member:45:4:45:27::Instance of 'Empty' has no '__annotations__' member:INFERENCE
+no-member:46:4:46:35::Class 'MethodAnnotated' has no '__annotations__' member:INFERENCE
