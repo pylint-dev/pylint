@@ -748,6 +748,129 @@ def _returns_first_argument(func: nodes.FunctionDef) -> bool:
     )
 
 
+def _const_str_value(node: nodes.NodeNG) -> str | None:
+    inferred = safe_infer(node)
+    if isinstance(inferred, nodes.Const) and isinstance(inferred.value, str):
+        return inferred.value
+    return None
+
+
+def _is_dict_subscript_of_key(node: nodes.NodeNG, name: str, key: str) -> bool:
+    return (
+        isinstance(node, nodes.Subscript)
+        and isinstance(node.value, nodes.Name)
+        and node.value.name == name
+        and _const_str_value(node.slice) == key
+    )
+
+
+def _is_dict_pop_of_key(call: nodes.Call, name: str, key: str) -> bool:
+    return (
+        isinstance(call.func, nodes.Attribute)
+        and call.func.attrname == "pop"
+        and isinstance(call.func.expr, nodes.Name)
+        and call.func.expr.name == name
+        and len(call.args) in {1, 2}
+        and _const_str_value(call.args[0]) == key
+    )
+
+
+def _is_dict_add_of_key(call: nodes.Call, name: str, key: str) -> bool:
+    if not (
+        isinstance(call.func, nodes.Attribute)
+        and isinstance(call.func.expr, nodes.Name)
+        and call.func.expr.name == name
+    ):
+        return False
+    if call.func.attrname == "setdefault":
+        return bool(call.args) and _const_str_value(call.args[0]) == key
+    if call.func.attrname == "update":
+        if any(kw.arg == key for kw in call.keywords):
+            return True
+        for arg in call.args:
+            inferred = safe_infer(arg)
+            if isinstance(inferred, nodes.Dict):
+                if any(_const_str_value(k) == key for k, _ in inferred.items):
+                    return True
+            else:
+                return True
+    return False
+
+
+def _update_dict_key_removed_state(
+    stmt: nodes.NodeNG, name: str, key: str, removed: bool
+) -> bool:
+    if isinstance(stmt, nodes.Expr) and isinstance(stmt.value, nodes.Call):
+        if _is_dict_pop_of_key(stmt.value, name, key):
+            return True
+        if _is_dict_add_of_key(stmt.value, name, key):
+            return False
+        return removed
+    if isinstance(stmt, nodes.Assign):
+        if isinstance(stmt.value, nodes.Call) and _is_dict_pop_of_key(
+            stmt.value, name, key
+        ):
+            removed = True
+        for target in stmt.targets:
+            if (isinstance(target, nodes.AssignName) and target.name == name) or (
+                _is_dict_subscript_of_key(target, name, key)
+            ):
+                removed = False
+        return removed
+    if isinstance(stmt, nodes.Delete):
+        for target in stmt.targets:
+            if _is_dict_subscript_of_key(target, name, key):
+                removed = True
+            elif isinstance(target, nodes.DelName) and target.name == name:
+                removed = False
+    return removed
+
+
+def _is_removed_from_unpacked_dict(node: nodes.Call, keyword: str) -> bool:
+    """Return True if ``keyword`` only came from unpacked dict name(s) from
+    which that key was unconditionally removed before ``node``.
+    """
+    if not node.kwargs or any(kw.arg == keyword for kw in node.keywords):
+        return False
+
+    source_names: list[str] = []
+    for kw in node.kwargs:
+        inferred = safe_infer(kw.value)
+        if not isinstance(inferred, nodes.Dict):
+            continue
+        if any(_const_str_value(k) == keyword for k, _ in inferred.items):
+            if not isinstance(kw.value, nodes.Name):
+                return False
+            source_names.append(kw.value.name)
+
+    if not source_names:
+        return False
+
+    frame = node.frame()
+    chain: list[tuple[list[nodes.NodeNG], nodes.NodeNG]] = []
+    curr: nodes.NodeNG = node.statement()
+    while curr is not frame and curr.parent is not None:
+        parent = curr.parent
+        body = getattr(parent, "body", None)
+        if isinstance(body, list) and curr in body:
+            chain.append((body, curr))
+        curr = parent
+    chain.reverse()
+
+    for name in source_names:
+        removed = False
+        for body, stop_stmt in chain:
+            for sibling in body:
+                if sibling is stop_stmt:
+                    break
+                removed = _update_dict_key_removed_state(
+                    sibling, name, keyword, removed
+                )
+        if not removed:
+            return False
+    return True
+
+
 def _no_context_variadic_keywords(node: nodes.Call, scope: nodes.Lambda) -> bool:
     statement = node.statement()
     variadics = []
@@ -1787,7 +1910,9 @@ accessed. Python regular expressions are accepted.",
                 called, nodes.FunctionDef
             ) and self._keyword_argument_is_in_all_decorator_returns(called, keyword):
                 pass
-            elif not overload_function:
+            elif not overload_function and not _is_removed_from_unpacked_dict(
+                node, keyword
+            ):
                 # Unexpected keyword argument.
                 self.add_message(
                     "unexpected-keyword-arg", node=node, args=(keyword, callable_name)

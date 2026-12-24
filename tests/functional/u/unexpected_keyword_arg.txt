@@ -9,3 +9,7 @@ unexpected-keyword-arg:265:0:265:38::Unexpected keyword argument 'internal_arg' 
 unexpected-keyword-arg:277:0:277:47::Unexpected keyword argument 'internal_arg' in function call:UNDEFINED
 unexpected-keyword-arg:304:0:304:49::Unexpected keyword argument 'internal_arg' in function call:UNDEFINED
 unexpected-keyword-arg:318:0:318:53::Unexpected keyword argument 'internal_arg' in function call:UNDEFINED
+unexpected-keyword-arg:351:4:351:26:dict_pop_then_reassigned:Unexpected keyword argument 'wrong' in function call:UNDEFINED
+unexpected-keyword-arg:358:4:358:26:dict_pop_then_update_readded:Unexpected keyword argument 'wrong' in function call:UNDEFINED
+unexpected-keyword-arg:365:4:365:26:dict_pop_conditional:Unexpected keyword argument 'wrong' in function call:UNDEFINED
+unexpected-keyword-arg:370:4:370:26:dict_pop_after_call:Unexpected keyword argument 'wrong' in function call:UNDEFINED
