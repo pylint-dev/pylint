@@ -1,0 +1,4 @@
+Fix a false positive for ``redefined-variable-type`` when a variable is assigned different
+members of the same enum. The message also names the enum class instead of one of its members.
+
+Closes #8955

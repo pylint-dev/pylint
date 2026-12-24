@@ -1,0 +1,3 @@
+redefined-variable-type:37:4:37:21:members_of_two_enums:Redefinition of setting type from redefined_variable_type_enum.Color to redefined_variable_type_enum.Mode:UNDEFINED
+redefined-variable-type:39:4:39:14:members_of_two_enums:Redefinition of number type from redefined_variable_type_enum.Mode to int:UNDEFINED
+redefined-variable-type:45:4:45:20:instances_of_assigned_classes:Redefinition of shape type from redefined_variable_type_enum.Circle to redefined_variable_type_enum.Square:UNDEFINED
