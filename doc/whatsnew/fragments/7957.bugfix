@@ -1,0 +1,3 @@
+``preferred-modules`` now matches a configured module and its submodules only, so ``re:regex`` no longer flags ``import requests``, and ``os.path:pathlib`` now flags ``from os.path import join``.
+
+Closes #7957

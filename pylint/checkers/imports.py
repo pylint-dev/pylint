@@ -1188,10 +1188,8 @@ class ImportsChecker(DeprecatedMixin, BaseChecker):
             k
             for k in self.preferred_modules
             for mod in mod_compare
-            # exact match
-            if k == mod
-            # checks for base module matches
-            or k in mod.split(".")[0]
+            # the preferred module itself or one of its submodules
+            if mod == k or mod.startswith(f"{k}.")
         ]
 
         # if we have matches, add message
