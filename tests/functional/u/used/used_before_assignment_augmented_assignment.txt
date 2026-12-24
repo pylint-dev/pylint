@@ -1,0 +1,6 @@
+possibly-used-before-assignment:15:4:15:9:augmented_assignment:Possibly using variable 'value' before assignment:CONTROL_FLOW
+possibly-used-before-assignment:22:4:22:16:augmented_assignment_shadowing_a_global:Possibly using variable 'MODULE_VALUE' before assignment:CONTROL_FLOW
+possibly-used-before-assignment:28:8:28:13:deleted_after_conditional_assignment:Possibly using variable 'value' before assignment:CONTROL_FLOW
+undefined-variable:32:4:32:9:augmented_assignment_before_conditional_assignment:Undefined variable 'value':UNDEFINED
+undefined-variable:58:4:58:9:augmented_assignment_never_defined:Undefined variable 'value':UNDEFINED
+undefined-variable:67:8:67:13:augmented_assignment_in_except_handler:Undefined variable 'value':UNDEFINED
