@@ -3,3 +3,4 @@ consider-using-enumerate:9:4:10:27:bad:Consider using enumerate instead of itera
 consider-using-enumerate:17:8:18:29:Bad.__iter__:Consider using enumerate instead of iterating with range and len:UNDEFINED
 consider-using-enumerate:21:8:22:25:Bad.test:Consider using enumerate instead of iterating with range and len:UNDEFINED
 consider-using-enumerate:83:4:85:18:my_function:Consider using enumerate instead of iterating with range and len:UNDEFINED
+consider-using-enumerate:103:4:104:50:same_attribute_of_another_object:Consider using enumerate instead of iterating with range and len:UNDEFINED
