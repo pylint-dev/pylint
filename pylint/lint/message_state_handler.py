@@ -19,6 +19,7 @@ from pylint.typing import ManagedMessage, MessageDefinitionTuple
 from pylint.utils.pragma_parser import (
     OPTION_PO,
     InvalidPragmaError,
+    PragmaComment,
     UnRecognizedOptionError,
     parse_pragma,
 )
@@ -338,18 +339,16 @@ class _MessageStateHandler:
             msgids = [msg_descr]
         return any(self._is_one_message_enabled(msgid, line) for msgid in msgids)
 
-    def process_tokens(self, tokens: list[tokenize.TokenInfo]) -> None:
-        """Process tokens from the current module to search for module/block level
-        options.
-
-        See func_block_disable_msg.py test case for expected behaviour.
-        """
-        self._pragma_lineno = {}
+    @staticmethod
+    def _collect_pragmas(tokens: list[tokenize.TokenInfo]) -> list[PragmaComment]:
+        """Find the pragmas, joining the ones written over several lines."""
+        pragmas: list[PragmaComment] = []
         prev_line = None
         saw_newline = True
         seen_newline = True
         for tok_type, content, start, _, _ in tokens:
-            if prev_line and prev_line != start[0]:
+            starts_line = prev_line != start[0]
+            if prev_line and starts_line:
                 saw_newline = seen_newline
                 seen_newline = False
 
@@ -362,16 +361,34 @@ class _MessageStateHandler:
             match = OPTION_PO.search(content)
             if match is None:
                 continue
+            text = match.group(2)
+            alone = starts_line and content[1:].lstrip().startswith("pylint:")
+            if alone and pragmas and pragmas[-1].is_continued_by(text, start[0]):
+                pragmas[-1] = pragmas[-1].continued(text)
+            else:
+                # If we did not see a newline between the previous line and now,
+                # we saw a backslash.
+                pragmas.append(PragmaComment(text, start[0], start[0], not saw_newline))
+        return pragmas
+
+    def process_tokens(self, tokens: list[tokenize.TokenInfo]) -> None:
+        """Process tokens from the current module to search for module/block level
+        options.
+
+        See func_block_disable_msg.py test case for expected behaviour.
+        """
+        self._pragma_lineno = {}
+        for pragma in self._collect_pragmas(tokens):
             try:  # pylint: disable = too-many-try-statements
-                for pragma_repr in parse_pragma(match.group(2)):
+                for pragma_repr in parse_pragma(pragma.text):
                     if pragma_repr.action in {"disable-all", "skip-file"}:
                         if pragma_repr.action == "disable-all":
                             self.linter.add_message(
                                 "deprecated-pragma",
-                                line=start[0],
+                                line=pragma.line,
                                 args=("disable-all", "skip-file"),
                             )
-                        self.linter.add_message("file-ignored", line=start[0])
+                        self.linter.add_message("file-ignored", line=pragma.line)
                         self._ignore_file: bool = True
                         return
                     try:
@@ -381,7 +398,7 @@ class _MessageStateHandler:
                         # found a "(dis|en)able-msg" pragma deprecated suppression
                         self.linter.add_message(
                             "deprecated-pragma",
-                            line=start[0],
+                            line=pragma.line,
                             args=(
                                 pragma_repr.action,
                                 pragma_repr.action.replace("-msg", ""),
@@ -390,21 +407,25 @@ class _MessageStateHandler:
                     for msgid in pragma_repr.messages:
                         # Add the line where a control pragma was encountered.
                         if pragma_repr.action in CONTROL_PRAGMAS:
-                            self._pragma_lineno[msgid] = start[0]
+                            self._pragma_lineno[msgid] = pragma.line
 
                         if (pragma_repr.action, msgid) == ("disable", "all"):
                             self.linter.add_message(
                                 "deprecated-pragma",
-                                line=start[0],
+                                line=pragma.line,
                                 args=("disable=all", "skip-file"),
                             )
-                            self.linter.add_message("file-ignored", line=start[0])
+                            self.linter.add_message("file-ignored", line=pragma.line)
                             self._ignore_file = True
                             return
-                            # If we did not see a newline between the previous line and now,
-                            # we saw a backslash so treat the two lines as one.
-                        l_start = start[0]
-                        if not saw_newline:
+                        # The next line is the one after the whole message list.
+                        l_start = (
+                            pragma.last_line
+                            if pragma_repr.action == "disable-next"
+                            else pragma.line
+                        )
+                        # A backslash makes the pragma part of the previous line.
+                        if pragma.after_backslash:
                             l_start -= 1
                         try:
                             meth(msgid, "module", l_start)
@@ -415,24 +436,24 @@ class _MessageStateHandler:
                             self.linter.add_message(
                                 "useless-option-value",
                                 args=(pragma_repr.action, e),
-                                line=start[0],
+                                line=pragma.line,
                                 confidence=HIGH,
                             )
                         except exceptions.UnknownMessageError:
                             self.linter.add_message(
                                 "unknown-option-value",
                                 args=(pragma_repr.action, msgid),
-                                line=start[0],
+                                line=pragma.line,
                                 confidence=HIGH,
                             )
 
             except UnRecognizedOptionError as err:
                 self.linter.add_message(
-                    "unrecognized-inline-option", args=err.token, line=start[0]
+                    "unrecognized-inline-option", args=err.token, line=pragma.line
                 )
                 continue
             except InvalidPragmaError as err:
                 self.linter.add_message(
-                    "bad-inline-option", args=err.token, line=start[0]
+                    "bad-inline-option", args=err.token, line=pragma.line
                 )
                 continue

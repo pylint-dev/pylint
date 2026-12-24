@@ -7,6 +7,7 @@ import pytest
 from pylint.utils.pragma_parser import (
     OPTION_PO,
     InvalidPragmaError,
+    PragmaComment,
     UnRecognizedOptionError,
     parse_pragma,
 )
@@ -122,3 +123,25 @@ def test_parse_message_with_dash() -> None:
     res = list(parse_pragma(match.group(2)))
     assert res[0].action == "disable"
     assert res[0].messages == ["raw_input-builtin"]
+
+
+@pytest.mark.parametrize(
+    "text,line,expected",
+    [
+        ("no-member", 4, True),
+        ("no-member, W0611,", 4, True),
+        ("no-member", 5, False),
+        ("because of a bug", 4, False),
+        ("skip-file", 4, False),
+        ("no-member, disable", 4, False),
+        ("disable=no-member", 4, False),
+    ],
+)
+def test_pragma_comment_is_continued_by(text: str, line: int, expected: bool) -> None:
+    pragma = PragmaComment("disable=unused-import", 2, 3, after_backslash=False)
+    assert pragma.is_continued_by(text, line) is expected
+
+
+def test_pragma_comment_without_message_list_is_not_continued() -> None:
+    pragma = PragmaComment("skip-file", 1, 1, after_backslash=False)
+    assert not pragma.is_continued_by("no-member", 2)
