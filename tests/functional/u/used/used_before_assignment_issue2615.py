@@ -33,8 +33,8 @@ def nested_except_blocks():
 
 
 def consecutive_except_blocks():
-    """An assignment assumed to execute in one Try should continue to be
-    assumed to execute in a consecutive Try.
+    """An assignment in one Try whose except handler falls through is
+    possibly-used-before-assignment in a consecutive Try.
     """
     try:
         res = 100
@@ -43,7 +43,7 @@ def consecutive_except_blocks():
     try:
         pass
     except ValueError:
-        print(res)
+        print(res)  # [possibly-used-before-assignment]
 
 
 def name_earlier_in_except_block():

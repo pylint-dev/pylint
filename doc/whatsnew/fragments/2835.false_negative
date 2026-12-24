@@ -1,0 +1,3 @@
+Emit ``possibly-used-before-assignment`` when a variable is only defined in a ``try`` or ``else`` block and used after a ``try``/``except`` statement where at least one ``except`` handler neither defines the variable nor exits.
+
+Closes #2835

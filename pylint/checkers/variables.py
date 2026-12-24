@@ -33,7 +33,7 @@ from pylint.constants import TYPING_NEVER, TYPING_NORETURN
 from pylint.interfaces import CONTROL_FLOW, HIGH, INFERENCE, INFERENCE_FAILURE
 
 if TYPE_CHECKING:
-    from collections.abc import Generator, Iterable, Iterator
+    from collections.abc import Callable, Generator, Iterable, Iterator
 
     from astroid.nodes import _base_nodes
     from astroid.typing import InferenceResult
@@ -767,7 +767,7 @@ scope_type : {self.scope_type}
             ]
 
         uncertain_nodes_from_if = []
-        uncertain_nodes_from_try = []
+        uncertain_nodes_from_try: list[nodes.NodeNG] = []
 
         # Filter out assignments guarded by always false conditions
         if found_nodes:
@@ -777,42 +777,11 @@ scope_type : {self.scope_type}
             uncertain_nodes_set = set(uncertain_nodes)
             found_nodes = [n for n in found_nodes if n not in uncertain_nodes_set]
 
-        # Filter out assignments in an Except clause that the node is not
-        # contained in, assuming they may fail
+        # Filter out assignments whose execution is uncertain due to try/except/finally
         if found_nodes:
-            uncertain_nodes = self._uncertain_nodes_in_except_blocks(
-                found_nodes, node, node_statement
+            found_nodes, uncertain_nodes_from_try = self._filter_uncertain_try_nodes(
+                found_nodes, node, node_statement, name
             )
-            self.consumed_uncertain[node.name] += uncertain_nodes
-            uncertain_nodes_from_try.extend(uncertain_nodes)
-            uncertain_nodes_set = set(uncertain_nodes)
-            found_nodes = [n for n in found_nodes if n not in uncertain_nodes_set]
-
-        # If this node is in a Finally block of a Try/Finally,
-        # filter out assignments in the try portion, assuming they may fail
-        if found_nodes:
-            uncertain_nodes = (
-                self._uncertain_nodes_in_try_blocks_when_evaluating_finally_blocks(
-                    found_nodes, node_statement, name
-                )
-            )
-            self.consumed_uncertain[node.name] += uncertain_nodes
-            uncertain_nodes_from_try.extend(uncertain_nodes)
-            uncertain_nodes_set = set(uncertain_nodes)
-            found_nodes = [n for n in found_nodes if n not in uncertain_nodes_set]
-
-        # If this node is in an ExceptHandler,
-        # filter out assignments in the try portion, assuming they may fail
-        if found_nodes:
-            uncertain_nodes = (
-                self._uncertain_nodes_in_try_blocks_when_evaluating_except_blocks(
-                    found_nodes, node_statement
-                )
-            )
-            self.consumed_uncertain[node.name] += uncertain_nodes
-            uncertain_nodes_from_try.extend(uncertain_nodes)
-            uncertain_nodes_set = set(uncertain_nodes)
-            found_nodes = [n for n in found_nodes if n not in uncertain_nodes_set]
 
         # A bare annotation does not supply a value when all assignments may
         # fail in try/except control flow. Preserve existing if/elif inference.
@@ -1499,6 +1468,96 @@ scope_type : {self.scope_type}
                 continue
             # Passed all tests for uncertain execution
             uncertain_nodes.append(other_node)
+        return uncertain_nodes
+
+    def _filter_uncertain_try_nodes(
+        self,
+        found_nodes: list[nodes.NodeNG],
+        node: nodes.Name,
+        node_statement: _base_nodes.Statement,
+        name: str,
+    ) -> tuple[list[nodes.NodeNG], list[nodes.NodeNG]]:
+        """Filter out assignments uncertain due to try/except/finally blocks."""
+        uncertain_nodes_from_try: list[nodes.NodeNG] = []
+        filters: tuple[Callable[[list[nodes.NodeNG]], list[nodes.NodeNG]], ...] = (
+            lambda n: self._uncertain_nodes_in_except_blocks(n, node, node_statement),
+            lambda n: (
+                self._uncertain_nodes_in_try_blocks_when_evaluating_finally_blocks(
+                    n, node_statement, name
+                )
+            ),
+            lambda n: self._uncertain_nodes_in_try_blocks_when_evaluating_except_blocks(
+                n, node_statement
+            ),
+            lambda n: self._uncertain_nodes_in_try_blocks_when_evaluating_after_try(
+                n, node, name
+            ),
+        )
+        for get_uncertain in filters:
+            if not found_nodes:
+                break
+            uncertain_nodes = get_uncertain(found_nodes)
+            self.consumed_uncertain[name] += uncertain_nodes
+            uncertain_nodes_from_try.extend(uncertain_nodes)
+            uncertain_nodes_set = set(uncertain_nodes)
+            found_nodes = [n for n in found_nodes if n not in uncertain_nodes_set]
+        return found_nodes, uncertain_nodes_from_try
+
+    @staticmethod
+    def _handler_breaks_past_node(
+        handler: nodes.ExceptHandler,
+        try_node: nodes.Try,
+        node: nodes.Name,
+    ) -> bool:
+        """Return True if ``handler`` directly breaks out of a loop that
+        encloses both ``try_node`` and ``node``.
+        """
+        if not any(isinstance(stmt, nodes.Break) for stmt in handler.body):
+            return False
+        enclosing_loop = utils.get_node_first_ancestor_of_type(
+            try_node, (nodes.For, nodes.While)
+        )
+        return enclosing_loop is not None and enclosing_loop.parent_of(node)
+
+    def _uncertain_nodes_in_try_blocks_when_evaluating_after_try(
+        self,
+        found_nodes: list[nodes.NodeNG],
+        node: nodes.Name,
+        name: str,
+    ) -> list[nodes.NodeNG]:
+        """Return nodes defined in a ``try`` or ``else`` block used after it.
+
+        Only includes nodes when at least one ``except`` handler neither
+        defines ``name`` nor exits.
+        """
+        uncertain_nodes: list[nodes.NodeNG] = []
+        for other_node in found_nodes:
+            other_node_statement = other_node.statement()
+            if not self.node.parent_of(other_node_statement):
+                continue
+            child: nodes.NodeNG = other_node_statement
+            ancestor = child.parent
+            while ancestor is not self.node:
+                if (
+                    isinstance(ancestor, nodes.Try)
+                    and ancestor.handlers
+                    and ancestor.fromlineno < node.lineno
+                    and (child in ancestor.body or child in ancestor.orelse)
+                ):
+                    if not ancestor.parent_of(node) and not all(
+                        NamesConsumer._defines_name_raises_or_returns_recursive(
+                            name, handler
+                        )
+                        or NamesConsumer._handler_breaks_past_node(
+                            handler, ancestor, node
+                        )
+                        for handler in ancestor.handlers
+                    ):
+                        uncertain_nodes.append(other_node)
+                        self.names_defined_under_one_branch_only.add(name)
+                        break
+                child = ancestor
+                ancestor = ancestor.parent
         return uncertain_nodes
 
 

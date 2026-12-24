@@ -1,0 +1,9 @@
+possibly-used-before-assignment:11:10:11:16:try_except_pass:Possibly using variable 'result' before assignment:CONTROL_FLOW
+possibly-used-before-assignment:21:10:21:16:try_multiple_except_one_missing:Possibly using variable 'result' before assignment:CONTROL_FLOW
+possibly-used-before-assignment:31:10:31:16:try_except_else_only:Possibly using variable 'result' before assignment:CONTROL_FLOW
+possibly-used-before-assignment:42:10:42:16:nested_try_inner_falls_through:Possibly using variable 'result' before assignment:CONTROL_FLOW
+possibly-used-before-assignment:53:10:53:16:nested_try_outer_falls_through:Possibly using variable 'result' before assignment:CONTROL_FLOW
+possibly-used-before-assignment:62:10:62:16:try_except_break_used_after_loop:Possibly using variable 'result' before assignment:CONTROL_FLOW
+possibly-used-before-assignment:72:14:72:20:try_except_inner_loop_break:Possibly using variable 'result' before assignment:CONTROL_FLOW
+used-before-assignment:135:10:135:16:used_before_try_except:Using variable 'result' before assignment:HIGH
+possibly-used-before-assignment:148:4:148:10:func_defined_in_try:Possibly using variable 'helper' before assignment:CONTROL_FLOW
