@@ -8,6 +8,7 @@ import sys
 from pathlib import Path
 
 import astroid
+import pytest
 from astroid import nodes
 
 from pylint.checkers import variables
@@ -194,6 +195,63 @@ class TestMissingSubmodule(CheckerTestCase):
             assert got == "E:  3: Undefined variable name 'missing' in __all__"
         finally:
             sys.path.pop(0)
+
+
+class TestSubmoduleBoundByImport(CheckerTestCase):
+    """Importing ``pkg.sub`` binds ``sub`` in ``pkg/__init__.py`` (#3298)."""
+
+    CHECKER_CLASS = variables.VariablesChecker
+
+    def _undefined_names(self, code: str, path: str = "pkg/__init__.py") -> list[str]:
+        self.walk(astroid.parse(code, module_name="pkg", path=path))
+        return [
+            str(message.args)
+            for message in self.linter.release_messages()
+            if message.msg_id == "undefined-variable"
+        ]
+
+    @pytest.mark.parametrize(
+        "code",
+        [
+            "from .sub import *\n__all__ = sub.__all__",
+            "from .sub import name\ndel sub",
+            "from .sub.deep import name\nprint(sub.deep)",
+            "from pkg.sub import name\nprint(sub)",
+            "import pkg.sub\nprint(sub)",
+            "from .sub import Meta\nclass A(metaclass=sub.make(Meta)): ...",
+            "def func():\n    return sub.name\nfrom .sub import name",
+            "func = lambda: sub.name\nfrom .sub import name",
+            "def func():\n    from .sub import name\n    return sub, name",
+            "def func(arg: sub.Type): ...\nfrom .sub import Type",
+            "def outer():\n    def func(arg=sub.name): ...\nfrom .sub import name",
+        ],
+    )
+    def test_bound(self, code: str) -> None:
+        assert not self._undefined_names(code)
+
+    @pytest.mark.parametrize(
+        "code",
+        [
+            "print(sub)\nfrom .sub import name",
+            "print(sub); from .sub import name",
+            "def func(arg=sub.name): ...\nfrom .sub import name",
+            "func = lambda arg=sub.name: arg\nfrom .sub import name",
+            "@sub.name\ndef func(): ...\nfrom .sub import name",
+            "def func():\n    print(sub)\n    from .sub import name",
+            "from .sub_other import name\nprint(sub)",
+            "from .other.sub import name\nprint(sub)",
+            "from ..sub import name\nprint(sub)",
+            "from sub import name\nprint(sub)",
+            "def func():\n    from .sub import name\nprint(sub)",
+            "TYPE_CHECKING = False\nif TYPE_CHECKING:\n    from .sub import name\nprint(sub)",
+        ],
+    )
+    def test_not_bound(self, code: str) -> None:
+        assert self._undefined_names(code) == ["sub"]
+
+    def test_not_bound_outside_of_the_package_init(self) -> None:
+        code = "from .sub import name\nprint(sub)"
+        assert self._undefined_names(code, path="pkg.py") == ["sub"]
 
 
 class TestShadowedModuleAlias(CheckerTestCase):
