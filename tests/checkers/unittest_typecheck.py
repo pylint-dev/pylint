@@ -2,6 +2,8 @@
 # For details: https://github.com/pylint-dev/pylint/blob/main/LICENSE
 # Copyright (c) https://github.com/pylint-dev/pylint/blob/main/CONTRIBUTORS.txt
 
+import re
+
 import astroid
 import pytest
 
@@ -26,6 +28,28 @@ class TestTypeChecker(CheckerTestCase):
     """Tests for pylint.checkers.typecheck."""
 
     CHECKER_CLASS = typecheck.TypeChecker
+
+    @pytest.mark.parametrize(
+        ("class_name", "pattern"),
+        [("CooperativeMixin", ".*[Mm]ixin"), ("Forwarder", "Forwarder")],
+    )
+    def test_cooperative_mixin_init(self, class_name: str, pattern: str) -> None:
+        self.linter.config.mixin_class_rgx = re.compile(pattern)
+        self.checker.open()
+        node = astroid.extract_node(f"""
+        class {class_name}:
+            def __init__(self, value):
+                super().__init__(value)  #@
+
+        class Parent:
+            def __init__(self, value):
+                self.value = value
+
+        class Combined({class_name}, Parent):
+            pass
+        """)
+        with self.assertNoMessages():
+            self.checker.visit_call(node)
 
     def test_assignment_from_no_return_hint_args(self) -> None:
         """The no-return message can name attributes, names, and complex calls."""

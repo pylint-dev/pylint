@@ -4,6 +4,7 @@ unnecessary-dunder-call:11:10:11:40::Unnecessarily calls dunder method __repr__.
 unnecessary-dunder-call:13:18:13:43::Unnecessarily calls dunder method __contains__. Use in keyword.:HIGH
 unnecessary-dunder-call:18:0:18:31::Unnecessarily calls dunder method __init__. Instantiate class directly.:HIGH
 unnecessary-dunder-call:26:11:26:24:is_bigger_than_two:Unnecessarily calls dunder method __gt__. Use > operator.:HIGH
+too-many-function-args:36:8:36:30:Foo2.__init__:Too many positional arguments for method call:INFERENCE
 unnecessary-dunder-call:119:20:119:39::Unnecessarily calls dunder method __add__. Use + operator.:HIGH
 unnecessary-dunder-call:120:0:120:44::Unnecessarily calls dunder method __setitem__. Set item via subscript.:HIGH
 unnecessary-dunder-call:140:20:140:31:<lambda>:Unnecessarily calls dunder method __gt__. Use > operator.:HIGH
