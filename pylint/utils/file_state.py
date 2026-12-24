@@ -6,7 +6,7 @@ from __future__ import annotations
 
 import collections
 from collections import defaultdict
-from collections.abc import Iterator
+from collections.abc import Collection, Iterator
 from typing import TYPE_CHECKING, Literal
 
 from astroid import nodes
@@ -16,6 +16,7 @@ from pylint.constants import (
     MessageDisableReason,
     WarningScope,
 )
+from pylint.exceptions import UnknownMessageError
 
 if TYPE_CHECKING:
     from pylint.message import MessageDefinition, MessageDefinitionStore
@@ -236,6 +237,7 @@ class FileState:
     def iter_spurious_suppression_messages(
         self,
         msgs_store: MessageDefinitionStore,
+        ignored_useless_suppressions: Collection[str] = (),
     ) -> Iterator[
         tuple[
             Literal["useless-suppression", "suppressed-message"],
@@ -243,12 +245,27 @@ class FileState:
             tuple[str] | tuple[str, int],
         ]
     ]:
+        """Yield the arguments of ``useless-suppression`` and ``suppressed-message``.
+
+        ``ignored_useless_suppressions`` contains the ids or symbols of messages for
+        which ``useless-suppression`` is not emitted, in addition to the ones in
+        ``INCOMPATIBLE_WITH_USELESS_SUPPRESSION``. Old names are resolved to the current
+        messages and unknown names are skipped.
+        """
+        ignored_msgids: set[str] = set()
+        for msgid_or_symbol in ignored_useless_suppressions:
+            try:
+                definitions = msgs_store.get_message_definitions(msgid_or_symbol)
+            except UnknownMessageError:
+                continue
+            ignored_msgids.update(definition.msgid for definition in definitions)
         for warning, lines in self._raw_module_msgs_state.items():
             for line, enable in lines.items():
                 if (
                     not enable
                     and (warning, line) not in self._ignored_msgs
                     and warning not in INCOMPATIBLE_WITH_USELESS_SUPPRESSION
+                    and warning not in ignored_msgids
                 ):
                     yield "useless-suppression", line, (
                         msgs_store.get_msg_display_string(warning),
