@@ -473,10 +473,30 @@ def _has_mangled_attribute(owner: astroid.Instance | nodes.ClassDef, name: str) 
     return False
 
 
+def _attribute_lookup_name(
+    node: nodes.Attribute | nodes.AssignAttr | nodes.DelAttr,
+    owner: astroid.Instance | nodes.ClassDef,
+) -> str:
+    """Keep a base class's private members from satisfying a subclass lookup."""
+    name: str = node.attrname
+    if not name.startswith("__") or name.endswith("__"):
+        return name
+    cls = owner._proxied if isinstance(owner, astroid.Instance) else owner
+    class_name = cls.name.lstrip("_")
+    if class_name and utils.node_frame_class(node) is cls:
+        mangled = f"_{class_name}{name}"
+        # Astroid stores private definitions under their original spelling.
+        # Only use it if the definition mangles to the same name.
+        if not _has_mangled_attribute(owner, mangled):
+            return mangled
+    return name
+
+
 def _emit_no_member(
     node: nodes.Attribute | nodes.AssignAttr | nodes.DelAttr,
     owner: InferenceResult,
     owner_name: str | None,
+    lookup_name: str,
     mixin_class_rgx: Pattern[str],
     ignored_mixins: bool = True,
     ignored_none: bool = True,
@@ -520,7 +540,7 @@ def _emit_no_member(
 
         # Exclude typed annotations, since these might actually exist
         # at some point during the runtime of the program.
-        if utils.is_attribute_typed_annotation(owner, node.attrname):
+        if utils.is_attribute_typed_annotation(owner, lookup_name):
             return False
         if _has_mangled_attribute(owner, node.attrname):
             return False
@@ -1223,6 +1243,8 @@ accessed. Python regular expressions are accepted.",
             ):
                 continue
 
+            lookup_name = node.attrname
+
             # If any of the inferred owners defines a dynamic ``__getattr__``
             # the attribute may exist at runtime. Since the access is
             # considered correct as soon as a single inferred owner could have
@@ -1240,6 +1262,7 @@ accessed. Python regular expressions are accepted.",
                     return
                 if has_dynamic_getattr and not _is_enum_owner(owner):
                     return
+                lookup_name = _attribute_lookup_name(node, owner)
 
             qualname = f"{owner.pytype()}.{node.attrname}"
             if any(
@@ -1248,7 +1271,7 @@ accessed. Python regular expressions are accepted.",
                 return
 
             try:
-                attr_nodes = owner.getattr(node.attrname)
+                attr_nodes = owner.getattr(lookup_name)
             except (AttributeError, astroid.DuplicateBasesError):
                 continue
             except astroid.InferenceError:
@@ -1274,6 +1297,7 @@ accessed. Python regular expressions are accepted.",
                     node,
                     owner,
                     name,
+                    lookup_name,
                     self._mixin_class_rgx,
                     ignored_mixins=(
                         "no-member" in self.linter.config.ignored_checks_for_mixins

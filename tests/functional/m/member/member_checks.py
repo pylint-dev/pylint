@@ -234,7 +234,7 @@ for vall in Animal.__members__.values():
 
 
 class _Parent:
-    __class_value = 1
+    __class_value: int = 1
 
     def __init__(self):
         self.__instance_value = 2
@@ -282,3 +282,20 @@ def check_mangled_slots():
     # Slots are member descriptors on the class: false positive, also for
     # slots that are not private.
     print(SlotHolder._SlotHolder__slot_value)  # [no-member]
+
+
+class Derived(_Parent):
+    def check_private_member(self):
+        print(self.__instance_value)  # [no-member]
+        print(self._Parent__instance_value)
+
+    @classmethod
+    def check_private_class_member(cls):
+        print(cls.__class_value)  # [no-member]
+
+
+class Redeclared(_Parent):
+    __class_value = 4
+
+    def check_private_member(self):
+        print(self.__class_value)

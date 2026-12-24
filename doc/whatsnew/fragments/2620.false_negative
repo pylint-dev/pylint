@@ -1,0 +1,3 @@
+Fix a false negative for ``no-member`` when a subclass accesses a private attribute defined only in a base class.
+
+Closes #2620
