@@ -9,9 +9,11 @@ from __future__ import annotations
 import collections
 import copy
 import os
+import re
 import sys
+import tokenize
 from collections import defaultdict
-from collections.abc import ItemsView, Sequence
+from collections.abc import ItemsView, Iterator, Sequence
 from functools import cached_property
 from typing import TYPE_CHECKING, Any
 
@@ -339,6 +341,23 @@ DEFAULT_PREFERRED_MODULES = ()
 ISORT_MESSAGES = frozenset(
     ("wrong-import-order", "ungrouped-imports", "wrong-import-position")
 )
+# Default section order in isort. A custom section such as PLATFORMS
+# can place imports from the same package in different groups.
+_DEFAULT_ISORT_SECTIONS = (
+    "FUTURE",
+    "STDLIB",
+    "THIRDPARTY",
+    "FIRSTPARTY",
+    "LOCALFOLDER",
+)
+_STANDARD_ISORT_SECTIONS = frozenset({"FUTURE", "STDLIB"})
+_SECTION_IMPORT_LABELS = {
+    "FUTURE": "standard",
+    "STDLIB": "standard",
+    "THIRDPARTY": "third party",
+    "FIRSTPARTY": "first party",
+    "LOCALFOLDER": "local",
+}
 
 
 class ImportsChecker(DeprecatedMixin, BaseChecker):
@@ -494,6 +513,7 @@ class ImportsChecker(DeprecatedMixin, BaseChecker):
         self.import_graph = defaultdict(set)
         self._module_pkg = {}  # mapping of modules to the pkg they belong in
         self._current_module_package = False
+        self._isort_configs: dict[str, isort.Config] = {}
         self._ignored_modules: Sequence[str] = self.linter.config.ignored_modules
         # Build a mapping {'module': 'preferred-module'}
         self.preferred_modules = dict(
@@ -502,7 +522,6 @@ class ImportsChecker(DeprecatedMixin, BaseChecker):
             if ":" in module
         )
         self._allow_any_import_level = set(self.linter.config.allow_any_import_level)
-        self._allow_reexport_package = self.linter.config.allow_reexport_from_package
 
     def _import_graph_without_ignored_edges(self) -> defaultdict[str, set[str]]:
         filtered_graph = copy.deepcopy(self.import_graph)
@@ -618,14 +637,26 @@ class ImportsChecker(DeprecatedMixin, BaseChecker):
         self._non_import_nodes = []
 
     def isort_leave_module(self, node: nodes.Module) -> None:
-        # Check imports are grouped by category (standard, 3rd party, local)
-        std_imports, ext_imports, loc_imports = self._check_imports_order(node)
+        """Check import order, using custom isort sections when configured."""
+        if len(self._imports_stack) < 2:
+            return
+        config = self._isort_config_for_module(node)
+        if tuple(config.sections) != _DEFAULT_ISORT_SECTIONS:
+            for block in self._custom_import_blocks(node):
+                for imports in self._check_custom_section_order(block, config):
+                    self._check_ungrouped_imports(imports)
+            return
 
-        # Check that imports are grouped by package within a given category
+        # Default categories: standard, then third and first party, then local.
+        std_imports, ext_imports, loc_imports = self._check_imports_order(node)
+        self._check_ungrouped_imports(std_imports + ext_imports + loc_imports)
+
+    def _check_ungrouped_imports(self, imports: list[tuple[ImportNode, str]]) -> None:
+        """Flag a package that is split by another package in the same section."""
         met_import: set[str] = set()  # set for 'import x' style
         met_from: set[str] = set()  # set for 'from x import y' style
         current_package = None
-        for import_node, import_name in std_imports + ext_imports + loc_imports:
+        for import_node, import_name in imports:
             met = met_from if isinstance(import_node, nodes.ImportFrom) else met_import
             package, _, _ = import_name.partition(".")
             if (
@@ -648,6 +679,157 @@ class ImportsChecker(DeprecatedMixin, BaseChecker):
             ):
                 continue
             met.add(package)
+
+    @staticmethod
+    def _isort_skip_lines(module_node: nodes.Module) -> set[int]:
+        """Find skip directives in comments, including on multiline imports."""
+        with module_node.stream() as stream:
+            # Only read the tokens again if the module contains an isort directive.
+            if b"isort:" not in stream.read():
+                return set()
+            stream.seek(0)
+            return {
+                token.start[0]
+                for token in tokenize.tokenize(stream.readline)
+                if token.type == tokenize.COMMENT
+                and re.search(r"#\s*isort: ?skip\b", token.string)
+            }
+
+    def _custom_import_blocks(
+        self, module_node: nodes.Module
+    ) -> Iterator[list[tuple[ImportNode, str]]]:
+        """Keep consecutive imports together across blank lines and comments."""
+        skipped = self._isort_skip_lines(module_node)
+        block: list[tuple[ImportNode, str]] = []
+        for node, modname in self._imports_stack:
+            if skipped and not skipped.isdisjoint(
+                range(node.fromlineno, node.tolineno + 1)
+            ):
+                continue
+            # A skipped import or intervening statement starts a new isort block.
+            # Multiple names in one import share the same node.
+            if block and block[-1][0] not in (node, node.previous_sibling()):
+                yield block
+                block = []
+            block.append((node, modname))
+        if block:
+            yield block
+
+    def _check_custom_section_order(
+        self, block: list[tuple[ImportNode, str]], config: isort.Config
+    ) -> list[list[tuple[ImportNode, str]]]:
+        """Order imports by every section in the project's isort config.
+
+        ``__future__`` and the standard library stay one group, matching the
+        default checker. Other sections, including ones a project adds, are
+        ordered by the config and grouped on their own. An import isort places
+        in a section this config left out has no rank and is skipped.
+        """
+        import isort  # pylint: disable=import-outside-toplevel
+
+        sections = tuple(config.sections)
+        imports_by_section: dict[str, list[tuple[ImportNode, str]]] = {
+            section: [] for section in sections
+        }
+        seen: dict[int, list[tuple[ImportNode, str, str]]] = {}
+        for node, modname in block:
+            sort_name, package = self._import_sort_names(modname)
+            section = isort.place_module(sort_name, config=config)
+            if section not in imports_by_section:
+                # isort raises MissingSection instead of ranking this import.
+                continue
+            imports_by_section[section].append((node, package))
+            if not isinstance(node.parent, nodes.Module):
+                continue
+            if not self.linter.is_message_enabled(
+                "wrong-import-order", node.fromlineno
+            ):
+                self.linter.add_ignored_message(
+                    "wrong-import-order", node.fromlineno, node
+                )
+                continue
+            rank = self._isort_section_rank(section, sections)
+            later = [
+                item
+                for other_rank, items in seen.items()
+                if other_rank > rank
+                for item in items
+            ]
+            seen.setdefault(rank, []).append((node, package, section))
+            if not later or self._is_fallback_import(
+                node, [(item[0], item[1]) for item in later]
+            ):
+                continue
+            self.add_message(
+                "wrong-import-order",
+                node=node,
+                args=(
+                    f'{self._import_section_label(section)} import "'
+                    f'{self._get_full_import_name((node, package))}"',
+                    self._describe_later_imports(later, sections),
+                ),
+            )
+        return [imports_by_section[section] for section in sections]
+
+    @staticmethod
+    def _import_sort_names(modname: str) -> tuple[str, str]:
+        """Return the isort module name and the package used for grouping.
+
+        Absolute imports keep their dotted path so ``ecosys.interfaces`` and
+        ``ecosys.projectlocal`` can land in different sections. The grouping
+        key stays the top-level package, as it does for the default checker.
+        """
+        if modname.startswith("."):
+            package = "." + modname.split(".")[1]
+            return package, package
+        return modname, modname.split(".")[0]
+
+    @staticmethod
+    def _isort_section_rank(section: str, sections: tuple[str, ...]) -> int:
+        """Return the order key for one isort section.
+
+        Future and stdlib imports share a key so they do not flag each other.
+        """
+        if section in _STANDARD_ISORT_SECTIONS:
+            return min(
+                index
+                for index, name in enumerate(sections)
+                if name in _STANDARD_ISORT_SECTIONS
+            )
+        return sections.index(section)
+
+    @staticmethod
+    def _import_section_label(section: str) -> str:
+        return _SECTION_IMPORT_LABELS.get(section, section.lower())
+
+    def _describe_later_imports(
+        self,
+        later: list[tuple[ImportNode, str, str]],
+        sections: tuple[str, ...],
+    ) -> str:
+        """Build the 'should be placed before ...' half of C0411."""
+        names_by_label: dict[str, list[str]] = {}
+        for node, package, section in later:
+            label = self._import_section_label(section)
+            names_by_label.setdefault(label, []).append(
+                self._get_full_import_name((node, package))
+            )
+        groups: list[str] = []
+        seen_labels: set[str] = set()
+        for section in sections:
+            label = self._import_section_label(section)
+            names = names_by_label.get(label)
+            if not names or label in seen_labels:
+                continue
+            seen_labels.add(label)
+            plural = "s" if len(names) > 1 else ""
+            joined = ", ".join(f'"{name}"' for name in names)
+            groups.append(f"{label} import{plural} {joined}")
+        if len(groups) == 1:
+            return groups[0]
+        if len(groups) == 2:
+            return f"{groups[0]} and {groups[1]}"
+        return f"{', '.join(groups[:-1])}, and {groups[-1]}"
 
     def compute_first_non_import_node(
         self,
@@ -842,6 +1024,58 @@ class ImportsChecker(DeprecatedMixin, BaseChecker):
             extra_standard_library=self.linter.config.known_standard_library,
             known_first_party=self.linter.config.known_first_party,
             known_third_party=self.linter.config.known_third_party,
+        )
+
+    def _isort_config_for_module(self, module_node: nodes.Module) -> isort.Config:
+        """Return isort settings for this module.
+
+        Projects that only use the five default sections keep Pylint's own
+        known-standard-library, known-first-party and known-third-party
+        options. A config that adds a section is read from the module's
+        directory, and those Pylint options are added on top.
+        """
+        module_file = module_node.file
+        if not module_file or not os.path.isfile(module_file):
+            return self._isort_config
+        settings_path = os.path.dirname(module_file)
+        if settings_path not in self._isort_configs:
+            self._isort_configs[settings_path] = self._isort_config_for_directory(
+                settings_path
+            )
+        return self._isort_configs[settings_path]
+
+    def _isort_config_for_directory(self, settings_path: str) -> isort.Config:
+        import isort  # pylint: disable=import-outside-toplevel
+
+        discovered = isort.Config(settings_path=settings_path)
+        if tuple(discovered.sections) == _DEFAULT_ISORT_SECTIONS:
+            return self._isort_config
+        return isort.Config(
+            settings_path=settings_path,
+            extra_standard_library=tuple(
+                dict.fromkeys(
+                    (
+                        *discovered.extra_standard_library,
+                        *self.linter.config.known_standard_library,
+                    )
+                )
+            ),
+            known_first_party=tuple(
+                dict.fromkeys(
+                    (
+                        *discovered.known_first_party,
+                        *self.linter.config.known_first_party,
+                    )
+                )
+            ),
+            known_third_party=tuple(
+                dict.fromkeys(
+                    (
+                        *discovered.known_third_party,
+                        *self.linter.config.known_third_party,
+                    )
+                )
+            ),
         )
 
     def _check_imports_order(  # pylint: disable=too-many-statements
@@ -1215,7 +1449,7 @@ class ImportsChecker(DeprecatedMixin, BaseChecker):
                 continue
 
             if len(splitted_packages) == 1 and (
-                self._allow_reexport_package is False
+                self.linter.config.allow_reexport_from_package is False
                 or self._current_module_package is False
             ):
                 self.add_message("useless-import-alias", node=node, confidence=HIGH)
