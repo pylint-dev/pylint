@@ -647,6 +647,10 @@ MSGS: dict[str, MessageDefinitionTuple] = {
 }
 
 
+def _contains(container: nodes.NodeNG, node: nodes.NodeNG) -> bool:
+    return container is node or container.parent_of(node)
+
+
 class NamesConsumer:
     """A simple class to handle consumed, to consume and scope type info of node locals."""
 
@@ -776,6 +780,10 @@ scope_type : {self.scope_type}
             self.consumed_uncertain[node.name] += uncertain_nodes
             uncertain_nodes_set = set(uncertain_nodes)
             found_nodes = [n for n in found_nodes if n not in uncertain_nodes_set]
+
+        # Filter out assignments in short-circuited named expressions
+        if found_nodes:
+            found_nodes = self._filter_short_circuited_named_exprs(found_nodes, node)
 
         # Filter out assignments in an Except clause that the node is not
         # contained in, assuming they may fail
@@ -1500,6 +1508,186 @@ scope_type : {self.scope_type}
             # Passed all tests for uncertain execution
             uncertain_nodes.append(other_node)
         return uncertain_nodes
+
+    def _filter_short_circuited_named_exprs(
+        self,
+        found_nodes: list[nodes.NodeNG],
+        node: nodes.Name,
+    ) -> list[nodes.NodeNG]:
+        """Filter out NamedExpr targets in ``found_nodes`` that may be skipped
+        by short-circuit evaluation before ``node`` is reached.
+        """
+        uncertain_nodes = [
+            other_node
+            for other_node in found_nodes
+            if isinstance(other_node, nodes.AssignName)
+            and isinstance(other_node.parent, nodes.NamedExpr)
+            and NamesConsumer._is_short_circuited_named_expr(other_node.parent, node)
+        ]
+        if not uncertain_nodes:
+            return found_nodes
+        self.consumed_uncertain[node.name] += uncertain_nodes
+        self.names_defined_under_one_branch_only.add(node.name)
+        uncertain_nodes_set = set(uncertain_nodes)
+        return [n for n in found_nodes if n not in uncertain_nodes_set]
+
+    @staticmethod
+    def _is_short_circuited_named_expr(
+        defnode: nodes.NamedExpr,
+        node: nodes.Name,
+    ) -> bool:
+        """Return True if ``defnode`` lies in a non-leading branch of a BoolOp
+        that can short-circuit and leave ``defnode`` unevaluated when ``node`` runs.
+        """
+        defstmt = defnode.statement()
+        chain: list[nodes.NodeNG] = []
+        cur: nodes.NodeNG = defnode
+        while cur is not defstmt:
+            chain.append(cur)
+            cur = cur.parent
+        chain.reverse()
+
+        if not any(isinstance(n, nodes.BoolOp) for n in chain):
+            return False
+
+        if not _contains(defstmt, node):
+            if NamesConsumer._defined_in_loop_left_before_use(defstmt, node):
+                return False
+            if NamesConsumer._stored_result_tested_before_use(defstmt, node):
+                return False
+
+        needed = NamesConsumer._truthiness_known_at_use(defstmt, chain[0], node)
+
+        for idx in range(len(chain) - 1):
+            parent = chain[idx]
+            child = chain[idx + 1]
+            if isinstance(parent, nodes.BoolOp):
+                pos = parent.values.index(child)
+                if parent.parent_of(node):
+                    use_pos = next(
+                        i for i, val in enumerate(parent.values) if _contains(val, node)
+                    )
+                    needed = (parent.op == "and") if use_pos > pos else None
+                else:
+                    is_guaranteed = (parent.op == "and" and needed is True) or (
+                        parent.op == "or" and needed is False
+                    )
+                    if pos > 0 and not is_guaranteed:
+                        return True
+                    if not is_guaranteed:
+                        needed = None
+            elif isinstance(parent, nodes.UnaryOp) and parent.op == "not":
+                if needed is not None:
+                    needed = not needed
+            elif isinstance(parent, nodes.IfExp) and child is parent.test:
+                if _contains(parent.body, node):
+                    needed = True
+                elif _contains(parent.orelse, node):
+                    needed = False
+                else:
+                    needed = None
+            elif isinstance(parent, nodes.MatchCase) and child is parent.guard:
+                needed = True if any(_contains(s, node) for s in parent.body) else None
+            else:
+                needed = None
+
+        return False
+
+    @staticmethod
+    def _truthiness_known_at_use(
+        defstmt: nodes.Statement, test: nodes.NodeNG, node: nodes.Name
+    ) -> bool | None:
+        """Return the truth value ``test`` of ``defstmt`` must have had for
+        ``node`` to be reached, or None if it can have either.
+        """
+        if isinstance(defstmt, (nodes.If, nodes.While)) and test is defstmt.test:
+            if any(_contains(s, node) for s in defstmt.body):
+                return True
+            if any(_contains(s, node) for s in defstmt.orelse):
+                return False
+            if isinstance(defstmt, nodes.If) and not _contains(test, node):
+                # The name is used after the ``if`` statement: it is only
+                # reached through a branch that does not exit.
+                if NamesConsumer._branch_exits(defstmt.body):
+                    return False
+                if NamesConsumer._branch_exits(defstmt.orelse):
+                    return True
+        elif (
+            isinstance(defstmt, nodes.Assert)
+            and test is defstmt.test
+            and not _contains(defstmt, node)
+        ):
+            return True
+        return None
+
+    @staticmethod
+    def _branch_exits(statements: list[nodes.NodeNG]) -> bool:
+        """Return True if one of ``statements`` always leaves the branch."""
+        return any(
+            isinstance(s, (nodes.Return, nodes.Raise, nodes.Break, nodes.Continue))
+            or (
+                isinstance(s, nodes.Expr)
+                and isinstance(s.value, nodes.Call)
+                and utils.is_terminating_func(s.value)
+            )
+            for s in statements
+        )
+
+    @staticmethod
+    def _defined_in_loop_left_before_use(
+        defstmt: nodes.NodeNG, node: nodes.Name
+    ) -> bool:
+        """Return True if ``defstmt`` is in a loop that ``node`` comes after.
+
+        How the loop was left (``break``, an exhausted ``else``, a false test)
+        decides whether the walrus ran, so do not guess.
+        """
+        frame = defstmt.frame()
+        for ancestor in (defstmt, *defstmt.node_ancestors()):
+            if ancestor is frame:
+                break
+            if isinstance(ancestor, (nodes.For, nodes.While)) and not _contains(
+                ancestor, node
+            ):
+                return True
+        return False
+
+    @staticmethod
+    def _stored_result_tested_before_use(
+        defstmt: nodes.NodeNG, node: nodes.Name
+    ) -> bool:
+        """Return True if ``defstmt`` stores the boolean expression in a variable
+        that is tested by a condition guarding ``node``.
+        """
+        if not isinstance(defstmt, (nodes.Assign, nodes.AnnAssign)):
+            return False
+        targets = (
+            defstmt.targets if isinstance(defstmt, nodes.Assign) else [defstmt.target]
+        )
+        names = {
+            target.name for target in targets if isinstance(target, nodes.AssignName)
+        }
+        if not names:
+            return False
+        frame = defstmt.frame()
+        child: nodes.NodeNG = node
+        for ancestor in node.node_ancestors():
+            if ancestor is frame:
+                break
+            tests: list[nodes.NodeNG] = []
+            if isinstance(ancestor, (nodes.If, nodes.While, nodes.IfExp)):
+                if child is not ancestor.test:
+                    tests = [ancestor.test]
+            elif isinstance(ancestor, nodes.BoolOp):
+                tests = list(ancestor.values[: ancestor.values.index(child)])
+            if any(
+                name_node.name in names
+                for test in tests
+                for name_node in test.nodes_of_class(nodes.Name)
+            ):
+                return True
+            child = ancestor
+        return False
 
 
 # pylint: disable=too-many-public-methods
