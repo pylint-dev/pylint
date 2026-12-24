@@ -68,7 +68,7 @@ def func():
     try:
         raise CustomException('Test')  # [used-before-assignment]
     # pylint:disable-next=invalid-name, unused-variable
-    except IOError as CustomException:  # [redefined-outer-name]
+    except OSError as CustomException:  # [redefined-outer-name]
         pass
 
 

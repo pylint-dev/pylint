@@ -164,6 +164,13 @@ class DeprecatedMixin(BaseChecker):
         class_names = (name for name, _ in node.names)
         self.check_deprecated_class(node, basename, class_names)
 
+    @utils.only_required_for_messages("deprecated-class")
+    def visit_excepthandler(self, node: nodes.ExceptHandler) -> None:
+        """Triggered when an except clause is seen."""
+        caught = node.type.elts if isinstance(node.type, nodes.Tuple) else [node.type]
+        for exception in caught:
+            self._check_deprecated_module_class(exception, exception)
+
     def deprecated_methods(self) -> Container[str]:
         """Callback returning the deprecated methods/functions.
 
@@ -292,6 +299,16 @@ class DeprecatedMixin(BaseChecker):
 
     def check_deprecated_class_in_call(self, node: nodes.Call) -> None:
         """Checks if call the deprecated class."""
-        match node.func:
-            case nodes.Attribute(expr=nodes.Name(name=mod_name), attrname=class_name):
-                self.check_deprecated_class(node, mod_name, (class_name,))
+        self._check_deprecated_module_class(node, node.func)
+
+    def _check_deprecated_module_class(
+        self, node: nodes.NodeNG, class_node: nodes.NodeNG | None
+    ) -> None:
+        """Check a class written as an attribute of an imported module."""
+        match class_node:
+            case nodes.Attribute(expr=nodes.Name(name=name) as module, attrname=attr):
+                for statement in module.lookup(name)[1]:
+                    if isinstance(statement, nodes.Import):
+                        mod_name = statement.real_name(name)
+                        self.check_deprecated_class(node, mod_name, (attr,))
+                        break

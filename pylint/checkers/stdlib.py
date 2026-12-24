@@ -350,6 +350,24 @@ DEPRECATED_CLASSES: dict[tuple[int, int, int], dict[str, set[str]]] = {
         },
     },
     (3, 3, 0): {
+        # Aliases of 'OSError', see PEP 3151
+        "builtins": {
+            "EnvironmentError",
+            "IOError",
+            "WindowsError",
+        },
+        "mmap": {
+            "error",
+        },
+        "resource": {
+            "error",
+        },
+        "select": {
+            "error",
+        },
+        "socket": {
+            "error",
+        },
         "importlib.abc": {
             "Finder",
         },
@@ -837,6 +855,18 @@ class StdlibChecker(DeprecatedMixin, BaseChecker):
             ):
                 self._check_env_function(node, "os.environ.get")
             self.check_deprecated_method(node, inferred)
+
+    @utils.only_required_for_messages("deprecated-class")
+    def visit_name(self, node: nodes.Name) -> None:
+        """Check the builtin classes, which are used without an import."""
+        if node.name not in self.deprecated_classes("builtins"):
+            return
+        # I.e. ``WindowsError``, which only exists on Windows
+        if utils.node_ignores_exception(node, NameError):
+            return
+        scope, _ = node.lookup(node.name)
+        if scope.root().name == "builtins":
+            self.check_deprecated_class(node, "builtins", (node.name,))
 
     @utils.only_required_for_messages("boolean-datetime")
     def visit_unaryop(self, node: nodes.UnaryOp) -> None:

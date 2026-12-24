@@ -80,6 +80,6 @@ def test_dont_trigger_in_finally_clause_found_in_exception_handler():
         raise ValueError('bad value')
     except ValueError:
         try:
-            raise IOError('failed')
+            raise OSError('failed')
         finally:
             raise
