@@ -42,6 +42,7 @@ class FileState:
             collections.defaultdict(set)
         )
         self._suppression_mapping: dict[tuple[str, int], int] = {}
+        self._colon_pragma_lines: set[int] = set()
         self._module = node
         if node:
             self._effective_max_line_number = node.tolineno
@@ -66,6 +67,13 @@ class FileState:
         # Avoid recursing into child nodes on the same line.
         if node.lineno != node.end_lineno:
             for child in node.get_children():
+                if (
+                    isinstance(node, nodes.FunctionDef)
+                    and child is node.returns
+                    and child.lineno == child.end_lineno
+                    and child.lineno in self._colon_pragma_lines
+                ):
+                    continue
                 self._set_state_on_block_lines(msgs_store, child, msg, msg_state)
         # first child line number used to distinguish between disable
         # which are the first child of scoped node with those defined later.
@@ -109,6 +117,12 @@ class FileState:
             # warning is applied to nodes.
             if msg.scope == WarningScope.NODE:
                 first_, last_ = node.block_range(lineno)
+                if (
+                    isinstance(node, nodes.FunctionDef)
+                    and lineno < firstchildlineno
+                    and lineno in self._colon_pragma_lines
+                ):
+                    last_ = lineno
                 # pylint: disable=useless-suppression
                 # For block nodes first_ is their definition line. For example, we
                 # set the state of line zero for a module to allow disabling

@@ -1,0 +1,5 @@
+unused-variable:10:4:10:15:multiline_no_return_body_unused:Unused variable 'i_am_unused':UNDEFINED
+unused-variable:15:4:15:15:single_line_body_unused:Unused variable 'i_am_unused':UNDEFINED
+unused-variable:21:4:21:15:multiline_return_body_unused:Unused variable 'i_am_unused':UNDEFINED
+unused-variable:65:4:65:15:multiline_return_annotation:Unused variable 'i_am_unused':UNDEFINED
+unused-variable:76:4:76:15:multiline_return_subscript:Unused variable 'i_am_unused':UNDEFINED
