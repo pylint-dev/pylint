@@ -82,7 +82,7 @@ class FileState:
 
     def _get_extended_block_last_line(self, node: nodes.NodeNG) -> int:
         """Extend a block node's end line to include trailing indented comments."""
-        last = node.tolineno
+        last: int = node.tolineno
         if isinstance(node, nodes.Module) or not self._line_comment_cols:
             return last
         body = getattr(node, "body", None)
