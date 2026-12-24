@@ -11,3 +11,5 @@ unnecessary-dunder-call:141:22:141:33:<lambda>:Unnecessarily calls dunder method
 unnecessary-dunder-call:142:20:142:32:<lambda>:Unnecessarily calls dunder method __iter__. Use iter built-in function.:HIGH
 unnecessary-dunder-call:143:20:143:32:<lambda>:Unnecessarily calls dunder method __hash__. Use hash built-in function.:HIGH
 unnecessary-dunder-call:144:20:144:35:<lambda>:Unnecessarily calls dunder method __rmul__. Use * operator.:HIGH
+unnecessary-dunder-call:159:11:159:43:class_name_length:Unnecessarily calls dunder method __len__. Use len built-in function.:HIGH
+unnecessary-dunder-call:162:11:162:33:repr_of_new_instance:Unnecessarily calls dunder method __repr__. Use repr built-in function.:HIGH
