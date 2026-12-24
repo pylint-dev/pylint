@@ -1,0 +1,5 @@
+Added the ``used-global-in-annotation`` message (``W0138``) for names used in an
+annotation prior to a ``global`` declaration in the same function, instead of
+emitting ``used-prior-global-declaration`` (``E0118``).
+
+Closes #3087
