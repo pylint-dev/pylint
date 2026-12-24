@@ -348,3 +348,24 @@ def flag_is_an_attribute(holder, split_lines, max_chars):
         if len(line) > max_chars:
             holder.found = True
     return holder.found
+
+
+def any_matching_row(rows):
+    for row in rows:
+        if all(value > 0 for value in row):
+            return True
+    return False
+
+
+def all_rows_have_match(rows):
+    for row in rows:
+        if not any(value > 0 for value in row):
+            return False
+    return True
+
+
+def shadowed_any(rows, any):  # pylint: disable=redefined-builtin
+    for row in rows:  # [consider-using-any-or-all]
+        if any(row):
+            return True
+    return False
