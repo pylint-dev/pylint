@@ -1,0 +1,4 @@
+Emit ``bad-plugin-value`` only once when ``--jobs`` is greater than 1. Every worker process
+used to repeat it for a plugin that the main process had already failed to load.
+
+Refs #12194
