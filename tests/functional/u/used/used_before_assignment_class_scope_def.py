@@ -148,3 +148,36 @@ class OuterClass:
 
         def path(self):
             return self
+
+
+class MethodSignature:
+    def check(self, value: Template, factory=list) -> bool:
+        return self.bool()
+
+    def bool(self):
+        return True
+
+    def Template(self):
+        return self
+
+    def list(self):
+        return []
+
+
+class MethodSignatureWithoutOuterBinding:
+    def make(self, factory=future_factory):  # [used-before-assignment]
+        return factory()
+
+    def future_factory(self):
+        return self
+
+
+future_factory = list
+
+
+class MethodSignatureBeforeNestedClass:
+    async def make(self, factory=Template):
+        return factory("$name")
+
+    class Template:
+        pass
