@@ -80,11 +80,15 @@ class TestFileOptions(TypedDict):
     source_roots: list[str]
     output_formats: list[str]
     command_line_args: list[str]
+    diagram_type: str
+    marker: str
+    reason: str
 
 
 class FunctionalPyreverseTestfile(NamedTuple):
-    """Named tuple containing the test file and the expected output."""
+    """Named tuple containing a test's config file, source path, and options."""
 
+    config_file: Path
     source: Path
     options: TestFileOptions
 
@@ -92,37 +96,38 @@ class FunctionalPyreverseTestfile(NamedTuple):
 def get_functional_test_files(
     root_directory: Path,
 ) -> list[FunctionalPyreverseTestfile]:
-    """Get all functional test files from the given directory."""
-    test_files = []
-    for path in root_directory.rglob("*.py"):
-        if path.stem.startswith("_"):
-            continue
-        config_file = path.with_suffix(".rc")
-        if config_file.exists():
-            test_files.append(
-                FunctionalPyreverseTestfile(
-                    source=path, options=_read_config(config_file)
-                )
-            )
-        else:
-            test_files.append(
-                FunctionalPyreverseTestfile(
-                    source=path,
-                    options={
-                        "source_roots": [],
-                        "output_formats": ["mmd"],
-                        "command_line_args": [],
-                    },
-                )
-            )
-    return test_files
+    """Get all functional tests from the given directory.
+
+    Each ``.rc`` file defines one test. Its ``source`` option names the input file
+    or directory and defaults to the Python file with the same base name.
+    """
+    return [_read_test(path) for path in sorted(root_directory.rglob("*.rc"))]
 
 
-def _read_config(config_file: Path) -> TestFileOptions:
+def _read_test(config_file: Path) -> FunctionalPyreverseTestfile:
     config = configparser.ConfigParser()
-    config.read(str(config_file))
+    with config_file.open(encoding="utf-8") as file:
+        config.read_file(file)
+    source = config_file.parent / config.get(
+        "testoptions", "source", fallback=f"{config_file.stem}.py"
+    )
+    if not source.exists():
+        raise FileNotFoundError(
+            f"Test source {source} of {config_file} does not exist."
+        )
     source_roots = config.get("testoptions", "source_roots", fallback=None)
-    return {
+    marker = config.get("testoptions", "marker", fallback="").strip()
+    reason = config.get("testoptions", "reason", fallback="").strip()
+    if marker not in ("", "xfail", "skip"):
+        raise ValueError(
+            f"Unsupported test marker {marker!r} in {config_file}: "
+            "expected 'xfail', 'skip', or an empty value."
+        )
+    if marker and not reason:
+        raise ValueError(
+            f"Test marker {marker!r} in {config_file} requires a non-empty reason."
+        )
+    options: TestFileOptions = {
         "source_roots": source_roots.split(",") if source_roots else [],
         "output_formats": config.get(
             "testoptions", "output_formats", fallback="mmd"
@@ -130,4 +135,10 @@ def _read_config(config_file: Path) -> TestFileOptions:
         "command_line_args": shlex.split(
             config.get("testoptions", "command_line_args", fallback="")
         ),
+        "diagram_type": config.get("testoptions", "diagram_type", fallback="classes"),
+        "marker": marker,
+        "reason": reason,
     }
+    return FunctionalPyreverseTestfile(
+        config_file=config_file, source=source, options=options
+    )
