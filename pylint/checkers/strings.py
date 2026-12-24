@@ -7,6 +7,7 @@
 from __future__ import annotations
 
 import collections
+import keyword
 import re
 import sys
 import tokenize
@@ -780,16 +781,44 @@ class StringConstantChecker(BaseTokenChecker, BaseRawFileChecker):
         return bool(next_token and next_token.type == tokenize.STRING)
 
     def _is_parenthesized(self, index: int, tokens: list[tokenize.TokenInfo]) -> bool:
-        prev_token = self._find_prev_token(
+        paren_index = self._find_prev_token_index(
             index, tokens, ignore=(*_PAREN_IGNORE_TOKEN_TYPES, tokenize.STRING)
         )
-        if not (prev_token and prev_token.type == tokenize.OP and prev_token[1] == "("):
+        if paren_index is None:
+            return False
+        prev_token = tokens[paren_index]
+        if not (prev_token.type == tokenize.OP and prev_token[1] == "("):
+            return False
+        if self._is_call_paren(paren_index, tokens):
+            # The parentheses belong to a call, not to an explicit grouping
+            # of the concatenated strings, so they do not make the
+            # concatenation deliberate. See
+            # https://github.com/pylint-dev/pylint/issues/10371.
             return False
         next_token = self._find_next_token(
             index, tokens, ignore=(*_PAREN_IGNORE_TOKEN_TYPES, tokenize.STRING)
         )
         return bool(
             next_token and next_token.type == tokenize.OP and next_token[1] == ")"
+        )
+
+    def _is_call_paren(
+        self, paren_index: int, tokens: list[tokenize.TokenInfo]
+    ) -> bool:
+        """Whether the ``(`` at ``paren_index`` opens a call's argument list.
+
+        A parenthesis directly following a callable expression (a name, a
+        literal, or a closing ``)``, ``]`` or ``}``) belongs to a call.
+        Keywords such as ``return`` are names but cannot be called, so a
+        parenthesis after them is an explicit grouping.
+        """
+        prev_token = self._find_prev_token(paren_index, tokens)
+        if prev_token is None:
+            return False
+        if prev_token.type == tokenize.NAME:
+            return prev_token.string not in keyword.kwlist
+        return prev_token.type in (tokenize.NUMBER, tokenize.STRING) or (
+            prev_token.type == tokenize.OP and prev_token.string in {")", "]", "}"}
         )
 
     def _find_prev_token(
@@ -799,10 +828,20 @@ class StringConstantChecker(BaseTokenChecker, BaseRawFileChecker):
         *,
         ignore: tuple[int, ...] = _PAREN_IGNORE_TOKEN_TYPES,
     ) -> tokenize.TokenInfo | None:
+        prev_index = self._find_prev_token_index(index, tokens, ignore=ignore)
+        return tokens[prev_index] if prev_index is not None else None
+
+    def _find_prev_token_index(
+        self,
+        index: int,
+        tokens: Sequence[tokenize.TokenInfo],
+        *,
+        ignore: tuple[int, ...] = _PAREN_IGNORE_TOKEN_TYPES,
+    ) -> int | None:
         i = index - 1
         while i >= 0 and tokens[i].type in ignore:
             i -= 1
-        return tokens[i] if i >= 0 else None
+        return i if i >= 0 else None
 
     def _find_next_token(
         self,
