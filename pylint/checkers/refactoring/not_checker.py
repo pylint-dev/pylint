@@ -78,7 +78,7 @@ class NotChecker(checkers.BaseChecker):
                     return
 
             def _operand(node: nodes.NodeNG) -> str:
-                text = node.as_string()
+                text = str(node.as_string())
                 if isinstance(
                     node,
                     (
