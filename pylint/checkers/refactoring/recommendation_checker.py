@@ -253,15 +253,9 @@ class RecommendationChecker(checkers.BaseChecker):
                     # loop, another scope was created, where the same
                     # name for the iterating object was used.
                     continue
-                if value.name == node.target.name and (
-                    (
-                        isinstance(subscript.value, nodes.Name)
-                        and iterating_object.name == subscript.value.name
-                    )
-                    or (
-                        isinstance(subscript.value, nodes.Attribute)
-                        and iterating_object.attrname == subscript.value.attrname
-                    )
+                if (
+                    value.name == node.target.name
+                    and iterating_object.as_string() == subscript.value.as_string()
                 ):
                     self.add_message("consider-using-enumerate", node=node)
                     return
