@@ -137,3 +137,11 @@ class Philosopher:
 
 class AustralianPhilosopher(Philosopher, default_name="Bruce"):
     pass
+
+
+class PositionalOnlySelfContextManager:
+    def __enter__(self, /):
+        return self
+
+    def __exit__(self, /, exc_type, value, tb):
+        pass
