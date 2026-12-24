@@ -1,0 +1,4 @@
+A ``disable=line-too-long`` pragma that follows other text on a comment line now
+only applies to that line, and not to the rest of the block.
+
+Closes #3367
