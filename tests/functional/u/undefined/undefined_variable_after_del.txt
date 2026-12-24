@@ -1,0 +1,5 @@
+undefined-variable:7:10:7:15:deleted_argument:Undefined variable 'value':HIGH
+undefined-variable:15:14:15:18:previously_used_local:Undefined variable 'data':HIGH
+undefined-variable:22:18:22:24:rebind_one:Undefined variable 'second':HIGH
+undefined-variable:27:16:27:21:rebind_from_deleted:Undefined variable 'value':HIGH
+undefined-variable:36:15:36:19:shadowed_local.inner:Undefined variable 'item':HIGH
