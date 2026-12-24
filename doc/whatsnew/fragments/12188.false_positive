@@ -1,4 +1,4 @@
 Fix a false positive for ``used-before-assignment`` when a name is defined in the
 ``except`` handlers and the ``try`` or the ``else`` block always raises or exits.
 
-Refs #9997
+Refs #12188
