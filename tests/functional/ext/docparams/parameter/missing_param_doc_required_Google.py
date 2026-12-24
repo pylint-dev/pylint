@@ -462,3 +462,13 @@ def test_escape_underscore(something: int, raise_: bool = False) -> bool:
         something
     """
     return something and raise_
+
+
+def test_unrecognized_type(param, other):  # [missing-type-doc]
+    """Keep the description even when the type is not recognized.
+
+    Args:
+        param (this is not a type): This is the description.
+        other (int): Another parameter.
+    """
+    print(param, other)
