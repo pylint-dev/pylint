@@ -1366,7 +1366,15 @@ accessed. Python regular expressions are accepted.",
         if not isinstance(node.value, nodes.Call):
             return
 
-        function_node = safe_infer(node.value.func)
+        self._check_none_return_call(node.value, node)
+
+    def _check_none_return_call(self, call: nodes.Call, node: nodes.NodeNG) -> None:
+        """Report a call whose result is always None.
+
+        `node` is the node the message is reported on: the assignment for
+        ``x = f()``, the ``not`` expression for ``not f()``.
+        """
+        function_node = safe_infer(call.func)
         funcs = (nodes.FunctionDef, astroid.UnboundMethod, astroid.BoundMethod)
         if not isinstance(function_node, funcs):
             return
@@ -1386,11 +1394,11 @@ accessed. Python regular expressions are accepted.",
             return
 
         # Handle builtins such as list.sort() or dict.update()
-        if self._is_builtin_no_return(node):
+        if self._is_builtin_no_return(call):
             self.add_message(
                 "assignment-from-no-return",
                 node=node,
-                args=self._assignment_from_no_return_args(node.value),
+                args=self._assignment_from_no_return_args(call),
                 confidence=INFERENCE,
             )
             return
@@ -1405,7 +1413,7 @@ accessed. Python regular expressions are accepted.",
             self.add_message(
                 "assignment-from-no-return",
                 node=node,
-                args=self._assignment_from_no_return_args(node.value),
+                args=self._assignment_from_no_return_args(call),
                 confidence=INFERENCE,
             )
         else:
@@ -1442,8 +1450,8 @@ accessed. Python regular expressions are accepted.",
         )
 
     @staticmethod
-    def _is_builtin_no_return(node: nodes.Assign) -> bool:
-        match node.value:
+    def _is_builtin_no_return(call: nodes.Call) -> bool:
+        match call:
             case nodes.Call(func=nodes.Attribute(expr=expr, attrname=attr)):
                 return (
                     bool(inferred := utils.safe_infer(expr))
@@ -2162,12 +2170,19 @@ accessed. Python regular expressions are accepted.",
                             args=(inferred.pytype().rsplit(".", 1)[-1],),
                         )
 
-    @only_required_for_messages("invalid-unary-operand-type")
+    @only_required_for_messages(
+        "invalid-unary-operand-type",
+        "assignment-from-no-return",
+        "assignment-from-none",
+    )
     def visit_unaryop(self, node: nodes.UnaryOp) -> None:
         """Detect TypeErrors for unary operands."""
         for error in node.type_errors():
             # Let the error customize its output.
             self.add_message("invalid-unary-operand-type", args=str(error), node=node)
+
+        if node.op == "not" and isinstance(node.operand, nodes.Call):
+            self._check_none_return_call(node.operand, node)
 
     @only_required_for_messages("unsupported-binary-operation")
     def visit_binop(self, node: nodes.BinOp) -> None:

@@ -1,0 +1,5 @@
+Extend ``assignment-from-no-return`` and ``assignment-from-none`` to ``not``
+expressions: ``if not f():`` is now reported when ``f`` always returns ``None``,
+as assigning the result of such a call already was.
+
+Refs #10476
