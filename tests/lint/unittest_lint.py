@@ -1402,3 +1402,143 @@ def test_pragma_line_number_is_reset_between_modules(tmp_path: Path) -> None:
     assert [(m.symbol, m.module, m.line) for m in reporter.messages] == [
         ("too-many-lines", "long_module", 1)
     ]
+
+
+@pytest.mark.parametrize(
+    "targets,import_stmt,jobs",
+    [
+        (["project_1", "project_2"], "from package.mod import my_func", 1),
+        (
+            ["project_1/package", "project_2/package"],
+            "from package.mod import my_func",
+            1,
+        ),
+        (
+            ["project_1/package/sub_mod_a.py", "project_2/package/sub_mod_b.py"],
+            "from package.mod import my_func",
+            1,
+        ),
+        (["project_1", "project_2"], "from .mod import my_func", 1),
+        (["project_1", "project_2"], "from package.mod import my_func", 2),
+    ],
+)
+def test_lint_multiple_packages_same_name(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    targets: list[str],
+    import_stmt: str,
+    jobs: int,
+) -> None:
+    """Linting separate projects sharing a package name must not share cached modules.
+
+    Regression test for https://github.com/pylint-dev/pylint/issues/8315
+    """
+    for proj, sub, fn, call in (
+        (
+            "project_1",
+            "sub_mod_a.py",
+            (
+                '"""mod."""\n\n'
+                "def my_func(value: int) -> None:\n"
+                '    """fn."""\n'
+                "    print(value)\n"
+            ),
+            "my_func(value=1)\n",
+        ),
+        (
+            "project_2",
+            "sub_mod_b.py",
+            '"""mod."""\n\ndef my_func() -> None:\n    """fn."""\n',
+            "my_func()\n",
+        ),
+    ):
+        pkg_dir = tmp_path / proj / "package"
+        pkg_dir.mkdir(parents=True)
+        (pkg_dir / "__init__.py").write_text("", encoding="utf-8")
+        (pkg_dir / "mod.py").write_text(fn, encoding="utf-8")
+        (pkg_dir / sub).write_text(
+            f'"""sub."""\n{import_stmt}\n{call}', encoding="utf-8"
+        )
+
+    monkeypatch.chdir(tmp_path)
+    astroid.MANAGER.clear_cache()
+    reporter = testutils.GenericTestReporter()
+    linter = PyLinter()
+    linter.set_reporter(reporter)
+    checkers.initialize(linter)
+    linter.config.persistent = 0
+    linter.config.jobs = jobs
+    linter.disable("all")
+    linter.enable("no-value-for-parameter")
+    linter.enable("too-many-function-args")
+    linter.enable("unexpected-keyword-arg")
+    linter.open()
+    try:
+        linter.check(targets)
+    finally:
+        astroid.MANAGER.clear_cache()
+    assert not reporter.messages
+
+
+def test_lint_multiple_packages_cross_import_and_nested_roots(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Cross-project imports still resolve while nested roots stay isolated."""
+    shared_pkg = tmp_path / "shared" / "common"
+    shared_pkg.mkdir(parents=True)
+    (shared_pkg / "__init__.py").write_text("", encoding="utf-8")
+    (shared_pkg / "helpers.py").write_text(
+        '"""helpers."""\n\ndef helper() -> int:\n    """Return one."""\n    return 1\n',
+        encoding="utf-8",
+    )
+
+    outer_pkg = tmp_path / "repo" / "package"
+    outer_pkg.mkdir(parents=True)
+    (outer_pkg / "__init__.py").write_text("", encoding="utf-8")
+    (outer_pkg / "mod.py").write_text(
+        (
+            '"""outer."""\n\n'
+            "def my_func(value: int) -> None:\n"
+            '    """fn."""\n'
+            "    print(value)\n"
+        ),
+        encoding="utf-8",
+    )
+    (outer_pkg / "use_outer.py").write_text(
+        '"""use outer."""\n'
+        "from common.helpers import helper\n"
+        "from package.mod import my_func\n"
+        "my_func(helper())\n",
+        encoding="utf-8",
+    )
+
+    nested_pkg = tmp_path / "repo" / "sub" / "package"
+    nested_pkg.mkdir(parents=True)
+    (nested_pkg / "__init__.py").write_text("", encoding="utf-8")
+    (nested_pkg / "mod.py").write_text(
+        '"""nested."""\n\ndef my_func() -> None:\n    """fn."""\n',
+        encoding="utf-8",
+    )
+    (nested_pkg / "use_nested.py").write_text(
+        '"""use nested."""\nfrom package.mod import my_func\nmy_func()\n',
+        encoding="utf-8",
+    )
+
+    monkeypatch.chdir(tmp_path)
+    astroid.MANAGER.clear_cache()
+    reporter = testutils.GenericTestReporter()
+    linter = PyLinter()
+    linter.set_reporter(reporter)
+    checkers.initialize(linter)
+    linter.config.persistent = 0
+    linter.disable("all")
+    linter.enable("import-error")
+    linter.enable("no-value-for-parameter")
+    linter.enable("too-many-function-args")
+    linter.enable("unexpected-keyword-arg")
+    linter.open()
+    try:
+        linter.check(["shared", "repo", "repo/sub"])
+    finally:
+        astroid.MANAGER.clear_cache()
+    assert not reporter.messages

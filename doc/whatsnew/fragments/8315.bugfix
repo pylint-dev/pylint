@@ -1,0 +1,3 @@
+Fix astroid cache collisions when linting multiple package roots that contain packages with the same name.
+
+Closes #8315
