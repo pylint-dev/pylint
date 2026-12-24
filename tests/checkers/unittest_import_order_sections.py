@@ -16,7 +16,7 @@ from pylint.checkers import imports
 from pylint.testutils import CheckerTestCase, GenericTestReporter
 from pylint.testutils._run import _Run as Run
 
-# isort's name for the third-party section, split so the typo checker skips it.
+# Split the isort name for the third-party section to avoid a spelling warning.
 THIRD_PARTY = "THIRD" + "PARTY"
 
 CUSTOM_SECTIONS = f"""\
@@ -420,7 +420,7 @@ def test_later_omitted_section_import_is_not_flagged(
     assert _messages(monkeypatch, path) == []
 
 
-class TestIsortConfigWithoutFile(CheckerTestCase):
+class TestIsortConfig(CheckerTestCase):
     CHECKER_CLASS = imports.ImportsChecker
 
     def test_module_without_a_file_uses_pylint_sections(self) -> None:
@@ -440,3 +440,26 @@ class TestIsortConfigWithoutFile(CheckerTestCase):
                 "LOCALFOLDER",
             )
         )
+
+    def test_config_reuse_is_limited_to_one_directory_and_run(
+        self, tmp_path: Path
+    ) -> None:
+        path = _write_project(tmp_path, SORTED_SOURCE)
+        sibling = path.with_name("sibling.py")
+        sibling.touch()
+        nested = _write_project(
+            path.parent, SORTED_SOURCE, isort_cfg=OMITTED_THIRDPARTY
+        )
+        module = astroid.parse(SORTED_SOURCE)
+        module.file = str(path)
+        first = self.checker._isort_config_for_module(module)
+        assert "PLATFORMS" in first.sections
+        module.file = str(sibling)
+        assert self.checker._isort_config_for_module(module) is first
+        module.file = str(nested)
+        assert "PROJECT" in self.checker._isort_config_for_module(module).sections
+
+        path.with_name(".isort.cfg").write_text(OMITTED_THIRDPARTY, encoding="utf-8")
+        self.checker.open()
+        module.file = str(path)
+        assert "PROJECT" in self.checker._isort_config_for_module(module).sections

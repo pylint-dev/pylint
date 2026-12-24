@@ -341,8 +341,8 @@ DEFAULT_PREFERRED_MODULES = ()
 ISORT_MESSAGES = frozenset(
     ("wrong-import-order", "ungrouped-imports", "wrong-import-position")
 )
-# isort's built-in order. A project config that adds a section, such as
-# PLATFORMS, is handled separately so subpackages can sort apart.
+# Default section order in isort. A custom section such as PLATFORMS
+# can place imports from the same package in different groups.
 _DEFAULT_ISORT_SECTIONS = (
     "FUTURE",
     "STDLIB",
@@ -513,6 +513,7 @@ class ImportsChecker(DeprecatedMixin, BaseChecker):
         self.import_graph = defaultdict(set)
         self._module_pkg = {}  # mapping of modules to the pkg they belong in
         self._current_module_package = False
+        self._isort_configs: dict[str, isort.Config] = {}
         self._ignored_modules: Sequence[str] = self.linter.config.ignored_modules
         # Build a mapping {'module': 'preferred-module'}
         self.preferred_modules = dict(
@@ -521,7 +522,6 @@ class ImportsChecker(DeprecatedMixin, BaseChecker):
             if ":" in module
         )
         self._allow_any_import_level = set(self.linter.config.allow_any_import_level)
-        self._allow_reexport_package = self.linter.config.allow_reexport_from_package
 
     def _import_graph_without_ignored_edges(self) -> defaultdict[str, set[str]]:
         filtered_graph = copy.deepcopy(self.import_graph)
@@ -638,6 +638,8 @@ class ImportsChecker(DeprecatedMixin, BaseChecker):
 
     def isort_leave_module(self, node: nodes.Module) -> None:
         """Check import order, using custom isort sections when configured."""
+        if len(self._imports_stack) < 2:
+            return
         config = self._isort_config_for_module(node)
         if tuple(config.sections) != _DEFAULT_ISORT_SECTIONS:
             for block in self._custom_import_blocks(node):
@@ -682,7 +684,7 @@ class ImportsChecker(DeprecatedMixin, BaseChecker):
     def _isort_skip_lines(module_node: nodes.Module) -> set[int]:
         """Find skip directives in comments, including on multiline imports."""
         with module_node.stream() as stream:
-            # Avoid tokenizing the module again unless it has an isort directive.
+            # Only read the tokens again if the module contains an isort directive.
             if b"isort:" not in stream.read():
                 return set()
             stream.seek(0)
@@ -1032,12 +1034,19 @@ class ImportsChecker(DeprecatedMixin, BaseChecker):
         options. A config that adds a section is read from the module's
         directory, and those Pylint options are added on top.
         """
-        import isort  # pylint: disable=import-outside-toplevel
-
         module_file = module_node.file
         if not module_file or not os.path.isfile(module_file):
             return self._isort_config
         settings_path = os.path.dirname(module_file)
+        if settings_path not in self._isort_configs:
+            self._isort_configs[settings_path] = self._isort_config_for_directory(
+                settings_path
+            )
+        return self._isort_configs[settings_path]
+
+    def _isort_config_for_directory(self, settings_path: str) -> isort.Config:
+        import isort  # pylint: disable=import-outside-toplevel
+
         discovered = isort.Config(settings_path=settings_path)
         if tuple(discovered.sections) == _DEFAULT_ISORT_SECTIONS:
             return self._isort_config
@@ -1440,7 +1449,7 @@ class ImportsChecker(DeprecatedMixin, BaseChecker):
                 continue
 
             if len(splitted_packages) == 1 and (
-                self._allow_reexport_package is False
+                self.linter.config.allow_reexport_from_package is False
                 or self._current_module_package is False
             ):
                 self.add_message("useless-import-alias", node=node, confidence=HIGH)
