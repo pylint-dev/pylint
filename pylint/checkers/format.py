@@ -754,7 +754,11 @@ class FormatChecker(BaseTokenChecker, BaseRawFileChecker):
         # there, so a ``#`` inside a string before it is not taken for the pragma
         # (#11440). Without one, a pragma written inside a docstring still counts.
         comment_offset = self._first_comment_offset(tokens, line_start, lines, lineno)
-        mobj = OPTION_PO.search(lines, comment_offset or 0)
+        if comment_offset is None or lines[:comment_offset].isspace():
+            # The text in front of the pragma on a line that is only a comment counts
+            # for the line length. The pattern recognizes it from the start of the line.
+            comment_offset = 0
+        mobj = OPTION_PO.search(lines, comment_offset)
         checker_off = False
         if mobj:
             if not self.is_line_length_check_activated(mobj):
