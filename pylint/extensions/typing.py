@@ -277,7 +277,12 @@ class TypingChecker(BaseChecker):
                     and self._py313_plus
                 )
                 or inferred.qname()
-                in {"_collections_abc.Generator", "_collections_abc.AsyncGenerator"}
+                in {
+                    "_collections_abc.Generator",
+                    "_collections_abc.AsyncGenerator",
+                    "collections.abc.Generator",
+                    "collections.abc.AsyncGenerator",
+                }
             )
             and isinstance(node.slice, nodes.Tuple)
             and node.slice.elts
@@ -507,7 +512,8 @@ class TypingChecker(BaseChecker):
         inferred = safe_infer(node)
         if not (
             isinstance(inferred, nodes.ClassDef)
-            and inferred.qname() == "_collections_abc.Callable"
+            and inferred.qname()
+            in {"_collections_abc.Callable", "collections.abc.Callable"}
             and self._broken_callable_location(node)
         ):
             return
