@@ -281,16 +281,6 @@ def _count_boolean_expressions(bool_op: nodes.BoolOp) -> int:
     return nb_bool_expr
 
 
-def _count_methods_in_class(node: nodes.ClassDef) -> int:
-    all_methods = sum(1 for method in node.methods() if not method.name.startswith("_"))
-    # Special methods count towards the number of public methods,
-    # but don't count towards there being too many methods.
-    for method in node.mymethods():
-        if SPECIAL_OBJ.search(method.name) and method.name != "__init__":
-            all_methods += 1
-    return all_methods
-
-
 def _is_property_or_descriptor(node: nodes.NodeNG) -> bool:
     """Check if ``node`` binds a property or a descriptor."""
     if isinstance(node.parent, (nodes.Assign, nodes.AnnAssign)) and (
@@ -311,37 +301,37 @@ def _is_property_or_descriptor(node: nodes.NodeNG) -> bool:
     return True
 
 
-def _count_descriptors_in_class(node: nodes.ClassDef, needed: int) -> int:
-    """Count the public properties and descriptors assigned in a class body.
+def _count_methods_in_class(node: nodes.ClassDef, needed: int) -> int:
+    """Count the public methods of a class, inherited ones included.
 
     ``name = property(func)`` and ``name = Descriptor()`` give the class the
-    same interface as a method decorated with ``@property``. Stops counting at
-    ``needed``.
+    same interface as a method decorated with ``@property``, so they count too.
+    Counting them stops at ``needed``.
     """
-    # A private name is never counted, whichever class binds it.
-    public = [
-        (name, assignments)
-        for klass in (node, *node.ancestors())
-        for name, assignments in klass.locals.items()
-        if not name.startswith("_")
-    ]
-    # The names that ``node.methods()`` gives, already counted as methods.
-    seen = {
-        name
-        for name, assignments in public
-        if isinstance(assignments[0], nodes.FunctionDef)
-    }
-    count = 0
-    for name, assignments in public:
-        if name in seen:
-            continue
-        # The first class that binds a name hides it in the ancestors.
-        seen.add(name)
-        if _is_property_or_descriptor(assignments[-1]):
-            count += 1
-            if count == needed:
-                break
-    return count
+    methods: set[str] = set()
+    # The last binding of each other name, in the first class that binds it.
+    attributes: dict[str, nodes.NodeNG] = {}
+    for klass in (node, *node.ancestors()):
+        for name, bindings in klass.locals.items():
+            if name.startswith("_"):
+                continue
+            if isinstance(bindings[0], nodes.FunctionDef):
+                methods.add(name)
+            else:
+                attributes.setdefault(name, bindings[-1])
+    all_methods = len(methods)
+    # Special methods count towards the number of public methods,
+    # but don't count towards there being too many methods.
+    for method in node.mymethods():
+        if SPECIAL_OBJ.search(method.name) and method.name != "__init__":
+            all_methods += 1
+    for name, binding in attributes.items():
+        # Inferring the attributes is costly, so stop as soon as possible.
+        if all_methods >= needed:
+            break
+        if name not in methods and _is_property_or_descriptor(binding):
+            all_methods += 1
+    return all_methods
 
 
 def _get_parents_iter(
@@ -624,12 +614,9 @@ class MisdesignChecker(BaseChecker):
         # Does the class contain more than n public methods ?
         # This checks all the methods defined by ancestors and
         # by the current class.
-        all_methods = _count_methods_in_class(node)
-        if all_methods < self.linter.config.min_public_methods:
-            # Inferring the class attributes is costly, so only do it here.
-            all_methods += _count_descriptors_in_class(
-                node, self.linter.config.min_public_methods - all_methods
-            )
+        all_methods = _count_methods_in_class(
+            node, self.linter.config.min_public_methods
+        )
         if all_methods < self.linter.config.min_public_methods:
             self.add_message(
                 "too-few-public-methods",

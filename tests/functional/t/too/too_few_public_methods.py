@@ -132,3 +132,13 @@ class PropertyDefinedAfterData:
     @property
     def first(self):  # pylint: disable=function-redefined
         return self
+
+
+class MethodsAndData:
+    first = None
+
+    def second(self):
+        return self
+
+    def third(self):
+        return self
