@@ -1,0 +1,5 @@
+Fixed a false negative where ``too-many-function-args`` was not emitted when calling a
+``collections.namedtuple`` or ``typing.NamedTuple`` class with more positional arguments
+than defined fields.
+
+Refs #1925
