@@ -289,6 +289,11 @@ class GithubReporter(TextReporter):
             self_dict[key] = self_dict[key] or ""
 
         self_dict["category"] = self.category_map.get(msg.C) or "error"
+        # A workflow command ends with its line, see ``escapeData`` in
+        # https://github.com/actions/toolkit/blob/main/packages/core/src/command.ts
+        self_dict["msg"] = (
+            msg.msg.replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A")
+        )
         self.writeln(self._fixed_template.format(**self_dict))
 
 
