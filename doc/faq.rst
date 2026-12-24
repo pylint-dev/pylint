@@ -131,6 +131,8 @@ Where is the persistent data stored to compare between successive runs?
 Analysis data are stored as a pickle file in a directory which is
 localized using the following rules:
 
+* value of the ``cache-dir`` option if set (``[tool.pylint.main] cache-dir`` in
+  ``pyproject.toml``, or ``cache-dir`` in a ``pylintrc``/``setup.cfg``)
 * value of the PYLINTHOME environment variable if set
 * "pylint" subdirectory of the user's XDG_CACHE_HOME if the environment variable is set, otherwise
     - Linux: "~/.cache/pylint"
