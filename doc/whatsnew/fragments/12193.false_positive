@@ -1,3 +1,3 @@
 Fix a false positive for ``cell-var-from-loop`` when the variable is used in an annotation of a function defined in the loop. Before Python 3.14, or with ``from __future__ import annotations``, annotations do not close over the loop variable.
 
-Refs #9997
+Refs #12193
