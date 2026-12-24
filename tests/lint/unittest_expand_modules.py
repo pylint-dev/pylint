@@ -42,9 +42,9 @@ def test_expand_modules_with_shadowed_namespace_package(
     subpackage.mkdir(parents=True)
     (subpackage / "__init__.py").touch()
     (subpackage / "module.py").touch()
-    # is_namespace() from astroid reports "not a namespace package" as soon as one
-    # portion of the package is in site-packages or in the standard library. Fake it
-    # instead of writing into the site-packages of the test environment.
+    # Before astroid 4.4.0, is_namespace() reported "not a namespace package" as soon as
+    # one portion of the package was in site-packages. Fake it instead of writing into
+    # the site-packages of the test environment.
     shadowing_site_packages = tmp_path / "site-packages"
     (shadowing_site_packages / namespace).mkdir(parents=True)
     monkeypatch.syspath_prepend(str(project))
