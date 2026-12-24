@@ -940,6 +940,10 @@
     "mails": ["sandro.tosi@gmail.com", "sandrotosi@users.noreply.github.com"],
     "name": "Sandro Tosi"
   },
+  "sbonazzo@redhat.com": {
+    "mails": ["sbonazzo@redhat.com"],
+    "name": "Sandro Bonazzola"
+  },
   "sergeykosarchuk@gmail.com": {
     "mails": ["sergeykosarchuk@gmail.com"],
     "name": "Kosarchuk Sergey"
