@@ -21,3 +21,11 @@ type OtherAlias[T: Y] = T | None
 # https://github.com/pylint-dev/pylint/issues/9884
 def func[T: Y](x: T) -> None:  # [redefined-outer-name]  FALSE POSITIVE
     ...
+
+
+# https://github.com/pylint-dev/pylint/issues/11115
+class Container[T: Later]:
+    value: T
+
+class Later:
+    pass
