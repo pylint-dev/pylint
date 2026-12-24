@@ -1,0 +1,3 @@
+Fix a false positive for ``used-before-assignment`` when a name is used in a class body after a bare annotation of the same name, as in a dataclass field named like a module. The annotation does not bind the name, so the module-level name is used.
+
+Closes #6748

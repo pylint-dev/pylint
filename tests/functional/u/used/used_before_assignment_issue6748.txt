@@ -1,0 +1,2 @@
+used-before-assignment:38:12:38:19:NoOuterBinding:Using variable 'missing' before assignment:HIGH
+used-before-assignment:53:12:53:25:BoundAfterClass:Using variable 'DEFINED_LATER' before assignment:HIGH

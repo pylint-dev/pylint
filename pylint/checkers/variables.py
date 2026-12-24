@@ -2315,6 +2315,12 @@ class VariablesChecker(BaseChecker):
         elif not self._is_builtin(node.name) and self._is_only_type_assignment(
             node, defstmt
         ):
+            if isinstance(defframe, nodes.ClassDef) and _has_outer_binding(
+                node.name, defframe, defframe
+            ):
+                # A bare annotation in a class body does not bind the name,
+                # so the lookup falls back to the module-level binding.
+                return (VariableVisitConsumerAction.CONTINUE, None)
             if node.scope().locals.get(node.name):
                 self.add_message(
                     "used-before-assignment", args=node.name, node=node, confidence=HIGH
