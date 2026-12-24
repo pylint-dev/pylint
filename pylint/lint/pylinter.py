@@ -21,7 +21,6 @@ from re import Pattern
 from types import ModuleType
 from typing import Any, Protocol
 
-import astroid
 import astroid.builder
 import astroid.modutils
 from astroid import nodes

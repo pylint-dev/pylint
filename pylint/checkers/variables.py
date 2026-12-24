@@ -16,7 +16,6 @@ from enum import Enum
 from functools import cached_property
 from typing import TYPE_CHECKING
 
-import astroid
 import astroid.exceptions
 import astroid.modutils
 from astroid import bases, extract_node, nodes, objects, util

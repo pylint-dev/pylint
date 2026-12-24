@@ -1,0 +1,6 @@
+implicit-reimport:4:0:4:14::Import 'logging' is superfluous, 'logging.config' already binds it:HIGH
+implicit-reimport:9:0:9:10::Import 'xml' is superfluous, 'xml.dom' already binds it:HIGH
+implicit-reimport:14:0:14:25::Import 'email' is superfluous, 'email.utils' already binds it:HIGH
+implicit-reimport:18:0:18:11::Import 'http' is superfluous, 'http.client' already binds it:HIGH
+implicit-reimport:20:0:20:14::Import 'sqlite3' is superfluous, 'sqlite3.dbapi2' already binds it:HIGH
+implicit-reimport:37:4:37:17:function:Import 'urllib' is superfluous, 'urllib.parse' already binds it:HIGH
