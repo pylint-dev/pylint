@@ -104,6 +104,37 @@ def _wildcard_import_binds(stmt: nodes.ImportFrom, name: str) -> bool:
         return False
 
 
+def _is_submodule_bound_by_wildcard_import(node: nodes.Name) -> bool:
+    """Check if the name is a submodule that a previous wildcard import binds.
+
+    If ``pkg/__init__.py`` imports from ``pkg.sub``, then ``from pkg import *`` also
+    binds ``sub``. Only imports that always run count, not lazy ones or ones in a block.
+    """
+    if node.name.startswith("_"):
+        return False
+    for stmt in node.root().body:
+        if (
+            not isinstance(stmt, nodes.ImportFrom)
+            or stmt.names[0][0] != "*"
+            or not _is_before(stmt, node)
+        ):
+            continue
+        try:
+            package = stmt.do_import_module()
+        except astroid.AstroidBuildingError:
+            continue
+        if "__all__" not in package.locals and any(
+            isinstance(imported, nodes.ImportFrom)
+            and not imported.is_lazy
+            and f"{utils.get_import_name(imported, imported.modname)}.".startswith(
+                f"{package.name}.{node.name}."
+            )
+            for imported in package.body
+        ):
+            return True
+    return False
+
+
 def _get_unpacking_extra_info(node: nodes.Assign, inferred: InferenceResult) -> str:
     """Return extra information to add to the message for unpacking-non-sequence
     and unbalanced-tuple/dict-unpacking errors.
@@ -2059,7 +2090,9 @@ class VariablesChecker(BaseChecker):
                     if isinstance(i, nodes.FunctionDef)
                 )
             )
-        ) and not utils.node_ignores_exception(node, NameError):
+            or utils.node_ignores_exception(node, NameError)
+            or _is_submodule_bound_by_wildcard_import(node)
+        ):
             self.add_message("undefined-variable", args=node.name, node=node)
 
     def _should_node_be_skipped(
@@ -3773,6 +3806,7 @@ class VariablesChecker(BaseChecker):
                     name in nodes.Module.scope_attrs
                     or utils.is_builtin(name)
                     or name in self.linter.config.additional_builtins
+                    or _is_submodule_bound_by_wildcard_import(name_node)
                 )
             ):
                 undefined.add(name)

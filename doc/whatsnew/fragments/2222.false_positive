@@ -1,0 +1,3 @@
+Fix a false positive for ``undefined-variable`` when ``from package import *`` binds a submodule, because the ``__init__.py`` of the package imports from it, as in ``from .submodule import *``.
+
+Closes #2222
