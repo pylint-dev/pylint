@@ -3312,9 +3312,21 @@ class VariablesChecker(BaseChecker):
 
         node_scope = node.frame()
 
-        # If node appears in a default argument expression,
-        # look at the next enclosing frame instead
-        if utils.is_default_argument(node, node_scope):
+        in_annotation = isinstance(
+            node_scope, nodes.FunctionDef
+        ) and utils.is_node_in_type_annotation_context(node)
+        if in_annotation and (
+            utils.is_postponed_evaluation_enabled(node)
+            or self._is_variable_annotation_in_function(node)
+        ):
+            # This annotation is never evaluated
+            return
+
+        # If node is evaluated when the function is defined, look at the next
+        # enclosing frame instead. Since Python 3.14 annotations are lazy.
+        if utils.is_default_argument(node, node_scope) or (
+            in_annotation and not self._py314_plus
+        ):
             node_scope = node_scope.parent.frame()
 
         # Check if node is a cell var
