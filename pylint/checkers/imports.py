@@ -1154,8 +1154,9 @@ class ImportsChecker(DeprecatedMixin, BaseChecker):
             return True
         if not imported_module.file or not current_module.file:
             return True
-        return os.path.realpath(imported_module.file) == os.path.realpath(
-            current_module.file
+        return bool(
+            os.path.realpath(imported_module.file)
+            == os.path.realpath(current_module.file)
         )
 
     def _add_imported_module(
