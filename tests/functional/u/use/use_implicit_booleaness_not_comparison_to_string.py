@@ -96,3 +96,13 @@ def test_not_in_boolean_context():
     filter(lambda x: x, [X != ""])  # [use-implicit-booleaness-not-comparison-to-string]
 
     return X != ""  # [use-implicit-booleaness-not-comparison-to-string]
+
+
+def test_grouped_operands(a, b):
+    """Preserve grouping around low-precedence operands."""
+    # pylint: disable=pointless-statement
+    if (a or b) == "":  # [use-implicit-booleaness-not-comparison-to-string]
+        pass
+    if (a or b) != "" and b:  # [use-implicit-booleaness-not-comparison-to-string]
+        pass
+    _ = (a or b) != ""  # [use-implicit-booleaness-not-comparison-to-string]

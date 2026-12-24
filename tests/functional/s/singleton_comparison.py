@@ -20,3 +20,23 @@ assert x != False  # [singleton-comparison]
 if x == True:  # [singleton-comparison]
     pass
 z = bool(x == True)  # [singleton-comparison]
+y = 1
+if (x or y) == None:  # [singleton-comparison]
+    pass
+if (x or y) == False:  # [singleton-comparison]
+    pass
+if (x or y) != True:  # [singleton-comparison]
+    pass
+if None == (x or y):  # [singleton-comparison]
+    pass
+if (x < y) == None:  # [singleton-comparison]
+    pass
+if (x or y) == True:  # [singleton-comparison]
+    pass
+w = (x or y) == True  # [singleton-comparison]
+
+
+def check_walrus(func):
+    if (val := func()) == None:  # [singleton-comparison]
+        return val
+    return None
