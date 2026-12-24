@@ -19,6 +19,7 @@ from pylint.constants import IS_PYPY
 from pylint.reporters.json_reporter import JSONMessage
 from pylint.testutils._primer import PackageToLint
 from pylint.testutils._primer.comparator import PackageDiff, iter_common_keys
+from pylint.testutils._primer.package_to_lint import PRIMER_DIRECTORY_PATH
 from pylint.testutils._primer.primer import Primer
 from pylint.testutils._primer.primer_compare_command import CompareCommand
 from pylint.testutils._primer.primer_run_command import RunCommand
@@ -121,6 +122,12 @@ def test_run_batches(
     assert json.loads(output.read_text(encoding="utf-8")) == {
         name: {"commit": "abc123", "messages": []} for name in expected_packages
     }
+
+
+def test_output_of_main_is_next_to_the_clones(tmp_path: Path) -> None:
+    config = argparse.Namespace(type="main", batches=None, batchIdx=None)
+    output_path = RunCommand(tmp_path, {}, config).output_path
+    assert output_path.parent == PRIMER_DIRECTORY_PATH.resolve()
 
 
 def test_truncated_compare_stops_iterating_packages() -> None:

@@ -109,6 +109,31 @@ pytest --cov=pylint --cov-branch --cov-report=term-missing tests/test_functional
 Each new or changed line in the diff should be absent from the `Missing` column, and no
 branch involving it should be listed as partial.
 
+## Running the primer
+
+The primer runs pylint on big open source projects. Cloning them takes gigabytes, so git
+worktrees share the clones.
+
+**Rule: launch the primer with `python -m tests.primer`, from the root of the worktree
+you want to test.**
+
+```shell
+python -m tests.primer prepare --clone
+python -m tests.primer run --type=pr
+```
+
+- Do not use `python tests/primer/__main__.py`: it tests the pylint that is installed,
+  which may come from another worktree.
+- Your worktree must include the latest minor release, so rebase it if it is older. The
+  commits of the clones only change with these releases.
+- The clones and the output of `main` are in `tests/.pylint_primer_tests` in the main
+  checkout, for all the worktrees. Never edit or delete them. The output of
+  `run --type=pr` is in the same directory of your own worktree.
+
+To see the effect of a change, give the output of `main` and yours to `compare`. Only
+launch `run --type=main` if the output of `main` is missing or if `main` changed since,
+and always from a checkout of `main`.
+
 ## AST-based checking
 
 Pylint is an AST-based linter built on [astroid](https://github.com/pylint-dev/astroid).
