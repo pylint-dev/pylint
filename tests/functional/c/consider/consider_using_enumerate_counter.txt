@@ -1,0 +1,4 @@
+consider-using-enumerate:11:4:13:22:increment_first:Consider using enumerate instead of incrementing a counter:HIGH
+consider-using-enumerate:18:4:20:18:increment_last:Consider using enumerate instead of incrementing a counter:HIGH
+consider-using-enumerate:27:4:29:22:counter_read_before_initialization:Consider using enumerate instead of incrementing a counter:HIGH
+consider-using-enumerate:34:4:36:22:in_async_function:Consider using enumerate instead of incrementing a counter:HIGH

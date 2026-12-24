@@ -14,13 +14,27 @@ from pylint.interfaces import HIGH, INFERENCE
 
 class RecommendationChecker(checkers.BaseChecker):
     name = "refactoring"
+    # A loop using any of these nodes is not a simple counting loop.
+    _COUNTER_LOOP_FORBIDDEN_NODES = (
+        nodes.Break,
+        nodes.Continue,
+        nodes.For,
+        nodes.If,
+        nodes.IfExp,
+        nodes.Match,
+        nodes.Raise,
+        nodes.Return,
+        nodes.Try,
+        nodes.TryStar,
+        nodes.While,
+    )
     msgs = {
         "C0200": (
-            "Consider using enumerate instead of iterating with range and len",
+            "Consider using enumerate instead of %s",
             "consider-using-enumerate",
-            "Emitted when code that iterates with range and len is "
-            "encountered. Such code can be simplified by using the "
-            "enumerate builtin.",
+            "Emitted when code that iterates with range and len, or that "
+            "increments a counter by hand on each iteration, is encountered. "
+            "Such code can be simplified by using the enumerate builtin.",
         ),
         "C0201": (
             "Consider iterating the dictionary directly instead of calling .keys()",
@@ -183,6 +197,7 @@ class RecommendationChecker(checkers.BaseChecker):
     )
     def visit_for(self, node: nodes.For) -> None:
         self._check_consider_using_enumerate(node)
+        self._check_consider_using_enumerate_counter(node)
         self._check_consider_using_dict_items(node)
         self._check_use_sequence_for_iteration(node)
 
@@ -263,8 +278,94 @@ class RecommendationChecker(checkers.BaseChecker):
                         and iterating_object.attrname == subscript.value.attrname
                     )
                 ):
-                    self.add_message("consider-using-enumerate", node=node)
+                    self.add_message(
+                        "consider-using-enumerate",
+                        node=node,
+                        args=("iterating with range and len",),
+                    )
                     return
+
+    def _check_consider_using_enumerate_counter(self, node: nodes.For) -> None:
+        """Emit a convention when a counter is incremented by hand in a loop.
+
+        Only the strict form agreed on in #8430 is checked:
+
+        * a local variable is set to an integer right before the loop,
+        * it is incremented by 1 by the first or the last statement of the loop,
+        * the loop has no condition, control flow statement or inner loop, and is
+          not itself inside a loop.
+
+        The counter must not be used anywhere else after its initialization
+        (including after the loop and in nested scopes), so that replacing it
+        with ``enumerate()`` keeps the same behavior.
+        """
+        frame = node.frame()
+        if not isinstance(frame, nodes.FunctionDef) or node.orelse:
+            return
+        # The counter is set to an integer right before the loop.
+        match node.previous_sibling():
+            case nodes.Assign(
+                targets=[nodes.AssignName(name=counter_name) as init_target],
+                value=nodes.Const(value=int() as start),
+            ) as init if not isinstance(start, bool):
+                pass
+            case _:
+                return
+        # It is incremented by one as the first or last statement of the loop.
+        for increment in (node.body[0], node.body[-1]):
+            match increment:
+                case nodes.AugAssign(
+                    op="+=",
+                    target=nodes.AssignName(name=name),
+                    value=nodes.Const(value=1 as step),
+                ) if name == counter_name and not isinstance(step, bool):
+                    break
+        else:
+            return
+        # The loop is a simple one, not nested in another loop.
+        if any(
+            any(statement.nodes_of_class(self._COUNTER_LOOP_FORBIDDEN_NODES))
+            for statement in node.body
+        ) or any(
+            isinstance(ancestor, (nodes.For, nodes.While))
+            for ancestor in node.node_ancestors()
+            if ancestor.frame() is frame
+        ):
+            return
+        # The counter is a local variable, only read inside the loop after
+        # being set.
+        if any(
+            counter_name in declaration.names
+            for declaration in frame.nodes_of_class((nodes.Global, nodes.Nonlocal))
+        ):
+            return
+        is_read_in_loop = False
+        for name_node in frame.nodes_of_class(
+            (nodes.Name, nodes.AssignName, nodes.DelName)
+        ):
+            if name_node.name != counter_name or name_node in {
+                init_target,
+                increment.target,
+            }:
+                continue
+            if name_node.scope() is not frame:
+                return
+            if name_node.lineno < init.lineno:
+                continue
+            if not (
+                isinstance(name_node, nodes.Name)
+                and any(statement.parent_of(name_node) for statement in node.body)
+            ):
+                return
+            is_read_in_loop = True
+        if not is_read_in_loop:
+            return
+        self.add_message(
+            "consider-using-enumerate",
+            node=node,
+            args=("incrementing a counter",),
+            confidence=HIGH,
+        )
 
     def _check_consider_using_dict_items(self, node: nodes.For) -> None:
         """Add message when accessing dict values by index lookup."""

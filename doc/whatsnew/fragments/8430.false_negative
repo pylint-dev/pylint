@@ -1,0 +1,5 @@
+``consider-using-enumerate`` is now also emitted for a counter set to an integer
+right before a ``for`` loop and incremented by 1 at the start or the end of each
+iteration, when the loop is simple enough to use ``enumerate()`` instead.
+
+Closes #8430
