@@ -1,0 +1,3 @@
+Fix the Pyreverse class diagram example and show how to limit ancestor and association depth.
+
+Fixes part of #9052
