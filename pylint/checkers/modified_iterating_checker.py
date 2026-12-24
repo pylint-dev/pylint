@@ -4,12 +4,14 @@
 
 from __future__ import annotations
 
+from itertools import takewhile
 from typing import TYPE_CHECKING
 
 from astroid import nodes
 
 from pylint import checkers, interfaces
 from pylint.checkers import utils
+from pylint.checkers.base.basic_error_checker import _get_break_loop_node
 
 if TYPE_CHECKING:
     from pylint.lint import PyLinter
@@ -89,13 +91,32 @@ class ModifiedIterationChecker(checkers.BaseChecker):
             msg_id = "modified-iterating-dict"
         elif self._modified_iterating_set_cond(node, iter_obj):
             msg_id = "modified-iterating-set"
-        if msg_id:
+        if msg_id and not self._loop_ends_right_after(node, iter_obj.parent):
             self.add_message(
                 msg_id,
                 node=node,
                 args=(iter_obj.repr_name(),),
                 confidence=interfaces.INFERENCE,
             )
+
+    @staticmethod
+    def _loop_ends_right_after(node: nodes.NodeNG, loop: nodes.For) -> bool:
+        """Check if the block of ``node`` always leaves ``loop`` once ``node`` ran."""
+        # A 'try' or a 'with' can catch an exception, a function returns to the loop.
+        blocks = takewhile(lambda parent: parent is not loop, node.node_ancestors())
+        if not all(isinstance(b, (nodes.If, nodes.For, nodes.While)) for b in blocks):
+            return False
+        sibling = node.next_sibling()
+        while sibling is not None:
+            match sibling:
+                case nodes.Return() | nodes.Raise():
+                    return True
+                case nodes.Break():
+                    return _get_break_loop_node(sibling) is loop
+            if any(sibling.nodes_of_class((nodes.Break, nodes.Continue))):
+                return False
+            sibling = sibling.next_sibling()
+        return False
 
     @staticmethod
     def _is_node_expr_that_calls_attribute_name(node: nodes.NodeNG) -> bool:

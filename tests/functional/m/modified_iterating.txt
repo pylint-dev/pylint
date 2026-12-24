@@ -19,3 +19,9 @@ modified-iterating-list:86:16:86:35::Iterated list 'item_list' is being modified
 modified-iterating-dict:112:8:112:28:update_existing_key:Iterated dict 'MY_DICT' is being modified inside for loop body, iterate through a copy of it instead.:INFERENCE
 modified-iterating-list:124:12:124:19:MyClass.my_method:Iterated list 'attribute' is being modified inside for loop body, consider iterating through a copy of it instead.:INFERENCE
 modified-iterating-dict:142:8:142:15:my_call:Iterated dict '' is being modified inside for loop body, iterate through a copy of it instead.:INFERENCE
+modified-iterating-list:195:16:195:37:stay_in_the_loop_after_the_change:Iterated list 'my_list' is being modified inside for loop body, consider iterating through a copy of it instead.:INFERENCE
+modified-iterating-list:198:8:198:29:stay_in_the_loop_after_the_change:Iterated list 'my_list' is being modified inside for loop body, consider iterating through a copy of it instead.:INFERENCE
+modified-iterating-list:204:12:204:34:stay_in_the_loop_after_the_change:Iterated list 'my_list' is being modified inside for loop body, consider iterating through a copy of it instead.:INFERENCE
+modified-iterating-list:209:8:209:29:stay_in_the_loop_after_the_change:Iterated list 'my_list' is being modified inside for loop body, consider iterating through a copy of it instead.:INFERENCE
+modified-iterating-list:219:12:219:33:exit_that_does_not_reach_the_loop:Iterated list 'my_list' is being modified inside for loop body, consider iterating through a copy of it instead.:INFERENCE
+modified-iterating-list:226:12:226:33:exit_that_does_not_reach_the_loop.remove:Iterated list 'my_list' is being modified inside for loop body, consider iterating through a copy of it instead.:INFERENCE
