@@ -178,6 +178,14 @@ def _has_outer_binding(
     return _is_bound_before_class(class_node, lookup_scope, bindings)
 
 
+def _is_builtin_until_defined(name: str, defstmt: nodes.NodeNG) -> bool:
+    """Return True if ``defstmt`` shadows the builtin ``name`` in the module."""
+    scope = defstmt.parent.scope()
+    return isinstance(scope, nodes.Module) and bool(
+        name in scope.scope_attrs or astroid.builtin_lookup(name)[1]
+    )
+
+
 def _detect_global_scope(
     node: nodes.Name,
     frame: nodes.LocalsDictNodeNG,
@@ -2588,6 +2596,8 @@ class VariablesChecker(BaseChecker):
         base_scope_type: str,
         is_recursive_klass: bool,
     ) -> tuple[bool, bool, bool]:
+        if _is_builtin_until_defined(node.name, defstmt):
+            return False, False, False
         maybe_before_assign = True
         annotation_return = False
         use_outer_definition = False
@@ -2596,15 +2606,7 @@ class VariablesChecker(BaseChecker):
             defframe = frame
         if frame is not defframe:
             maybe_before_assign = _detect_global_scope(node, frame, defframe)
-        elif defframe.parent is None:
-            # we are at the module level, check the name is not
-            # defined in builtins
-            if (
-                node.name in defframe.scope_attrs
-                or astroid.builtin_lookup(node.name)[1]
-            ):
-                maybe_before_assign = False
-        else:
+        elif defframe.parent:
             # we are in a local scope, check the name is not
             # defined in global or builtin scope
             # skip this lookup if name is assigned later in function scope/lambda
