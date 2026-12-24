@@ -467,6 +467,14 @@ class BasicChecker(_BasicChecker):
                 self._check_dangerous_default(child.value, child)
 
     def _check_reassigned_before_use(self, node: nodes.ClassDef) -> None:
+        # Most classes assign each name once: don't look for uses in those.
+        names = [
+            target.name
+            for statement in node.body
+            for target in self._get_assigned_names(statement)
+        ]
+        if len(set(names)) == len(names):
+            return
         dummy_variables_rgx = self.linter.config.dummy_variables_rgx
         unused: dict[str, nodes.AssignName] = {}
         for statement in node.body:
