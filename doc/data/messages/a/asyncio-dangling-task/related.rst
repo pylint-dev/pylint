@@ -1,0 +1,2 @@
+- `asyncio.create_task documentation <https://docs.python.org/3/library/asyncio-task.html#asyncio.create_task>`_
+- `The Heisenbug lurking in your async code <https://textual.textualize.io/blog/2023/02/11/the-heisenbug-lurking-in-your-async-code/>`_
