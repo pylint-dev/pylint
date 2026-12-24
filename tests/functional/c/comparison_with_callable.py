@@ -86,3 +86,33 @@ def compare_unbound_methods(obj):
     # bare callable here: this is a legitimate identity check.
     init = getattr(obj, "__init__", None)
     return init != object.__init__
+
+
+class ClassMethodProperty:  # pylint: disable=too-few-public-methods
+    @classmethod
+    @property
+    def graph_type(cls):
+        return 1
+
+    @classmethod
+    def check(cls):
+        return cls.graph_type == 1
+
+
+class MetaProperty(type):
+    @property
+    def class_prop(cls):
+        return 1
+
+
+class WithMetaProperty(metaclass=MetaProperty):  # pylint: disable=too-few-public-methods
+    @property
+    def class_prop(self):
+        return self.__class__.class_prop
+
+
+if WithMetaProperty.class_prop == 1:
+    pass
+
+if WithMetaProperty().class_prop == 1:
+    pass
