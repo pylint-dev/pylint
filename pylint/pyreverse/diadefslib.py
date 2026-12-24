@@ -173,16 +173,22 @@ class DiaDefGenerator:
     def extract_classes(
         self, klass_node: nodes.ClassDef, anc_level: int, association_level: int
     ) -> None:
-        """Extract recursively classes related to klass_node."""
-        if self.classdiagram.has_node(klass_node) or not self.show_node(klass_node):
-            return
-        self.add_class(klass_node)
+        """Extract classes related to klass_node."""
+        stack: list[tuple[nodes.ClassDef, int, int]] = [
+            (klass_node, anc_level, association_level)
+        ]
+        while stack:
+            current, cur_anc_level, cur_association_level = stack.pop()
+            if self.classdiagram.has_node(current) or not self.show_node(current):
+                continue
+            self.add_class(current)
 
-        for ancestor in self.get_ancestors(klass_node, anc_level):
-            self.extract_classes(ancestor, anc_level - 1, association_level)
-
-        for node in self.get_associated(klass_node, association_level):
-            self.extract_classes(node, anc_level, association_level - 1)
+            associated = list(self.get_associated(current, cur_association_level))
+            ancestors = list(self.get_ancestors(current, cur_anc_level))
+            for node in reversed(associated):
+                stack.append((node, cur_anc_level, cur_association_level - 1))
+            for ancestor in reversed(ancestors):
+                stack.append((ancestor, cur_anc_level - 1, cur_association_level))
 
 
 class DefaultDiadefGenerator(LocalsVisitor, DiaDefGenerator):
