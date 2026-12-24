@@ -73,3 +73,9 @@ class MyFloat(float):
 "%d %x" % (Color.RED, Color.RED)
 "%f %d" % (MyFloat(1.5), MyFloat(1.5))
 "%x %s" % (MyFloat(1.5), "a")  # [bad-string-format-type]
+
+# Star width and precision take their own integer argument
+"%-*s %d" % (10, "apples", 3)
+"%*s: %5.1f" % (12, "ratio", 0.25)
+"%.*f %s" % (2, 3.14159, "pi")
+"%*d" % (5, "x")  # [bad-string-format-type]
