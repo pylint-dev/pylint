@@ -109,12 +109,14 @@ def test_run_batches(
         )
         for name in ("apple", "banana", "cherry")
     }
-    config = argparse.Namespace(type="pr", batches=batches, batchIdx=batch_idx)
+    config = argparse.Namespace(
+        type="pr", batches=batches, batchIdx=batch_idx, cache=False
+    )
     with (
         patch.object(RunCommand, "_lint_package", return_value=([], [])),
         patch("pylint.testutils._primer.primer_run_command.Repo") as repo,
     ):
-        repo.return_value.head.object.hexsha = "abc123"
+        repo.return_value.__enter__.return_value.head.object.hexsha = "abc123"
         RunCommand(tmp_path, packages, config).run()
     version = f"{sys.version_info[0]}.{sys.version_info[1]}"
     (output,) = tmp_path.iterdir()

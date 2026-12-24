@@ -24,6 +24,11 @@ from pylint.testutils._primer.primer_command import (
     PackageMessages,
     PrimerCommand,
 )
+from pylint.testutils._primer.result_cache import (
+    get_result_path,
+    load_result,
+    store_result,
+)
 
 GITHUB_CRASH_TEMPLATE_LOCATION = "/home/runner/.cache"
 CRASH_TEMPLATE_INTRO = "There is a pre-filled template"
@@ -54,10 +59,8 @@ class RunCommand(PrimerCommand):
         packages: PackageMessages = {}
         fatal_msgs: list[Message] = []
         for package, data in self.packages_to_run.items():
-            messages, p_fatal_msgs = self._lint_package(package, data)
+            packages[package], p_fatal_msgs = self._get_result(package, data)
             fatal_msgs += p_fatal_msgs
-            local_commit = Repo(data.clone_directory).head.object.hexsha
-            packages[package] = PackageData(commit=local_commit, messages=messages)
         print(f"Writing result in {self.output_path}")
         with open(self.output_path, "w", encoding="utf-8") as f:
             json.dump(packages, f)
@@ -67,6 +70,24 @@ class RunCommand(PrimerCommand):
             assert (
                 not fatal_msgs
             ), f"We encountered {len(fatal_msgs)} fatal error message{plural} (see log)."
+
+    def _get_result(
+        self, package_name: str, data: PackageToLint
+    ) -> tuple[PackageData, list[Message]]:
+        """Lint the package, unless '--cache' is used and nothing changed."""
+        result_path = get_result_path(data) if self.config.cache else None
+        if result_path and (stored_result := load_result(result_path)):
+            print(f"Reusing the stored result of {package_name}.")
+            return stored_result, []
+        messages, fatal_msgs = self._lint_package(package_name, data)
+        with Repo(data.clone_directory) as repo:
+            local_commit = repo.head.object.hexsha
+        result = PackageData(commit=local_commit, messages=messages)
+        # Fatal errors have to be reported each time. Do not store a result either
+        # if the code or the clone changed while linting.
+        if result_path and not fatal_msgs and result_path == get_result_path(data):
+            store_result(result_path, result)
+        return result, fatal_msgs
 
     @staticmethod
     def _filter_fatal_errors(
