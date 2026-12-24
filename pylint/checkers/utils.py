@@ -2572,6 +2572,9 @@ def _is_conditionally_executed(node: nodes.NodeNG) -> bool:
             case nodes.Assert():
                 if child is parent.fail:
                     return True
+            case nodes.MatchCase():
+                if child is parent.guard:
+                    return True
         child = parent
     return False
 
