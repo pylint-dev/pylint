@@ -195,14 +195,18 @@ class FileState:
         line: int,
         status: bool,
         scope: str = "package",
+        end_line: int | None = None,
     ) -> None:
         """Set status (enabled/disable) for a given message at a given line."""
         assert line > 0
         if scope != "line":
-            # Expand the status to cover all relevant block lines
-            self._set_state_on_block_lines(
-                self._msgs_store, self._module, msg, {line: status}
-            )
+            # Expand the status to cover all relevant block lines. A pragma on a
+            # backslash continuation line also belongs to the physical line it
+            # was written on.
+            states = {line: status}
+            if end_line is not None and end_line != line:
+                states[end_line] = status
+            self._set_state_on_block_lines(self._msgs_store, self._module, msg, states)
         else:
             self._set_message_state_on_line(msg, line, status, line)
 

@@ -1402,3 +1402,20 @@ def test_pragma_line_number_is_reset_between_modules(tmp_path: Path) -> None:
     assert [(m.symbol, m.module, m.line) for m in reporter.messages] == [
         ("too-many-lines", "long_module", 1)
     ]
+
+
+def test_disable_with_end_line(initialized_linter: PyLinter) -> None:
+    """A block pragma can also cover the physical line it was written on."""
+    linter = initialized_linter
+    linter.disable("W0613", scope="module", line=3, end_line=4)
+    assert not linter.is_message_enabled("W0613", 3)
+    assert not linter.is_message_enabled("W0613", 4)
+
+
+def test_enable_with_end_line(initialized_linter: PyLinter) -> None:
+    """Enabling a message also covers the physical line of the pragma."""
+    linter = initialized_linter
+    linter.disable("W0613", scope="module", line=3)
+    linter.enable("W0613", scope="module", line=3, end_line=4)
+    assert linter.is_message_enabled("W0613", 3)
+    assert linter.is_message_enabled("W0613", 4)
