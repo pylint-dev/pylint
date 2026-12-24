@@ -1141,20 +1141,10 @@ scope_type : {self.scope_type}
             if closest_except_handler.parent_of(node):
                 continue
             closest_try_except: nodes.Try = closest_except_handler.parent
-            # If the try or else blocks return, assume the except blocks execute.
-            try_block_returns = any(
-                isinstance(try_statement, nodes.Return)
-                for try_statement in closest_try_except.body
-            )
-            else_block_returns = any(
-                isinstance(else_statement, nodes.Return)
-                for else_statement in closest_try_except.orelse
-            )
-            else_block_exits = any(
-                isinstance(else_statement, nodes.Expr)
-                and isinstance(else_statement.value, nodes.Call)
-                and utils.is_terminating_func(else_statement.value)
-                for else_statement in closest_try_except.orelse
+            # If the try or else blocks exit, assume the except blocks execute.
+            try_or_else_block_exits = any(
+                NamesConsumer._exits_before(statement, node)
+                for statement in (*closest_try_except.body, *closest_try_except.orelse)
             )
             else_block_continues = any(
                 isinstance(else_statement, nodes.Continue)
@@ -1168,7 +1158,7 @@ scope_type : {self.scope_type}
                 self.consumed_via_else_continue[node.name] = closest_try_except.parent
                 continue
 
-            if try_block_returns or else_block_returns or else_block_exits:
+            if try_or_else_block_exits:
                 # Exception: if this node is in the final block of the other_node_statement,
                 # it will execute before returning. Assume the except statements are uncertain.
                 if (
@@ -1200,6 +1190,29 @@ scope_type : {self.scope_type}
             # Passed all tests for uncertain execution
             uncertain_nodes.append(other_node)
         return uncertain_nodes
+
+    @staticmethod
+    def _exits_before(statement: nodes.NodeNG, node: nodes.NodeNG) -> bool:
+        """Return True if ``node`` can't run after ``statement``, a child of a Try."""
+        try_node = statement.parent
+        match statement:
+            case nodes.Return():
+                return True
+            case nodes.Raise():
+                return NamesConsumer._follows_in_same_block(try_node, node)
+            case nodes.Expr(value=nodes.Call() as call):
+                return utils.is_terminating_func(call) and (
+                    statement in try_node.orelse
+                    or NamesConsumer._follows_in_same_block(try_node, node)
+                )
+        return False
+
+    @staticmethod
+    def _follows_in_same_block(try_node: nodes.Try, node: nodes.NodeNG) -> bool:
+        """Return True if ``node`` only runs when ``try_node`` completes normally."""
+        _, block = try_node.parent.locate_child(try_node)
+        following = block[block.index(try_node) + 1 :]
+        return any(statement.parent_of(node) for statement in following)
 
     @staticmethod
     def _defines_name_raises_or_returns(name: str, node: nodes.NodeNG) -> bool:
