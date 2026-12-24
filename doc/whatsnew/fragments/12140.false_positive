@@ -1,0 +1,3 @@
+Fix a false positive for ``consider-using-any-or-all`` when the condition in the loop's ``if`` statement contains an ``await``. Rewriting the loop with ``any()`` or ``all()`` would create an async generator instead.
+
+Refs #12140
