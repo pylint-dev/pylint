@@ -664,6 +664,51 @@ def _check_is_function_def(obj: Any) -> None:
         raise ValueError
 
 
+def _is_same_receiver(assign: nodes.AssignAttr, receiver: nodes.NodeNG) -> bool:
+    """Return True if ``assign`` sets the attribute on ``receiver``'s object."""
+    target = assign.expr
+    frame = assign.frame()
+    if not isinstance(target, nodes.Name):
+        return target.as_string() == receiver.as_string() and frame is receiver.frame()
+    if (
+        isinstance(frame, nodes.FunctionDef)
+        and frame.type == "method"
+        and frame.argnames()[:1] == [target.name]
+    ):
+        # ``self.attr = ...`` applies to every instance of the class.
+        return True
+    if not isinstance(receiver, nodes.Name) or receiver.name != target.name:
+        return False
+    # Both names must be the same variable, e.g. a module-level instance.
+    return bool(target.lookup(target.name)[1] == receiver.lookup(receiver.name)[1])
+
+
+def _is_overridden_on_another_instance(node: nodes.Call) -> bool:
+    """Return True if ``node`` calls a method of the class that an assignment
+    such as ``other.method = ...`` replaced on some other instance.
+
+    astroid records that assignment on the class, so the new value hides the
+    method for every instance and the call would be checked against it.
+    """
+    if not isinstance(node.func, nodes.Attribute):
+        return False
+    owner = safe_infer(node.func.expr)
+    if not isinstance(owner, bases.Instance):
+        return False
+    try:
+        assignments = owner._proxied.instance_attr(node.func.attrname)
+        owner._proxied.getattr(node.func.attrname)
+    except astroid.exceptions.AttributeInferenceError:
+        return False
+    # Brains also store fake fields here (e.g. namedtuple, attrs): only
+    # ``obj.attr = ...`` written in the source can replace the method.
+    return any(
+        isinstance(assign, nodes.AssignAttr)
+        and not _is_same_receiver(assign, node.func.expr)
+        for assign in assignments
+    )
+
+
 def _determine_callable(
     callable_obj: nodes.NodeNG,
 ) -> tuple[CallableObjects, int, str]:
@@ -1616,6 +1661,9 @@ accessed. Python regular expressions are accepted.",
         and that passed arguments match the parameters in the inferred function.
         """
         called = safe_infer(node.func, compare_constructors=True)
+        if called is not None and _is_overridden_on_another_instance(node):
+            # We can't tell which of the two values this instance has.
+            return
 
         self._check_not_callable(node, called)
 
