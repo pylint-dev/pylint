@@ -1,0 +1,4 @@
+Fix false positives for ``undefined-variable`` and ``used-before-assignment`` when a function
+uses and assigns a ``global`` that the module defines after the function.
+
+Refs #12173

@@ -2158,7 +2158,11 @@ class VariablesChecker(BaseChecker):
 
         self._check_late_binding_closure(node)
 
-        defnode = utils.assign_parent(found_nodes[0])
+        defnode = utils.assign_parent(
+            self._get_reference_definition(
+                node, frame, found_nodes, current_consumer.node
+            )
+        )
         defstmt = defnode.statement()
         defframe = defstmt.frame()
 
@@ -2342,6 +2346,32 @@ class VariablesChecker(BaseChecker):
                     return (VariableVisitConsumerAction.RETURN, found_nodes)
 
         return (VariableVisitConsumerAction.RETURN, found_nodes)
+
+    def _get_reference_definition(
+        self,
+        node: nodes.Name,
+        frame: nodes.LocalsDictNodeNG,
+        found_nodes: list[nodes.NodeNG],
+        defining_scope: nodes.NodeNG,
+    ) -> nodes.NodeNG:
+        """Return the definition whose position decides if node is used too early.
+
+        A function body runs after the module body: for a global it also assigns,
+        that is the module-level definition, wherever it is in the file.
+        """
+        if (
+            isinstance(defining_scope, nodes.Module)
+            and isinstance(frame, nodes.FunctionDef)
+            and found_nodes[0].fromlineno >= node.fromlineno
+            and not self._defined_in_function_definition(node, frame)
+        ):
+            for found_node in found_nodes:
+                if found_node.parent.frame() is defining_scope and not (
+                    isinstance(found_node.parent, nodes.AnnAssign)
+                    and found_node.parent.value is None
+                ):
+                    return found_node
+        return found_nodes[0]
 
     def _report_unfound_name_definition(
         self,
