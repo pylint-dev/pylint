@@ -65,16 +65,16 @@ for l in item_list:
     item_list.remove(1)  # [modified-iterating-list]
 
 for item in [1, 2, 3]:
-    del item  # [modified-iterating-list]
+    del item
 
 for inner_first, inner_second in [[1, 2], [1, 2]]:
-    del inner_second  # [modified-iterating-list]
+    del inner_second
 
 for k in MY_DICT:
-    del k  # [modified-iterating-dict]
+    del k
 
 for element in item_set:
-    del element  # [modified-iterating-set]
+    del element
 
 # Check for nested for loops and changes to iterators
 for l in item_list:
@@ -119,9 +119,9 @@ class MyClass:
         self.attribute = [1, 2, 3]
 
     def my_method(self):
-        """This should raise as we are deleting."""
+        """Deleting the loop variable leaves the list intact."""
         for var in self.attribute:
-            del var  # [modified-iterating-list]
+            del var
 
 
 class MyClass2:
@@ -139,7 +139,7 @@ class MyClass2:
 def my_call():
     """Regression test for https://github.com/pylint-dev/pylint/issues/7461"""
     for var in {}.copy():
-        del var  # [modified-iterating-dict]
+        del var
 
 
 class MyEnum(Enum):
@@ -153,3 +153,32 @@ class EnumClass:
         other_set = set(self.ENUM_SET)
         for obj in self.ENUM_SET:
             other_set.remove(obj)
+
+
+def delete_from_container():
+    """Only deleting items from the iterated container changes it."""
+    records = {"a": 0, "b": 1}
+    values = [1, 2]
+    for key in records:
+        del records[key]  # [modified-iterating-dict]
+    for _ in values:
+        del values[:1]  # [modified-iterating-list]
+
+    for key in records.copy():
+        del records[key]
+    for _ in records:
+        del values[records["a"]]
+    for key in records:
+        records = {key: 0}
+        del records[key]
+
+
+class Queue:
+    def __init__(self):
+        self.items = [1, 2]
+
+    def process(self):
+        other = Queue()
+        for index in self.items:
+            del other.items[index]
+            del self.items[index]  # [modified-iterating-list]

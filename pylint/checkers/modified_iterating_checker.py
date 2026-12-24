@@ -7,6 +7,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 from astroid import nodes
+from astroid.const import Context
 
 from pylint import checkers, interfaces
 from pylint.checkers import utils
@@ -70,19 +71,26 @@ class ModifiedIterationChecker(checkers.BaseChecker):
     def _modified_iterating_check(
         self, node: nodes.NodeNG, iter_obj: nodes.NodeNG
     ) -> None:
+        if not isinstance(iter_obj, (nodes.Name, nodes.Attribute)):
+            return
         msg_id = None
-        if isinstance(node, nodes.Delete) and any(
-            self._deleted_iteration_target_cond(t, iter_obj) for t in node.targets
-        ):
-            match utils.safe_infer(iter_obj):
-                case nodes.List():
-                    msg_id = "modified-iterating-list"
-                case nodes.Dict():
-                    msg_id = "modified-iterating-dict"
-                case nodes.Set():
-                    msg_id = "modified-iterating-set"
-        elif not isinstance(iter_obj, (nodes.Name, nodes.Attribute)):
-            pass
+        if isinstance(node, nodes.Delete):
+            inferred = utils.safe_infer(iter_obj)
+            if not isinstance(inferred, (nodes.List, nodes.Dict)):
+                return
+            # `del key` only unbinds a name. In `del other[items[key]]` the
+            # inner subscript is read, and only the outer one is deleted.
+            if any(
+                target.ctx is Context.Del
+                and target.value.as_string() == iter_obj.as_string()
+                and utils.safe_infer(target.value) is inferred
+                for target in node.nodes_of_class(nodes.Subscript)
+            ):
+                msg_id = (
+                    "modified-iterating-list"
+                    if isinstance(inferred, nodes.List)
+                    else "modified-iterating-dict"
+                )
         elif self._modified_iterating_list_cond(node, iter_obj):
             msg_id = "modified-iterating-list"
         elif self._modified_iterating_dict_cond(node, iter_obj):
@@ -175,22 +183,6 @@ class ModifiedIterationChecker(checkers.BaseChecker):
         return (
             self._common_cond_list_set(node, iter_obj, infer_val)
             and node.value.func.attrname in _SET_MODIFIER_METHODS
-        )
-
-    def _deleted_iteration_target_cond(
-        self, node: nodes.DelName, iter_obj: nodes.NodeNG
-    ) -> bool:
-        if not (
-            isinstance(node, nodes.DelName)
-            and isinstance(iter_obj.parent, nodes.For)
-            and isinstance(
-                iter_obj.parent.target, (nodes.AssignName, nodes.BaseContainer)
-            )
-        ):
-            return False
-        return any(
-            t == node.name
-            for t in utils.find_assigned_names_recursive(iter_obj.parent.target)
         )
 
 
