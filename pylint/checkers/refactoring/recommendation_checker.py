@@ -186,6 +186,24 @@ class RecommendationChecker(checkers.BaseChecker):
         self._check_consider_using_dict_items(node)
         self._check_use_sequence_for_iteration(node)
 
+    @staticmethod
+    def _is_aug_assign_target(subscript: nodes.Subscript) -> bool:
+        """Return whether the subscript is the target of an augmented assignment.
+
+        Chained subscripts are followed to the outermost one, e.g. in
+        ``values[i][j] *= factor`` the ``values[i]`` subscript is part of
+        the assignment target just like ``values[i]`` in ``values[i] *= factor``.
+        """
+        target: nodes.NodeNG = subscript
+        while (
+            isinstance(target.parent, nodes.Subscript) and target.parent.value is target
+        ):
+            target = target.parent
+        return (
+            isinstance(target.parent, nodes.AugAssign)
+            and target.parent.target is target
+        )
+
     def _check_consider_using_enumerate(self, node: nodes.For) -> None:
         """Emit a convention whenever range and len are used for indexing."""
         # Verify that we have a `range([start], len(...), [stop])` call and
@@ -263,6 +281,12 @@ class RecommendationChecker(checkers.BaseChecker):
                         and iterating_object.attrname == subscript.value.attrname
                     )
                 ):
+                    if self._is_aug_assign_target(subscript):
+                        # The subscript is only written to, e.g.
+                        # ``values[i] *= factor``. ``enumerate()`` would
+                        # not help here as the index is still needed to
+                        # assign back into the sequence (#11304).
+                        continue
                     self.add_message("consider-using-enumerate", node=node)
                     return
 
