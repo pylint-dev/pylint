@@ -11,8 +11,9 @@ from collections import defaultdict
 from collections.abc import Iterator
 from typing import TYPE_CHECKING
 
-from astroid import nodes
+from astroid import bases, nodes, objects
 from astroid.brain.brain_attrs import ATTRS_NAMES
+from astroid.exceptions import AttributeInferenceError
 
 from pylint.checkers import BaseChecker
 from pylint.checkers.utils import (
@@ -20,6 +21,7 @@ from pylint.checkers.utils import (
     is_enum,
     is_module_member,
     only_required_for_messages,
+    safe_infer,
 )
 from pylint.interfaces import HIGH
 from pylint.typing import MessageDefinitionTuple
@@ -249,6 +251,22 @@ def _is_exempt_from_public_methods(node: nodes.ClassDef) -> bool:
     return False
 
 
+# Values that never infer to a property or to a descriptor.
+_NOT_DESCRIPTOR_VALUES = (
+    nodes.Const,
+    nodes.Dict,
+    nodes.DictComp,
+    nodes.GeneratorExp,
+    nodes.JoinedStr,
+    nodes.Lambda,
+    nodes.List,
+    nodes.ListComp,
+    nodes.Set,
+    nodes.SetComp,
+    nodes.Tuple,
+)
+
+
 def _count_boolean_expressions(bool_op: nodes.BoolOp) -> int:
     """Counts the number of boolean expressions in BoolOp `bool_op` (recursive).
 
@@ -263,12 +281,55 @@ def _count_boolean_expressions(bool_op: nodes.BoolOp) -> int:
     return nb_bool_expr
 
 
-def _count_methods_in_class(node: nodes.ClassDef) -> int:
-    all_methods = sum(1 for method in node.methods() if not method.name.startswith("_"))
+def _is_property_or_descriptor(node: nodes.NodeNG) -> bool:
+    """Check if ``node`` binds a property or a descriptor."""
+    if isinstance(node.parent, (nodes.Assign, nodes.AnnAssign)) and (
+        node.parent.value is None
+        or isinstance(node.parent.value, _NOT_DESCRIPTOR_VALUES)
+    ):
+        # Inferring is costly, and none of these values is a descriptor.
+        return False
+    inferred = safe_infer(node)
+    if isinstance(inferred, objects.Property):
+        return True
+    if not isinstance(inferred, bases.Instance):
+        return False
+    try:
+        inferred.getattr("__get__")
+    except AttributeInferenceError:
+        return False
+    return True
+
+
+def _count_methods_in_class(node: nodes.ClassDef, needed: int) -> int:
+    """Count the public methods of a class, inherited ones included.
+
+    ``name = property(func)`` and ``name = Descriptor()`` give the class the
+    same interface as a method decorated with ``@property``, so they count too.
+    Counting them stops at ``needed``.
+    """
+    methods: set[str] = set()
+    # The last binding of each other name, in the first class that binds it.
+    attributes: dict[str, nodes.NodeNG] = {}
+    for klass in (node, *node.ancestors()):
+        for name, bindings in klass.locals.items():
+            if name.startswith("_"):
+                continue
+            if isinstance(bindings[0], nodes.FunctionDef):
+                methods.add(name)
+            else:
+                attributes.setdefault(name, bindings[-1])
+    all_methods = len(methods)
     # Special methods count towards the number of public methods,
     # but don't count towards there being too many methods.
     for method in node.mymethods():
         if SPECIAL_OBJ.search(method.name) and method.name != "__init__":
+            all_methods += 1
+    for name, binding in attributes.items():
+        # Inferring the attributes is costly, so stop as soon as possible.
+        if all_methods >= needed:
+            break
+        if name not in methods and _is_property_or_descriptor(binding):
             all_methods += 1
     return all_methods
 
@@ -553,7 +614,9 @@ class MisdesignChecker(BaseChecker):
         # Does the class contain more than n public methods ?
         # This checks all the methods defined by ancestors and
         # by the current class.
-        all_methods = _count_methods_in_class(node)
+        all_methods = _count_methods_in_class(
+            node, self.linter.config.min_public_methods
+        )
         if all_methods < self.linter.config.min_public_methods:
             self.add_message(
                 "too-few-public-methods",
