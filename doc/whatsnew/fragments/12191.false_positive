@@ -2,4 +2,4 @@ Fix a false positive for ``assignment-from-no-return`` when the called function 
 ``functools.partial`` of a coroutine function or of a function written in C, such as
 ``partial(next, counter)`` or ``partial(select.select, readers, writers, [])``.
 
-Refs #9997
+Refs #12191
