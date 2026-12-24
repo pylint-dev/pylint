@@ -12,13 +12,14 @@ import subprocess
 import sys
 from collections.abc import Iterator
 from os.path import exists
+from pathlib import Path
 
 import pytest
 from _pytest.fixtures import SubRequest
 
 from pylint import testutils
 from pylint.checkers import imports, initialize
-from pylint.lint import PyLinter
+from pylint.lint import PyLinter, Run
 
 
 @pytest.fixture
@@ -95,6 +96,57 @@ def test_checker_dep_graphs(linter: PyLinter) -> None:
     assert exists("import.dot")
     assert exists("ext_import.dot")
     assert exists("int_import.dot")
+
+
+@pytest.mark.needs_two_cores
+@pytest.mark.parametrize("disabled", ["all", "cyclic-import"])
+@pytest.mark.parametrize("jobs", [1, 2])
+def test_internal_and_external_graphs_with_jobs(
+    tmp_path: Path, jobs: int, disabled: str
+) -> None:
+    """Modules of the linted package are internal, whatever the number of jobs."""
+    package = tmp_path / "package"
+    package.mkdir()
+    (package / "__init__.py").touch()
+    (package / "helper.py").write_text("import astroid\n", encoding="utf-8")
+    (package / "main.py").write_text("from package import helper\n", encoding="utf-8")
+    internal, external = tmp_path / "internal.dot", tmp_path / "external.dot"
+    Run(
+        [
+            "--reports=y",
+            "--persistent=n",
+            f"--disable={disabled}",
+            "--enable=wildcard-import,RP0402",
+            f"--jobs={jobs}",
+            f"--int-import-graph={internal}",
+            f"--ext-import-graph={external}",
+            str(package),
+        ],
+        reporter=testutils.GenericTestReporter(),
+        exit=False,
+    )
+    edges = {
+        graph.stem: [
+            line
+            for line in graph.read_text(encoding="utf-8").splitlines()
+            if "->" in line
+        ]
+        for graph in (internal, external)
+    }
+    assert edges == {
+        "internal": ['"package.main" -> "package.helper" [];'],
+        "external": ['"package.helper" -> "astroid" [];'],
+    }
+
+
+@pytest.mark.parametrize("action", ["enable", "disable"])
+def test_map_data_includes_packages(linter: PyLinter, action: str) -> None:
+    """The main process needs the packages, even without ``cyclic-import``."""
+    getattr(linter, action)("cyclic-import")
+    linter.check([os.path.join(os.path.dirname(__file__), "input/func_w0401_package")])
+    checker = next(c for c in linter.get_checkers() if c.name == "imports")
+    *_, module_pkg = checker.get_map_data()
+    assert set(module_pkg.values()) == {"input.func_w0401_package"}
 
 
 _PRINT_CYCLES = """
