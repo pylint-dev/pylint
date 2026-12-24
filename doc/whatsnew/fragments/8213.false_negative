@@ -1,0 +1,5 @@
+Fix a false negative for ``isinstance-second-argument-not-valid-type`` when the
+second argument is a parameterized generic, for example ``list[int]`` or
+``typing.List[int]``, which raises a ``TypeError`` at runtime.
+
+Closes #8213
