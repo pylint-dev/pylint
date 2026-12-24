@@ -180,3 +180,17 @@ def shadowed_os():
 # An alias of os.environ is followed too
 environ_alias = os.environ
 environ_alias.get(b"TEST")  # [invalid-envvar-value]
+
+
+def read_envvar():
+    from dataclasses import dataclass  # pylint: disable=import-outside-toplevel
+
+    @dataclass
+    class EnvVar:
+        name: str
+        default: str
+
+        def read(self):
+            return os.getenv(self.name, self.default)
+
+    return EnvVar("TEST", "fallback").read()
