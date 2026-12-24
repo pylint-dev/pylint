@@ -10,7 +10,6 @@ import _string
 import builtins
 import fnmatch
 import itertools
-import numbers
 import re
 import string
 import warnings
@@ -637,7 +636,7 @@ def parse_format_string(
 
 def split_format_field_names(
     format_string: str,
-) -> tuple[str, Iterable[tuple[bool, str]]]:
+) -> tuple[str | int, Iterable[tuple[bool, str]]]:
     try:
         return _string.formatter_field_name_split(format_string)  # type: ignore[no-any-return]
     except ValueError as e:
@@ -680,31 +679,31 @@ def collect_string_fields(format_string: str) -> Iterable[str | None]:
 
 def parse_format_method_string(
     format_string: str,
-) -> tuple[list[tuple[str, list[tuple[bool, str]]]], int, int]:
-    """Parses a PEP 3101 format string, returning a tuple of
-    (keyword_arguments, implicit_pos_args_cnt, explicit_pos_args).
+) -> tuple[list[tuple[str | int, list[tuple[bool, str]]]], int, int]:
+    """Parse a PEP 3101 format string.
 
-    keyword_arguments is the set of mapping keys in the format string, implicit_pos_args_cnt
-    is the number of arguments required by the format string and
-    explicit_pos_args is the number of arguments passed with the position.
+    Return the named fields and fields with accessors, the number of bare automatic
+    fields, and the number of positional arguments required by explicit indices.
     """
     keyword_arguments = []
     implicit_pos_args_cnt = 0
-    explicit_pos_args = set()
+    explicit_pos_args = 0
     for name in collect_string_fields(format_string):
-        if name and str(name).isdigit():
-            explicit_pos_args.add(str(name))
-        elif name:
-            keyname, fielditerator = split_format_field_names(name)
-            if isinstance(keyname, numbers.Number):
-                explicit_pos_args.add(str(keyname))
-            try:
-                keyword_arguments.append((keyname, list(fielditerator)))
-            except ValueError as e:
-                raise IncompleteFormatString() from e
-        else:
+        if not name:
             implicit_pos_args_cnt += 1
-    return keyword_arguments, implicit_pos_args_cnt, len(explicit_pos_args)
+            continue
+        keyname, fielditerator = split_format_field_names(name)
+        try:
+            specifiers = list(fielditerator)
+        except ValueError as e:
+            raise IncompleteFormatString() from e
+        if isinstance(keyname, int):
+            # Positions start at zero, so "{2}" requires three arguments.
+            explicit_pos_args = max(explicit_pos_args, keyname + 1)
+            if not specifiers:
+                continue
+        keyword_arguments.append((keyname, specifiers))
+    return keyword_arguments, implicit_pos_args_cnt, explicit_pos_args
 
 
 def is_attr_protected(attrname: str) -> bool:
