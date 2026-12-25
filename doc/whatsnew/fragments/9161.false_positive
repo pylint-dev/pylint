@@ -1,0 +1,4 @@
+Fix a false positive for ``invalid-field-call`` when ``make_dataclass()`` is called through
+the ``dataclasses`` module, as in ``dataclasses.make_dataclass(...)``, or under another name.
+
+Closes #9161
