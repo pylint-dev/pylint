@@ -32,9 +32,6 @@ def _worker_initialize(
     :param linter: A linter-class (PyLinter) instance pickled with dill
     :param extra_packages_paths: Extra entries to be added to `sys.path`
     """
-    if extra_packages_paths:
-        _augment_sys_path(extra_packages_paths)
-
     global _worker_linter  # pylint: disable=global-statement
     import dill  # pylint: disable=import-outside-toplevel
 
@@ -56,6 +53,10 @@ def _worker_initialize(
     )
     _worker_linter.load_plugin_modules(_worker_linter._dynamic_plugins, force=True)
     _worker_linter.load_plugin_configuration()
+
+    # Done last: plugins must be found with the same path as in the main process.
+    if extra_packages_paths:
+        _augment_sys_path(extra_packages_paths)
 
 
 def _worker_check_single_file(
