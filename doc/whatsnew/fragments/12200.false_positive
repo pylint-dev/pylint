@@ -1,0 +1,5 @@
+Fix a false positive for ``impossible-comparison`` when an equality is combined with a weak
+inequality, such as ``a == b and a <= b``. ``chained-comparison`` also no longer drops the
+stricter operator when the same operands are compared twice, such as ``a < b and a <= b``.
+
+Refs #12200

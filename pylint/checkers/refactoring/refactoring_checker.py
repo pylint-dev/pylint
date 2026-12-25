@@ -1846,7 +1846,9 @@ class RefactoringChecker(checkers.BaseTokenChecker):
                 left, right = right, left
             graph.edges[left].add(right)
             graph.edges.setdefault(right, set())
-            graph.symbols[(left, right)] = operator
+            # The same pair can be compared twice: ``a > b and a >= b`` is ``a > b``.
+            if operator != ">=" or (left, right) not in graph.symbols:
+                graph.symbols[(left, right)] = operator
             graph.indegree[left] += 0
             graph.indegree[right] += 1
             graph.frequency[(left, right)] += 1
@@ -1955,7 +1957,7 @@ class RefactoringChecker(checkers.BaseTokenChecker):
             cycle = cycle[first_name:] + cycle[:first_name]
             edges = [(cycle[i], cycle[i + 1]) for i in range(len(cycle) - 1)]
             edges.append((cycle[-1], cycle[0]))
-            if all(graph.symbols[edge] == ">=" for edge in edges):
+            if all(graph.symbols[edge] != ">" for edge in edges):
                 all_equal_cycles.append(cycle)
                 continue
             # One strict cycle already makes the whole condition unsatisfiable.
