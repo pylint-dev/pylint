@@ -423,18 +423,15 @@ class RecommendationChecker(checkers.BaseChecker):
 
                     inferred_keyword = utils.safe_infer(keyword.value)
 
-                    # If lists of more than one element are being unpacked
+                    # If lists of more than one element are being unpacked, or a
+                    # mapping unpacked with ** has keys that cannot be inferred
                     if (
                         isinstance(inferred_keyword, nodes.Dict)
                         and len(inferred_keyword.items) > 1
                         and len(keyword_args) > 1
-                    ):
-                        return
-
-                    # A mapping unpacked with ** whose keys cannot be inferred
-                    # cannot be rewritten as an f-string.
-                    if keyword.arg is None and not isinstance(
-                        inferred_keyword, nodes.Dict
+                    ) or (
+                        keyword.arg is None
+                        and not isinstance(inferred_keyword, nodes.Dict)
                     ):
                         return
 
@@ -459,13 +456,19 @@ class RecommendationChecker(checkers.BaseChecker):
 
             # If dicts or lists of length > 1 are used, or a tuple with several
             # elements that is not written out as a tuple literal
-            match utils.safe_infer(node.parent.right):
-                case nodes.Dict(items=items) | nodes.List(elts=items) if len(items) > 1:
-                    return
-                case nodes.Tuple(elts=items) if len(items) > 1 and not isinstance(
-                    node.parent.right, nodes.Tuple
-                ):
-                    return
+            inferred_right = utils.safe_infer(node.parent.right)
+            several_items = (
+                isinstance(inferred_right, nodes.Dict) and len(inferred_right.items) > 1
+            ) or (
+                isinstance(inferred_right, nodes.List) and len(inferred_right.elts) > 1
+            )
+            implicit_tuple = (
+                isinstance(inferred_right, nodes.Tuple)
+                and len(inferred_right.elts) > 1
+                and not isinstance(node.parent.right, nodes.Tuple)
+            )
+            if several_items or implicit_tuple:
+                return
 
             # If all tests pass, then raise message
             self.add_message("consider-using-f-string", node=node)
