@@ -421,13 +421,20 @@ class RecommendationChecker(checkers.BaseChecker):
                     if keyword_args.count(keyword.arg) > 1:
                         return
 
-                    keyword = utils.safe_infer(keyword.value)
+                    inferred_keyword = utils.safe_infer(keyword.value)
 
                     # If lists of more than one element are being unpacked
                     if (
-                        isinstance(keyword, nodes.Dict)
-                        and len(keyword.items) > 1
+                        isinstance(inferred_keyword, nodes.Dict)
+                        and len(inferred_keyword.items) > 1
                         and len(keyword_args) > 1
+                    ):
+                        return
+
+                    # A mapping unpacked with ** whose keys cannot be inferred
+                    # cannot be rewritten as an f-string.
+                    if keyword.arg is None and not isinstance(
+                        inferred_keyword, nodes.Dict
                     ):
                         return
 
@@ -450,9 +457,14 @@ class RecommendationChecker(checkers.BaseChecker):
             if "{" in node.parent.left.value or "}" in node.parent.left.value:
                 return
 
-            # If dicts or lists of length > 1 are used
+            # If dicts or lists of length > 1 are used, or a tuple with several
+            # elements that is not written out as a tuple literal
             match utils.safe_infer(node.parent.right):
                 case nodes.Dict(items=items) | nodes.List(elts=items) if len(items) > 1:
+                    return
+                case nodes.Tuple(elts=items) if len(items) > 1 and not isinstance(
+                    node.parent.right, nodes.Tuple
+                ):
                     return
 
             # If all tests pass, then raise message
