@@ -8,4 +8,12 @@ bad-string-format-type:38:0:38:23::Argument 'builtins.list' does not match forma
 bad-string-format-type:41:0:41:11::Argument 'builtins.str' does not match format type 'd':UNDEFINED
 bad-string-format-type:42:0:42:22::Argument 'builtins.str' does not match format type 'd':UNDEFINED
 bad-string-format-type:46:0:46:29::Argument 'builtins.str' does not match format type 'd':UNDEFINED
-bad-string-format-type:75:0:75:29::Argument 'functional.b.bad_string_format_type.MyFloat' does not match format type 'x':UNDEFINED
+import-error:65:0:65:26::Unable to import 'missing':UNDEFINED
+bad-string-format-type:79:0:79:29::Argument 'functional.b.bad_string_format_type.MyFloat' does not match format type 'x':UNDEFINED
+bad-string-format-type:119:0:119:31::Argument 'fractions.Fraction' does not match format type 'x':UNDEFINED
+bad-string-format-type:120:0:120:27::Argument 'functional.b.bad_string_format_type.HasFloat' does not match format type 'd':UNDEFINED
+bad-string-format-type:121:0:121:25::Argument 'functional.b.bad_string_format_type.HasInt' does not match format type 'f':UNDEFINED
+bad-string-format-type:122:0:122:25::Argument 'functional.b.bad_string_format_type.HasInt' does not match format type 'x':UNDEFINED
+bad-string-format-type:123:0:123:26::Argument 'functional.b.bad_string_format_type.NoFloat' does not match format type 'f':UNDEFINED
+bad-string-format-type:124:0:124:21::Argument 'builtins.NoneType' does not match format type 'f':UNDEFINED
+bad-string-format-type:125:0:125:31::Argument 'functional.b.bad_string_format_type.HasFloat' does not match format type '%':UNDEFINED
