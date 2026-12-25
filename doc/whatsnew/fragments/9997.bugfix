@@ -1,0 +1,5 @@
+Fix a crash with ``--jobs`` greater than 1 when a module in the linted directory has the same
+name as a plugin or one of its imports. Worker processes now load the plugins with the same
+``sys.path`` as the main process. This was a regression in 4.1.0.
+
+Refs #9997
