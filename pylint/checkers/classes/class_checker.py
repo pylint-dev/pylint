@@ -60,6 +60,11 @@ BUILTIN_DECORATORS = {"builtins.property", "builtins.classmethod"}
 # takes different arguments there without breaking substitutability, because
 # callers name the concrete class instead of going through the base one.
 CONSTRUCTOR_METHODS = {"__new__", "__init__", "__init_subclass__", "__post_init__"}
+# What typing sets as the __init__ of the protocols that do not define one
+PROTOCOL_PLACEHOLDER_INITS = {
+    "typing._no_init_or_replace_init",
+    "typing_extensions._no_init",
+}
 ASTROID_TYPE_COMPARATORS = {
     nodes.Const: lambda a, b: a.value == b.value,
     nodes.ClassDef: lambda a, b: a.qname == b.qname,
@@ -2815,11 +2820,27 @@ def _ancestors_to_call(
     for base_node in klass_node.ancestors(recurs=False):
         try:
             init_node = next(base_node.igetattr(method_name))
+            if (
+                isinstance(init_node, astroid.UnboundMethod)
+                and init_node.qname() in PROTOCOL_PLACEHOLDER_INITS
+                and not utils.is_protocol_class(base_node)
+            ):
+                # The placeholder runs the next real __init__ of the mro, if any:
+                # object can be missing from the mro when a base is not inferred
+                init_node = next(
+                    (
+                        method
+                        for ancestor in base_node.local_attr_ancestors(method_name)
+                        for method in ancestor.igetattr(method_name)
+                        if isinstance(method, astroid.UnboundMethod)
+                        and method.qname() not in PROTOCOL_PLACEHOLDER_INITS
+                    ),
+                    None,
+                )
             if not isinstance(init_node, astroid.UnboundMethod):
                 continue
-            if init_node.is_abstract():
-                continue
-            to_call[base_node] = init_node
+            if not init_node.is_abstract():
+                to_call[base_node] = init_node
         except astroid.InferenceError:
             continue
     return to_call
