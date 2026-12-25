@@ -748,6 +748,24 @@ def _returns_first_argument(func: nodes.FunctionDef) -> bool:
     )
 
 
+def _also_returns_call_of(func: nodes.FunctionDef, returned: nodes.FunctionDef) -> bool:
+    """Return whether ``func`` also returns the result of calling ``returned``."""
+    returns = func.nodes_of_class(nodes.Return, skip_klass=nodes.FunctionDef)
+    return any(
+        isinstance(ret.value, nodes.Call) and safe_infer(ret.value.func) is returned
+        for ret in returns
+    )
+
+
+def _is_decorator_for_use_with_arguments(
+    func: nodes.FunctionDef, returned: nodes.FunctionDef
+) -> bool:
+    """Return whether ``func`` returns ``returned`` only for use with arguments."""
+    return _also_returns_call_of(func, returned) and not _returns_first_argument(
+        returned
+    )
+
+
 def _no_context_variadic_keywords(node: nodes.Call, scope: nodes.Lambda) -> bool:
     statement = node.statement()
     variadics = []
@@ -1895,6 +1913,10 @@ accessed. Python regular expressions are accepted.",
 
                 # Check if the keyword is another type of argument
                 if return_value.args.is_argument(keyword):
+                    continue
+
+                # Skip the decorator only returned for use with arguments
+                if _is_decorator_for_use_with_arguments(inferred, return_value):
                     continue
 
                 return False
