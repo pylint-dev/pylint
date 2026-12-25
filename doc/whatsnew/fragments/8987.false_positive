@@ -1,0 +1,6 @@
+Fix a false positive for ``unused-private-member`` when a private method or attribute is
+only used through another object of the same class, for example the new instance in a
+``classmethod``, or a parameter. Private members read through ``type(self)`` or a chain of
+attributes are recognized too.
+
+Refs #8987
