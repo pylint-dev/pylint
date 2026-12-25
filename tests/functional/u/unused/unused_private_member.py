@@ -340,7 +340,7 @@ class TypeSelfCallInMethod:
     """Regression test for issue 5569"""
     @classmethod
     def b(cls) -> None:
-        cls.__a = ''  # [unused-private-member]
+        cls.__a = ''
 
     def a(self):
         return type(self).__a
@@ -361,3 +361,112 @@ class TypeOfOtherObject:
 
     def method(self):
         return type(1).__private  # pylint: disable=no-member
+
+
+# Private members can also be used through another object than ``self`` or ``cls``
+# pylint: disable=attribute-defined-outside-init, no-member
+class Report:
+    __currency = "EUR"
+
+    def __init__(self, rows, parent=None):
+        self.rows = rows
+        self.__total = 0
+        self.__notes = []
+        self.__author = "me"  # [unused-private-member]
+        self.__source = None  # [unused-private-member]
+        if parent:
+            parent.__notes.append(self)
+
+    @classmethod
+    def load(cls, rows):
+        report = cls(rows)
+        report.__add_total()
+        report.__loaded = True
+        report.__unused = True  # [unused-private-member]
+        return report
+
+    def __add_total(self):
+        self.__total = sum(self.rows)
+
+    def __is_smaller(self, other):
+        return self.is_loaded() and self.rows < other.rows
+
+    def __not_called(self):  # [unused-private-member]
+        pass
+
+    def is_loaded(self):
+        return self.__loaded
+
+    def is_smallest(self, others):
+        return all(self.__same_currency(other) for other in others) and not any(
+            other.__is_smaller(self) for other in others
+        )
+
+    def __same_currency(self, other):
+        return other.__currency == "EUR" and self.rows[0].__total == other.__total
+
+    def not_a_use(self):
+        another_obj = AnotherClass()
+        another_obj.__not_called()
+        return another_obj.__author, Report.__source
+
+
+class ReportOwner:
+    def __init__(self):
+        self.report = None
+        self.owner = None
+        self.__name = "owner"
+        self.__run()
+
+    def get_owner_name(self):
+        return self.owner.__name
+
+    def __run(self):
+        def run():
+            return run.__done
+
+        run.__done = False
+        run.__started = True  # [unused-private-member]
+        return run
+
+
+class FalsePositive8987:
+    """https://github.com/pylint-dev/pylint/issues/8987"""
+    __shared = None
+
+    def __init__(self, options):
+        self.__options = options
+
+    @staticmethod
+    def get(key):
+        return FalsePositive8987.__shared.__options.get(key)
+
+    @staticmethod
+    def initialize(options):
+        FalsePositive8987.__shared = FalsePositive8987(options)
+
+
+class CustomNew:
+    def __new__(cls, *_):
+        return super().__new__(cls)
+
+
+class InheritsCustomNew(CustomNew):
+    def __new__(cls, value):
+        obj = CustomNew.__new__(cls, value)
+        obj.__value = value
+        obj.__unused = value  # [unused-private-member]
+        return obj
+
+    def get_value(self):
+        return self.__value
+
+
+class Meta(type):
+    def __new__(mcs, name, bases, namespace):
+        klass = super().__new__(mcs, name, bases, namespace)
+        klass.__registered = True
+        return klass
+
+    def is_registered(cls):
+        return cls.__registered

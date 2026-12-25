@@ -12,7 +12,7 @@ from collections.abc import Callable, Mapping, Sequence
 from functools import cached_property
 from itertools import chain, zip_longest
 from re import Pattern
-from typing import TYPE_CHECKING, Any, NamedTuple, TypeAlias
+from typing import TYPE_CHECKING, Any, Literal, NamedTuple, TypeAlias
 
 import astroid
 import astroid.exceptions
@@ -960,29 +960,65 @@ def _collect_class_usages(klass: nodes.ClassDef) -> _ClassUsages:
     )
 
 
+def _private_member_owner(
+    expr: nodes.NodeNG, klass: nodes.ClassDef
+) -> Literal["class", "instance", "other"] | None:
+    """Tell what the object in ``object.__member`` is for the given class.
+
+    Return "class" for the class itself, "instance" for one of its instances,
+    "other" for an unrelated object and None if we can't tell.
+    """
+    if isinstance(expr, nodes.Name):
+        if expr.name == "self":
+            return "instance"
+        if expr.name in {"cls", klass.name}:
+            return "class"
+    inferred = safe_infer(expr)
+    if inferred is None or isinstance(inferred, util.UninferableBase):
+        return None
+    if isinstance(inferred, nodes.Const) and inferred.value is None:
+        # Often a placeholder for an object that is set later
+        return None
+    if not isinstance(inferred, (nodes.ClassDef, bases.Instance)):
+        return "other"
+    if inferred.is_subtype_of(klass.qname()):
+        return "class" if isinstance(inferred, nodes.ClassDef) else "instance"
+    # We may only know the base class, for example with ``Base.__new__(cls)``
+    return None if klass.is_subtype_of(inferred.qname()) else "other"
+
+
+def _is_private_member_read(
+    attribute: nodes.Attribute,
+    klass: nodes.ClassDef,
+    set_on: Literal["class", "instance", "other"] | None,
+) -> bool:
+    """Tell if the attribute can read a private member that was set on ``set_on``."""
+    if set_on == "instance":
+        match attribute.parent:
+            case nodes.Assign(
+                targets=[nodes.AssignAttr(attrname=name, expr=nodes.Name(name="self"))]
+            ) if (name == attribute.attrname):
+                # ``self.__member = other.__member`` only copies the member
+                return False
+    read_on = _private_member_owner(attribute.expr, klass)
+    if set_on is None or read_on is None:
+        return True
+    # An instance also gives access to what is set on its class
+    return read_on == set_on or (set_on == "class" and read_on == "instance")
+
+
 def _is_private_function_used(
     function_def: nodes.FunctionDef, klass: nodes.ClassDef, usages: _ClassUsages
 ) -> bool:
     # The function is used as a variable instead of as a method call
     if function_def.name in usages.names:
         return True
-    for attribute in usages.attributes_by_name.get(function_def.name, ()):
+    return any(
+        _is_private_member_read(attribute, klass, "class")
+        for attribute in usages.attributes_by_name.get(function_def.name, ())
         # Ignore recursive calls
-        if attribute.scope() == function_def:
-            continue
-        # Check self.__attrname, cls.__attrname, node_name.__attrname
-        if isinstance(attribute.expr, nodes.Name) and attribute.expr.name in {
-            "self",
-            "cls",
-            klass.name,
-        }:
-            return True
-        # Check type(self).__attrname
-        if isinstance(attribute.expr, nodes.Call):
-            inferred = safe_infer(attribute.expr)
-            if isinstance(inferred, nodes.ClassDef) and inferred.name == klass.name:
-                return True
-    return False
+        if attribute.scope() != function_def
+    )
 
 
 class ScopeAccessMap:
@@ -1359,8 +1395,7 @@ a metaclass class method.",
                 # counts as a possible use.
                 or class_usages.has_attribute_of_non_name
                 or any(
-                    isinstance(attribute.expr, nodes.Name)
-                    and attribute.expr.name in {"self", "cls", node.name}
+                    _is_private_member_read(attribute, node, "class")
                     for attribute in class_usages.attributes_by_name.get(
                         assign_name.name, ()
                     )
@@ -1380,44 +1415,13 @@ a metaclass class method.",
             ):
                 continue
 
-            # Logic for checking false positive when using __new__,
-            # Get the returned object names of the __new__ magic function
-            # Then check if the attribute was consumed in other instance methods
-            acceptable_obj_names: list[str] = ["self"]
-            scope = assign_attr.scope()
-            if isinstance(scope, nodes.FunctionDef) and scope.name == "__new__":
-                acceptable_obj_names.extend(
-                    [
-                        return_node.value.name
-                        for return_node in scope.nodes_of_class(nodes.Return)
-                        if isinstance(return_node.value, nodes.Name)
-                    ]
+            set_on = _private_member_owner(assign_attr.expr, node)
+            if not any(
+                _is_private_member_read(attribute, node, set_on)
+                for attribute in usages().attributes_by_name.get(
+                    assign_attr.attrname, ()
                 )
-
-            for attribute in usages().attributes_by_name.get(assign_attr.attrname, ()):
-                if not isinstance(attribute.expr, nodes.Name):
-                    continue
-
-                if assign_attr.expr.name in {
-                    "cls",
-                    node.name,
-                } and attribute.expr.name in {"cls", "self", node.name}:
-                    # If assigned to cls or class name, can be accessed by cls/self/class name
-                    break
-
-                if (
-                    assign_attr.expr.name in acceptable_obj_names
-                    and attribute.expr.name == "self"
-                ):
-                    # If assigned to self.attrib, can only be accessed by self
-                    # Or if __new__ was used, the returned object names are acceptable
-                    break
-
-                if assign_attr.expr.name == attribute.expr.name == node.name:
-                    # Recognise attributes which are accessed via the class name
-                    break
-
-            else:
+            ):
                 args = (node.name, assign_attr.attrname)
                 self.add_message("unused-private-member", node=assign_attr, args=args)
 
