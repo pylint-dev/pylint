@@ -473,6 +473,24 @@ def _has_mangled_attribute(owner: astroid.Instance | nodes.ClassDef, name: str) 
     return False
 
 
+def _is_type_alias_origin(
+    node: nodes.Attribute | nodes.AssignAttr | nodes.DelAttr,
+) -> bool:
+    """Check whether ``node`` accesses ``__origin__`` of a ``TypeAlias``."""
+    if node.attrname != "__origin__" or not isinstance(node.expr, nodes.Name):
+        return False
+    for assignment in node.expr.lookup(node.expr.name)[1]:
+        if isinstance(assignment, nodes.AssignName):
+            parent = assignment.parent
+            if (
+                isinstance(parent, nodes.AnnAssign)
+                and isinstance(parent.value, nodes.Subscript)
+                and utils.is_assign_name_annotated_with(assignment, "TypeAlias")
+            ):
+                return True
+    return False
+
+
 def _emit_no_member(
     node: nodes.Attribute | nodes.AssignAttr | nodes.DelAttr,
     owner: InferenceResult,
@@ -494,9 +512,12 @@ def _emit_no_member(
         * The access node is protected by an except handler, which handles
           AttributeError, Exception or bare except.
         * The node is guarded behind and `IF` or `IFExp` node
+        * The attribute is ``__origin__`` of a generic alias annotated with ``TypeAlias``.
     """
     # pylint: disable = too-many-return-statements
     if node_ignores_exception(node, AttributeError):
+        return False
+    if _is_type_alias_origin(node):
         return False
     if ignored_none and isinstance(owner, nodes.Const) and owner.value is None:
         return False

@@ -1,0 +1,4 @@
+Fix a false positive for ``no-member`` when accessing ``__origin__`` on a
+subscripted type alias annotated with ``typing.TypeAlias``.
+
+Closes #8455
