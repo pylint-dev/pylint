@@ -237,7 +237,8 @@ def arg_matches_format_type(
         if arg_type.is_subtype_of("builtins.float"):
             # ``i`` and ``u`` accept a float at runtime (truncated like ``d``)
             return format_type in "diueEfFgGn%"
-        return False
+        # Any other class can provide the number, like ``fractions.Fraction``
+        return utils.supports_number_format(arg_type, format_type)
     return True
 
 

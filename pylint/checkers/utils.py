@@ -73,6 +73,12 @@ SETITEM_METHOD = "__setitem__"
 DELITEM_METHOD = "__delitem__"
 CONTAINS_METHOD = "__contains__"
 KEYS_METHOD = "keys"
+# The methods that ``%`` can call to get the number to format, by format type
+FORMAT_TYPE_METHODS = {
+    **dict.fromkeys("diu", ("__int__", "__index__")),
+    **dict.fromkeys("oxXc", ("__index__",)),
+    **dict.fromkeys("eEfFgG", ("__float__", "__index__")),
+}
 
 # Dictionary which maps the number of expected parameters a
 # special method can have to a set of special methods.
@@ -1347,6 +1353,17 @@ def supports_setitem(value: nodes.NodeNG, _: nodes.NodeNG) -> bool:
 
 def supports_delitem(value: nodes.NodeNG, _: nodes.NodeNG) -> bool:
     return _supports_protocol(value, _supports_delitem_protocol)
+
+
+def supports_number_format(value: nodes.NodeNG, format_type: str) -> bool:
+    """Whether ``%`` can get a number from ``value`` for a type like ``d`` or ``f``."""
+    return _supports_protocol(
+        value,
+        lambda instance: any(
+            _supports_protocol_method(instance, method)
+            for method in FORMAT_TYPE_METHODS.get(format_type, ())
+        ),
+    )
 
 
 def _get_python_type_of_node(node: nodes.NodeNG) -> str | None:
