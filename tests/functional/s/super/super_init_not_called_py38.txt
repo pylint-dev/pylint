@@ -1,0 +1,3 @@
+super-init-not-called:50:4:50:16:ChildWithTwoParents.__init__:__init__ method from base class 'ParentWithInit' is not called:INFERENCE
+super-init-not-called:61:4:61:16:ChildOfImplementationWithRealInit.__init__:__init__ method from base class 'ImplementationWithRealInit' is not called:INFERENCE
+super-init-not-called:86:4:86:16:ChildOfImplementationInheritingInit.__init__:__init__ method from base class 'ImplementationInheritingInit' is not called:INFERENCE

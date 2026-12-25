@@ -1,0 +1,4 @@
+Fix a false positive for ``super-init-not-called`` when the only ``__init__`` of a parent class is the
+placeholder that ``typing`` sets on a ``typing.Protocol`` that does not define one.
+
+Closes #9225
