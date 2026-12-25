@@ -1,0 +1,6 @@
+no-member:10:6:10:27::Class 'dict' has no 'nonexistent' member:INFERENCE
+no-member:11:6:11:19::Instance of 'str' has no '__origin__' member:INFERENCE
+no-member:14:6:14:25::Class 'int' has no '__origin__' member:INFERENCE
+no-member:17:6:17:30::Instance of 'int' has no '__origin__' member:INFERENCE
+no-member:20:6:20:29::Class 'int' has no '__origin__' member:INFERENCE
+no-member:22:6:22:21::Module 'math' has no '__origin__' member:INFERENCE
