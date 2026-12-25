@@ -672,7 +672,7 @@ class NamesConsumer:
         self.to_consume = copy.copy(node.locals)
         self.consumed = {}
         self.consumed_uncertain = defaultdict(list)
-        self.consumed_via_else_continue: dict[str, nodes.NodeNG] = {}
+        self.consumed_in_scope: dict[str, nodes.NodeNG] = {}
 
         self.names_under_always_false_test: set[str] = set()
         self.names_defined_under_one_branch_only: set[str] = set()
@@ -707,12 +707,40 @@ scope_type : {self.scope_type}
 
     def restore_for_recheck(self, name: str) -> None:
         """Restore ``name`` so uses outside an exempting scope are rechecked."""
-        self.consumed_via_else_continue.pop(name, None)
+        self.consumed_in_scope.pop(name, None)
         self.consumed.pop(name, None)
         self.to_consume[name] = copy.copy(self.node.locals[name])
         self.consumed_uncertain.pop(name, None)
         self.names_under_always_false_test.discard(name)
         self.names_defined_under_one_branch_only.discard(name)
+
+    def is_walrus_skipped(self, node: nodes.Name, assignment: nodes.NamedExpr) -> bool:
+        """Check whether an enclosing if prevents the assignment reaching this read."""
+        # Start at the statement so a walrus in the test counts for both branches.
+        statement = assignment.statement()
+        child: nodes.NodeNG = statement
+        while child is not self.node:
+            parent = child.parent
+            if isinstance(parent, nodes.If):
+                branch = parent.child_sequence(child)
+                test = parent.test.bool_value()
+                if any(stmt.parent_of(node) for stmt in branch):
+                    # A valid use here must not hide a later use in the other branch.
+                    self.consumed_in_scope[node.name] = statement
+                elif isinstance(test, bool):
+                    if test != (branch is parent.body):
+                        return True
+                elif (
+                    parent.parent_of(node)
+                    and utils.get_node_first_ancestor_of_type(
+                        parent, (nodes.For, nodes.While, nodes.FunctionDef)
+                    )
+                    is self.node
+                ):
+                    # Opposite branches can both run on different loop iterations.
+                    return True
+            child = parent
+        return False
 
     def get_next_to_consume(self, node: nodes.Name) -> list[nodes.NodeNG] | None:
         """Return a list of the nodes that define `node` from this scope.
@@ -1165,7 +1193,7 @@ scope_type : {self.scope_type}
                 and isinstance(node_statement.parent, (nodes.For, nodes.While))
                 and closest_try_except.parent.parent_of(node_statement)
             ):
-                self.consumed_via_else_continue[node.name] = closest_try_except.parent
+                self.consumed_in_scope[node.name] = closest_try_except.parent
                 continue
 
             if try_block_returns or else_block_returns or else_block_exits:
@@ -2122,9 +2150,7 @@ class VariablesChecker(BaseChecker):
     ) -> tuple[VariableVisitConsumerAction, list[nodes.NodeNG] | None]:
         """Checks a consumer for conditions that should trigger messages."""
         if (
-            exempting_scope := current_consumer.consumed_via_else_continue.get(
-                node.name
-            )
+            exempting_scope := current_consumer.consumed_in_scope.get(node.name)
         ) is not None and not exempting_scope.parent_of(node):
             current_consumer.restore_for_recheck(node.name)
 
@@ -2313,7 +2339,7 @@ class VariablesChecker(BaseChecker):
                     )
 
         elif not self._is_builtin(node.name) and self._is_only_type_assignment(
-            node, defstmt
+            node, defstmt, current_consumer
         ):
             if node.scope().locals.get(node.name):
                 self.add_message(
@@ -2816,6 +2842,7 @@ class VariablesChecker(BaseChecker):
     def _is_only_type_assignment(
         node: nodes.Name,
         defstmt: _base_nodes.Statement,
+        consumer: NamesConsumer,
     ) -> bool:
         """Check if variable only gets assigned a type and never a value."""
         if not (isinstance(defstmt, nodes.AnnAssign) and defstmt.value is None):
@@ -2861,6 +2888,14 @@ class VariablesChecker(BaseChecker):
                     )
                 ):
                     break
+
+                if (
+                    isinstance(ref_node.parent, nodes.NamedExpr)
+                    and isinstance(node_frame, nodes.FunctionDef)
+                    and node_frame is consumer.node
+                    and consumer.is_walrus_skipped(node, ref_node.parent)
+                ):
+                    continue
 
                 # If the parent of the local reference is anything but an AnnAssign
                 # Or if the AnnAssign adds a value the variable will now have a value

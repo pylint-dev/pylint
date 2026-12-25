@@ -226,3 +226,118 @@ def bare_annotation_if_elif_then_except(text, axis):
     except ValueError:
         value = 2
     return value
+
+
+def skipped_assignment_expression():
+    """A read after the walrus in the skipped branch must not mask the error in else."""
+    value: int
+    if False:  # pylint: disable=using-constant-test
+        if (value := 1):
+            print(value)
+    else:
+        print(value)  # [used-before-assignment]
+
+
+def assignment_expression_in_one_branch(flag):
+    """The other branch cannot use the value even without a previous read."""
+    value: int
+    if flag:
+        if (value := 1):
+            return True
+    else:
+        print(value)  # [used-before-assignment]
+    return False
+
+
+def assignment_expression_in_test(number):
+    """The test runs before either branch, including when the value is false."""
+    value: int
+    if (value := number):
+        print(value)
+    else:
+        print(value)
+
+
+def assignment_in_both_branches(flag):
+    """An ordinary assignment in else supplies its own value."""
+    value: int
+    if flag:
+        if (value := 1):
+            print(value)
+    else:
+        value = 2
+        print(value)
+
+
+def assignment_expression_under_false_test():
+    """The assignment never runs, even when the read follows the if."""
+    value: int
+    if False:  # pylint: disable=using-constant-test
+        if (value := 1):
+            print(value)
+    print(value)  # [used-before-assignment]
+
+
+def assignment_expression_before_return(flag):
+    """Every path reaching the final read has evaluated the assignment."""
+    value: int
+    if flag:
+        if (value := 1):
+            print(value)
+    else:
+        return
+    print(value)
+
+
+def assignment_in_previous_iteration():
+    """The second iteration can read the value from the first."""
+    value: int
+    first = True
+    while True:
+        if first:
+            if (value := 3):
+                first = False
+                continue
+        else:
+            return value
+
+
+def assignment_expression_in_skipped_else():
+    """A walrus in the skipped else cannot bind a name after the if."""
+    value: int
+    if True:  # pylint: disable=using-constant-test
+        print("ready")
+    else:
+        if (value := 1):
+            print(value)
+    print(value)  # [used-before-assignment]
+
+
+def assignment_expression_in_taken_branch():
+    """The walrus in the selected branch supplies the value for the later read."""
+    value: int
+    if True:  # pylint: disable=using-constant-test
+        if (value := 1):
+            print(value)
+    print(value)
+
+
+class AssignmentInClassBody:
+    """A class attribute can use a value bound in the class body."""
+    field: int
+    if (field := 1):
+        copy = field
+
+
+def deferred_read(flag):
+    """A nested function can run after a later assignment in the enclosing scope."""
+    value: int
+    if flag:
+        if (value := 1):
+            return True
+    else:
+        def read():
+            return value
+        value = 2
+        return read()
+    return False

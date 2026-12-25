@@ -1,0 +1,4 @@
+Report ``used-before-assignment`` when a local variable has only a type
+annotation and its assignment expression is in a skipped ``if`` branch.
+
+Closes #5197
