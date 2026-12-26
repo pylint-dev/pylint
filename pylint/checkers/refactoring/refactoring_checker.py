@@ -145,8 +145,8 @@ CALLS_RETURNING_CONTEXT_MANAGERS = frozenset(
     )
 )
 CALLS_THAT_SHOULD_USE_GENERATOR = frozenset(
-    # 'any', 'all', definitely should use generator, while 'list', 'tuple',
-    # 'sum', 'max', and 'min' need to be considered first
+    # 'any' and 'all' can short-circuit. For the other builtins, a generator
+    # may save memory at the cost of some overhead.
     # See https://github.com/pylint-dev/pylint/pull/3309#discussion_r576683109
     # https://github.com/pylint-dev/pylint/pull/6595#issuecomment-1125704244
     # and https://peps.python.org/pep-0289/
@@ -158,6 +158,8 @@ CALLS_THAT_SHOULD_USE_GENERATOR = frozenset(
         "min",
         "list",
         "tuple",
+        "sorted",
+        "frozenset",
     )
 )
 
@@ -1247,11 +1249,11 @@ class RefactoringChecker(checkers.BaseTokenChecker):
     def _check_consider_using_generator(self, node: nodes.Call) -> None:
         match node:
             case nodes.Call(
-                func=nodes.Name(name=call_name), args=[nodes.ListComp() as comp]
+                func=nodes.Name(name=call_name) as func, args=[nodes.ListComp() as comp]
             ) if (call_name in CALLS_THAT_SHOULD_USE_GENERATOR):
-                # functions in checked_calls take exactly one positional argument
-                # check whether the argument is list comprehension
-                pass
+                scope, _ = func.lookup(call_name)
+                if not utils.is_builtin_object(scope):
+                    return
             case _:
                 return
 
