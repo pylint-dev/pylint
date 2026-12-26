@@ -1,0 +1,5 @@
+``used-before-assignment`` and ``possibly-used-before-assignment`` no longer take time
+that is cubic in the number of branches of an ``if``/``elif`` chain that assigns the
+same variable in each branch.
+
+Refs #12212

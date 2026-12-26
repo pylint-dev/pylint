@@ -877,15 +877,24 @@ scope_type : {self.scope_type}
                 raise AssertionError
 
     def _inferred_to_define_name_raise_or_return_for_if_node(
-        self, name: str, node: nodes.If
+        self, name: str, node: nodes.If, *, already_searched: bool = False
     ) -> bool:
-        # Be permissive if there is a break or a continue
-        if any(node.nodes_of_class(nodes.Break, nodes.Continue)):
-            return True
+        """Return True if all paths under this `if` are inferred to define `name`,
+        raise, or return.
 
-        # Is there an assignment in this node itself, e.g. in named expression?
-        if NamesConsumer._defines_name_raises_or_returns(name, node):
-            return True
+        `already_searched` tells that `node` is nested in an `if` that went through the
+        two searches below. They cover all descendants, so they would not find anything
+        in `node` either. Skipping them avoids searching the rest of an if/elif chain
+        again from each of its branches.
+        """
+        if not already_searched:
+            # Be permissive if there is a break or a continue
+            if any(node.nodes_of_class(nodes.Break, nodes.Continue)):
+                return True
+
+            # Is there an assignment in this node itself, e.g. in named expression?
+            if NamesConsumer._defines_name_raises_or_returns(name, node):
+                return True
 
         test = node.test.value if isinstance(node.test, nodes.NamedExpr) else node.test
         all_inferred = utils.infer_all(test)
@@ -921,24 +930,24 @@ scope_type : {self.scope_type}
         return if_branch_handles and else_branch_handles
 
     def _branch_handles_name(self, name: str, body: Iterable[nodes.NodeNG]) -> bool:
-        return any(
-            NamesConsumer._defines_name_raises_or_returns(name, if_body_stmt)
-            or (
+        """Return True if a statement of `body`, a branch of an `if` that was already
+        searched, is inferred to define `name`, raise, or return.
+        """
+        for stmt in body:
+            if isinstance(stmt, nodes.If):
+                if self._inferred_to_define_name_raise_or_return_for_if_node(
+                    name, stmt, already_searched=True
+                ):
+                    return True
+            elif NamesConsumer._defines_name_raises_or_returns(name, stmt) or (
                 isinstance(
-                    if_body_stmt,
-                    (
-                        nodes.If,
-                        nodes.Try,
-                        nodes.With,
-                        nodes.For,
-                        nodes.While,
-                        nodes.Match,
-                    ),
+                    stmt,
+                    (nodes.Try, nodes.With, nodes.For, nodes.While, nodes.Match),
                 )
-                and self._inferred_to_define_name_raise_or_return(name, if_body_stmt)
-            )
-            for if_body_stmt in body
-        )
+                and self._inferred_to_define_name_raise_or_return(name, stmt)
+            ):
+                return True
+        return False
 
     def _uncertain_nodes_if_tests(
         self,
@@ -952,6 +961,10 @@ scope_type : {self.scope_type}
         define the name, raise, or return (e.g. any executed if/elif/else branch).
         """
         uncertain_nodes = []
+        # The definitions in the branches of an if/elif chain share the same outer `if`:
+        # keep the last answer instead of going through the whole chain for each of them.
+        last_searched: tuple[str, nodes.If] | None = None
+        last_handles_name = False
         for other_node in found_nodes:
             match other_node:
                 case nodes.AssignName():
@@ -985,7 +998,12 @@ scope_type : {self.scope_type}
                 continue
 
             # Name defined in the if/else control flow
-            if self._inferred_to_define_name_raise_or_return(name, outer_if):
+            if last_searched != (name, outer_if):
+                last_handles_name = self._inferred_to_define_name_raise_or_return(
+                    name, outer_if
+                )
+                last_searched = (name, outer_if)
+            if last_handles_name:
                 continue
 
             uncertain_nodes.append(other_node)

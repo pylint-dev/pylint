@@ -6,6 +6,7 @@ import os
 import re
 import sys
 from pathlib import Path
+from unittest.mock import patch
 
 import astroid
 from astroid import nodes
@@ -239,3 +240,36 @@ class TestUnusedArgumentInStubFile(CheckerTestCase):
         assert {
             (message.msg_id, message.args) for message in self.linter.release_messages()
         } == {("unused-argument", "path"), ("unused-argument", "value")}
+
+
+class TestVariablesCheckerLongIfElifChain(CheckerTestCase):
+    CHECKER_CLASS = variables.VariablesChecker
+
+    @staticmethod
+    def _chain(branches: int) -> str:
+        return (
+            "def func(arg):\n    if arg == 0:\n        var = 0\n"
+            + "".join(
+                f"    elif arg == {i}:\n        var = {i}\n" for i in range(1, branches)
+            )
+            + "    return var\n"
+        )
+
+    def _count_searches(self, branches: int) -> int:
+        """Count the statements searched for a definition in a chain of `branches`."""
+        module = astroid.parse(self._chain(branches))
+        search = variables.NamesConsumer._defines_name_raises_or_returns
+        with patch.object(
+            variables.NamesConsumer,
+            "_defines_name_raises_or_returns",
+            side_effect=search,
+        ) as mock:
+            self.walk(module)
+        assert [message.msg_id for message in self.linter.release_messages()] == [
+            "possibly-used-before-assignment"
+        ]
+        return int(mock.call_count)
+
+    def test_searches_grow_linearly(self) -> None:
+        """Each branch must not search the rest of the chain again."""
+        assert self._count_searches(40) <= 2 * self._count_searches(20) + 2
