@@ -1,0 +1,5 @@
+Fixed a false negative for ``redefined-outer-name`` when a name matching
+``dummy-variables-rgx``, like ``_``, shadows an imported name, such as ``_``
+imported from ``gettext``.
+
+Closes #8923
