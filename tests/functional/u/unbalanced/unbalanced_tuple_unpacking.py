@@ -249,5 +249,10 @@ def other_list_resized():
     return items
 
 
+def return_literal():
+    return [1, 2, 3]
+
+
 LEFT, RIGHT = never_resized()  # [unbalanced-tuple-unpacking]
 LEFT, RIGHT = other_list_resized()  # [unbalanced-tuple-unpacking]
+LEFT, RIGHT = return_literal()  # [unbalanced-tuple-unpacking]
