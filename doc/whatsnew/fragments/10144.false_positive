@@ -1,0 +1,3 @@
+Fix false positives for ``not-an-iterable``, ``not-a-mapping``, ``unsupported-membership-test`` and ``unsubscriptable-object`` on attributes whose function is wrapped by a decorator that returns a descriptor, such as pydantic's ``model_fields``.
+
+Closes #10144
