@@ -10,6 +10,7 @@ import tempfile
 import tokenize
 
 import astroid
+import pytest
 
 from pylint import lint, reporters
 from pylint.checkers.base.basic_checker import BasicChecker
@@ -138,6 +139,25 @@ print('Hello world!')
 
 class TestCheckSpace(CheckerTestCase):
     CHECKER_CLASS = FormatChecker
+
+    @pytest.mark.parametrize(
+        ("indent", "prefix", "args"),
+        [
+            ("    ", "\t", (1, "tab", "4 spaces")),
+            (" ", "\t\t", (2, "tabs", "1 space")),
+            ("\\t", "    ", (4, "spaces", "1 tab")),
+            ("    ", "   \t", (4, "mixed tabs and spaces", "4 spaces")),
+            ("\t", "\t ", (2, "mixed tabs and spaces", "1 tab")),
+            ("\t ", "  ", (2, "spaces ('  ')", r"'\t '")),
+            ("\t ", " \t", (2, r"mixed tabs and spaces (' \t')", r"'\t '")),
+        ],
+    )
+    def test_bad_indentation_units(
+        self, indent: str, prefix: str, args: tuple[int, str, str]
+    ) -> None:
+        self.linter.config.indent_string = indent
+        with self.assertAddsMessages(MessageTest("bad-indentation", line=2, args=args)):
+            self.checker.check_indent_level(prefix + "pass", 1, 2)
 
     def test_encoding_token(self) -> None:
         """Make sure the encoding token doesn't change the checker's behavior.
