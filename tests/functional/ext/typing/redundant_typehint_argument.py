@@ -30,5 +30,16 @@ z: dict[int | int, str | str]
 #  +1: [redundant-typehint-argument]
 zz: dict[int | int, str | str] | dict[int | int, str | str]
 
+# Parentheses do not change the members of a union.
+right: int | (str | int)  # [redundant-typehint-argument]
+inside: int | (str | str)  # [redundant-typehint-argument]
+#  +1: [redundant-typehint-argument, redundant-typehint-argument]
+both: (int | str) | (int | str)
+distinct: int | (str | bool)
+
+# Other binary operators do not introduce union members.
+mixed: int | (str & int)
+other: str + str
+
 # No warnings for redundant types in function signature (yet !)
 def f(p: int | int) -> str | str: ...
