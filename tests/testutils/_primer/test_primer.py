@@ -14,10 +14,16 @@ from unittest.mock import patch
 
 import pytest
 from _pytest.capture import CaptureFixture
+from git import Actor
+from git.repo import Repo
 
 from pylint.constants import IS_PYPY
 from pylint.reporters.json_reporter import JSONMessage
-from pylint.testutils._primer import PackageToLint
+from pylint.testutils._primer import (
+    PackageToLint,
+    primer_configuration,
+    primer_prepare_command,
+)
 from pylint.testutils._primer.comparator import PackageDiff, iter_common_keys
 from pylint.testutils._primer.package_to_lint import PRIMER_DIRECTORY_PATH
 from pylint.testutils._primer.primer import Primer
@@ -305,3 +311,42 @@ def test_iter_common_keys_skips_added_and_removed() -> None:
     new = {"kept": {"commit": "aaa"}, "added": {"commit": "aaa"}}
     assert list(iter_common_keys(base, new)) == ["kept"]
     assert not list(iter_common_keys({}, {}))
+
+
+def test_prepare_uses_pinned_commits(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The cache key must match the clones even if a branch advances (#9219)."""
+    monkeypatch.chdir(tmp_path)
+    author = Actor("Cat", "cat@example.com")
+    packages = {}
+    for name in ("pear", "apple"):
+        path = tmp_path / "upstream" / name
+        with Repo.init(path) as repo:
+            pin = repo.index.commit(name, author=author, committer=author)
+            packages[name] = PackageToLint(
+                url=path.as_posix(),
+                branch=repo.active_branch.name,
+                directories=["."],
+                commit=pin.hexsha,
+            )
+            repo.index.commit("Ahead of the pin", author=author, committer=author)
+
+    parser = primer_configuration.get_argument_parser("primer", with_batches=True)
+
+    def prepare(option: str) -> str:
+        output = tmp_path / option
+        output.mkdir()
+        config = parser.parse_args(["prepare", option])
+        primer_prepare_command.PrepareCommand(output, packages, config).run()
+        version = f"{sys.version_info.major}.{sys.version_info.minor}"
+        return (output / f"commit_string_{version}.txt").read_text(encoding="utf-8")
+
+    expected = f"{packages['pear'].commit[:8]}_{packages['apple'].commit[:8]}_"
+    assert prepare("--make-commit-string") == expected
+    with Repo(packages["pear"].url) as repo:
+        repo.index.commit("Move the branch again", author=author, committer=author)
+    assert prepare("--clone") == expected
+    for package in packages.values():
+        with Repo(package.clone_directory) as clone:
+            assert clone.head.commit.hexsha == package.commit
