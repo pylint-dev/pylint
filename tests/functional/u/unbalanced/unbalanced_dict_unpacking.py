@@ -122,3 +122,28 @@ for value1, value2 in {1: {2: 3, 4: 5}, 6: {7: 8, 9: 10}}.values():
 
 for value1, value2 in {1: [1, 2, 3][0:2]}.values():
     pass
+
+
+# https://github.com/pylint-dev/pylint/issues/5671
+def dict_filled_by_key():
+    mapping = {}
+    mapping["a"] = 1
+    mapping["b"] = 2
+    return mapping
+
+
+def dict_filled_by_update():
+    mapping = {}
+    mapping.update(a=1, b=2)
+    return mapping
+
+
+def dict_never_resized():
+    mapping = {"a": 1}
+    print(mapping["a"])
+    return mapping
+
+
+key_a, key_b = dict_filled_by_key()
+key_a, key_b = dict_filled_by_update()
+key_a, key_b = dict_never_resized()  # [unbalanced-dict-unpacking]
