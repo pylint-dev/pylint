@@ -790,14 +790,28 @@ class FormatChecker(BaseTokenChecker, BaseRawFileChecker):
             suppl += string[0]
             string = string[1:]
         if level != expected or suppl:
-            i_type = "spaces"
-            if indent[0] == "\t":
-                i_type = "tabs"
+            actual = indent * level + suppl
+            expected_size = expected * unit_size
+            unit = "tabs" if indent[0] == "\t" else "spaces"
+            expected_width: int | str = expected_size
+            if suppl.strip(indent):
+                expected_width = (
+                    f"{expected_size} {_indentation_unit(indent * expected)}"
+                )
+                unit = _indentation_unit(actual)
             self.add_message(
                 "bad-indentation",
                 line=line_num,
-                args=(level * unit_size + len(suppl), i_type, expected * unit_size),
+                args=(len(actual), unit, expected_width),
             )
+
+
+def _indentation_unit(prefix: str) -> str:
+    if "\t" in prefix:
+        if " " in prefix:
+            return "mixed tabs and spaces"
+        return "tab" if len(prefix) == 1 else "tabs"
+    return "space" if len(prefix) == 1 else "spaces"
 
 
 def register(linter: PyLinter) -> None:
