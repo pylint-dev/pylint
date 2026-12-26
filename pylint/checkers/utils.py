@@ -2617,17 +2617,17 @@ def not_condition_as_string(
     test_node: nodes.Compare | nodes.Name | nodes.UnaryOp | nodes.BoolOp | nodes.BinOp,
 ) -> str:
     match test_node:
-        case nodes.UnaryOp():
+        case nodes.UnaryOp(op="not"):
             return test_node.operand.as_string()  # type: ignore[no-any-return]
-        case nodes.BoolOp():
+        case nodes.BoolOp() | nodes.IfExp() | nodes.Yield():
             return f"not ({test_node.as_string()})"
-        case nodes.Compare():
+        case nodes.Compare(ops=[(ops, rhs)]):
             lhs = test_node.left
-            ops, rhs = test_node.ops[0]
             lower_priority_expressions = (
                 nodes.Lambda,
                 nodes.UnaryOp,
                 nodes.BoolOp,
+                nodes.Compare,
                 nodes.IfExp,
                 nodes.NamedExpr,
             )
