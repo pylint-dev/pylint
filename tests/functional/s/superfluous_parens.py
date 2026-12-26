@@ -92,3 +92,21 @@ if Z in ("a", "b"):
     pass
 if Z in ("Version " + "String"):
     pass
+
+# A call needs one pair of parentheses around its arguments (#5334).
+print((((1))))  # [superfluous-parens]
+print(("café"))  # [superfluous-parens]
+print(1)
+print((1,))
+print(((1, 2), (3, 4)))
+print((x for x in NUMS_LIST))
+print((A + H) * (A - H))
+print(A, tuple())
+print(A, end=str())
+print((
+    A
+))
+
+def generator():
+    print((yield A))
+    print((yield from NUMS_LIST))

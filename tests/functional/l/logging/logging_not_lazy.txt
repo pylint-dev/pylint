@@ -4,5 +4,6 @@ logging-not-lazy:13:0:13:48::Use lazy % formatting in logging functions:UNDEFINE
 logging-not-lazy:14:0:14:61::Use lazy % formatting in logging functions:UNDEFINED
 logging-not-lazy:15:0:15:56::Use lazy % formatting in logging functions:UNDEFINED
 logging-not-lazy:16:0:16:57::Use lazy % formatting in logging functions:UNDEFINED
+superfluous-parens:28:0:None:None::Unnecessary parens around call argument:UNDEFINED
 bad-format-string:32:4:32:27::Invalid format string:UNDEFINED
 logging-format-interpolation:32:4:32:27::Use lazy % formatting in logging functions:UNDEFINED

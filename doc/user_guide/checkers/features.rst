@@ -570,8 +570,9 @@ Format checker Messages
   Used when there are trailing blank lines in a file.
 :multiple-statements (C0321): *More than one statement on a single line*
   Used when more than one statement is found on the same line.
-:superfluous-parens (C0325): *Unnecessary parens after %r keyword*
-  Used when a single item in parentheses follows an if, for, or other keyword.
+:superfluous-parens (C0325): *Unnecessary parens %s*
+  Used when unnecessary parentheses surround a single call argument or follow a
+  keyword such as if or for.
 :mixed-line-endings (C0327): *Mixed line endings LF and CRLF*
   Used when there are mixed (LF and CRLF) newline signs in a file.
 :unexpected-line-ending-format (C0328): *Unexpected line ending format. There is '%s' while it should be '%s'.*

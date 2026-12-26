@@ -25,7 +25,7 @@ logging.log("Var: " + var)
 renamed_logging.warn("%s" + " the rest of a single string")
 renamed_logging.warn("Msg: " + "%s", "first piece " + "second piece")
 renamed_logging.warn("first" + "second" + "third %s", "parameter")
-renamed_logging.warn(("first" + "second" + "third %s"))
+renamed_logging.warn(("first" + "second" + "third %s"))  # [superfluous-parens]
 
 # Regression crash test for incorrect format call
 renamed_logging.error(
