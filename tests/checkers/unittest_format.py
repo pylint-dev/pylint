@@ -148,6 +148,8 @@ class TestCheckSpace(CheckerTestCase):
             ("\\t", "    ", (4, "spaces", "1 tab")),
             ("    ", "   \t", (4, "mixed tabs and spaces", "4 spaces")),
             ("\t", "\t ", (2, "mixed tabs and spaces", "1 tab")),
+            ("\t ", "  ", (2, "spaces ('  ')", r"'\t '")),
+            ("\t ", " \t", (2, r"mixed tabs and spaces (' \t')", r"'\t '")),
         ],
     )
     def test_bad_indentation_units(

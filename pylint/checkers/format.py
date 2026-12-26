@@ -794,7 +794,11 @@ class FormatChecker(BaseTokenChecker, BaseRawFileChecker):
             expected_size = expected * unit_size
             unit = "tabs" if indent[0] == "\t" else "spaces"
             expected_width: int | str = expected_size
-            if suppl.strip(indent):
+            if "\t" in indent and " " in indent:
+                # Equal counts can hide a different order of tabs and spaces.
+                unit = f"{_indentation_unit(actual)} ({actual!r})"
+                expected_width = repr(indent * expected)
+            elif suppl.strip(indent):
                 expected_width = (
                     f"{expected_size} {_indentation_unit(indent * expected)}"
                 )
