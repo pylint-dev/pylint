@@ -1735,6 +1735,43 @@ def is_overload_stub(node: nodes.NodeNG) -> bool:
     return bool(decorators and decorated_with(node, ["typing.overload", "overload"]))
 
 
+def is_wrapped_by_decorator(
+    node: nodes.NodeNG, *, ignore_function_decorators: bool = False
+) -> bool:
+    """Return whether ``node`` is a function or method wrapped by a decorator
+    that may replace it with something else.
+
+    astroid ignores decorators when inferring a function or method, so a
+    function or method decorated with an unknown decorator, a descriptor class
+    (such as a third-party ``cached_property``), or a function returning a
+    descriptor is still inferred as the underlying callable. ``classmethod``
+    and ``staticmethod`` keep the callable as the attribute value and are
+    ignored.
+
+    :param node: Inferred value to check.
+    :param ignore_function_decorators: If True, decorators that infer to a
+        plain ``FunctionDef`` are assumed to return a function and are ignored.
+    :returns: True if ``node`` is a function or method with such a decorator,
+        False otherwise.
+    """
+    # A BoundMethod proxies an UnboundMethod, which proxies the function.
+    while isinstance(node, astroid.UnboundMethod):
+        node = node._proxied
+    if not (isinstance(node, nodes.FunctionDef) and node.decorators):
+        return False
+    for decorator in node.decorators.nodes:
+        inferred = safe_infer(decorator)
+        if ignore_function_decorators and isinstance(inferred, nodes.FunctionDef):
+            continue
+        if isinstance(inferred, nodes.ClassDef) and inferred.qname() in {
+            "builtins.classmethod",
+            "builtins.staticmethod",
+        }:
+            continue
+        return True
+    return False
+
+
 def is_in_stub_file(node: nodes.NodeNG) -> bool:
     """Check if a node comes from a ``.pyi`` stub file.
 

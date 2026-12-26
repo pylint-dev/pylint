@@ -1117,3 +1117,107 @@ def test_safe_slots_returns_nothing_for_inconsistent_bases() -> None:
         __slots__ = ("label",)
     """)
     assert utils.safe_slots(node) is None
+
+
+def test_is_wrapped_by_decorator() -> None:
+    nodes_to_check = astroid.extract_node("""
+    import unknown_mod
+
+    class Descriptor:
+        def __init__(self, func):
+            self.func = func
+        def __get__(self, inst, owner=None):
+            return self.func(inst)
+
+    def wrap(func):
+        return Descriptor(func)
+
+    class Model:
+        @Descriptor
+        def desc(self):
+            return [1]
+
+        @wrap
+        def wrapped(self):
+            return [1]
+
+        @unknown_mod.deco
+        def unknown(self):
+            return [1]
+
+        @classmethod
+        def cm(cls):
+            return [cls]
+
+        @staticmethod
+        def sm():
+            return [1]
+
+        @classmethod
+        @Descriptor
+        def cm_over_desc(cls):
+            return [cls]
+
+        @classmethod
+        @wrap
+        def cm_over_wrap(cls):
+            return [cls]
+
+        def plain(self):
+            return [self]
+
+        lam = lambda self: [1]
+
+    1  #@
+    Model().desc  #@
+    Model().wrapped  #@
+    Model().unknown  #@
+    Model.cm  #@
+    Model.sm  #@
+    Model.cm_over_desc  #@
+    Model.cm_over_wrap  #@
+    Model().plain  #@
+    Model().lam  #@
+    """)
+    inferred = [utils.safe_infer(node) for node in nodes_to_check]
+    assert all(item is not None for item in inferred)
+    (
+        const_val,
+        desc,
+        wrapped,
+        unknown,
+        cm,
+        sm,
+        cm_over_desc,
+        cm_over_wrap,
+        plain,
+        lam,
+    ) = inferred
+
+    assert utils.is_wrapped_by_decorator(const_val) is False
+    assert utils.is_wrapped_by_decorator(plain) is False
+    assert utils.is_wrapped_by_decorator(lam) is False
+    assert utils.is_wrapped_by_decorator(cm) is False
+    assert utils.is_wrapped_by_decorator(sm) is False
+
+    assert utils.is_wrapped_by_decorator(desc) is True
+    assert utils.is_wrapped_by_decorator(desc, ignore_function_decorators=True) is True
+    assert utils.is_wrapped_by_decorator(unknown) is True
+    assert (
+        utils.is_wrapped_by_decorator(unknown, ignore_function_decorators=True) is True
+    )
+    assert utils.is_wrapped_by_decorator(cm_over_desc) is True
+    assert (
+        utils.is_wrapped_by_decorator(cm_over_desc, ignore_function_decorators=True)
+        is True
+    )
+
+    assert utils.is_wrapped_by_decorator(wrapped) is True
+    assert (
+        utils.is_wrapped_by_decorator(wrapped, ignore_function_decorators=True) is False
+    )
+    assert utils.is_wrapped_by_decorator(cm_over_wrap) is True
+    assert (
+        utils.is_wrapped_by_decorator(cm_over_wrap, ignore_function_decorators=True)
+        is False
+    )
