@@ -3500,21 +3500,21 @@ class VariablesChecker(BaseChecker):
         ):
             # Variable-length argument, we can't determine the length.
             return
-        if _is_resized_after_assignment(inferred):
-            # Items are added or removed after the display, length unknown.
-            return
 
         # Attempt to check unpacking is properly balanced
         values = self._nodes_to_unpack(inferred)
-        details = _get_unpacking_extra_info(node, inferred)
 
         if values is not None:
-            if len(targets) != len(values):
+            if len(targets) != len(values) and not _is_resized_after_assignment(
+                inferred
+            ):
+                details = _get_unpacking_extra_info(node, inferred)
                 self._report_unbalanced_unpacking(
                     node, inferred, targets, len(values), details
                 )
         # attempt to check unpacking may be possible (i.e. RHS is iterable)
         elif not utils.is_iterable(inferred):
+            details = _get_unpacking_extra_info(node, inferred)
             self._report_unpacking_non_sequence(node, details)
 
     @staticmethod
