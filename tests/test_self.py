@@ -1485,6 +1485,22 @@ a.py:1:4: E0001: Parsing failed: 'invalid syntax (a, line 1)' (syntax-error)"""
             [directory, "--recursive=y", f"--ignore-paths={ignore_path_value}"], code=0
         )
 
+    @pytest.mark.parametrize("prefix", ["", "./"])
+    def test_ignore_path_relative_file(self, prefix: str, tmp_path: Path) -> None:
+        """Equivalent relative paths match the same ignore pattern (issue #5491)."""
+        (tmp_path / "test.py").write_text("value = 1\n", encoding="utf-8")
+        (tmp_path / "src").mkdir()
+        (tmp_path / "src" / "test.py").write_text("value = 1\n", encoding="utf-8")
+        options = [
+            "--ignore-paths=./test.py",
+            "--disable=all",
+            "--enable=missing-module-docstring",
+        ]
+        with _test_cwd():
+            os.chdir(tmp_path)
+            self._runtest([f"{prefix}test.py", *options], code=0)
+            self._runtest([f"{prefix}src/test.py", *options], code=16)
+
     def test_recursive_current_dir(self) -> None:
         with _test_sys_path():
             # pytest is including directory HERE/regrtest_data to sys.path which causes
