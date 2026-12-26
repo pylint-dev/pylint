@@ -25,3 +25,10 @@ consider-refactoring-into-while-condition:204:8:213:19:Issue8015.test_multi_brea
 consider-refactoring-into-while-condition:218:8:223:19:Issue8015.test_multi_break_condition_2:"Consider using 'while (x == 0) and (x != 0)' instead of 'while True:' an 'if', and a 'break'":HIGH
 consider-refactoring-into-while-condition:228:8:239:19:Issue8015.test_multi_break_condition_3:"Consider using 'while (x == 0) and (x >= 0) and (x != 0) and (x == 100) and (x != 1000)' instead of 'while True:' an 'if', and a 'break'":HIGH
 consider-refactoring-into-while-condition:245:8:258:19:Issue8015.test_multi_break_condition_4:"Consider using 'while (x == 0) and (x >= 0) and (x != 0)' instead of 'while True:' an 'if', and a 'break'":HIGH
+consider-refactoring-into-while-condition:339:8:342:18:Issue8015.test_chained_comparison:"Consider using 'while not 0 < x < 10' instead of 'while True:' an 'if', and a 'break'":HIGH
+consider-refactoring-into-while-condition:346:8:351:18:Issue8015.test_multi_break_chained_comparison:"Consider using 'while (not 0 < x < 10) and (x != y)' instead of 'while True:' an 'if', and a 'break'":HIGH
+consider-refactoring-into-while-condition:355:8:358:18:Issue8015.test_comparison_of_comparisons:"Consider using 'while (a < b) != (b < c)' instead of 'while True:' an 'if', and a 'break'":HIGH
+consider-refactoring-into-while-condition:362:8:365:18:Issue8015.test_unary_operator_other_than_not:"Consider using 'while not -x' instead of 'while True:' an 'if', and a 'break'":HIGH
+consider-refactoring-into-while-condition:367:8:370:18:Issue8015.test_unary_operator_other_than_not:"Consider using 'while not ~x' instead of 'while True:' an 'if', and a 'break'":HIGH
+consider-refactoring-into-while-condition:374:8:377:21:Issue8015.test_conditional_expression:"Consider using 'while not (a if b else c)' instead of 'while True:' an 'if', and a 'break'":HIGH
+consider-refactoring-into-while-condition:381:8:384:18:Issue8015.test_yield:"Consider using 'while not (yield x)' instead of 'while True:' an 'if', and a 'break'":HIGH
