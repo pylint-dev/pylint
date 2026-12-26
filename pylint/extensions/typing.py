@@ -305,9 +305,13 @@ class TypingChecker(BaseChecker):
                 return name == union_name  # type: ignore[no-any-return]
         return False
 
-    def _is_binop_union_annotation(self, annotation: nodes.NodeNG) -> bool:
-        return self._should_check_alternative_union_syntax and isinstance(
-            annotation, nodes.BinOp
+    def _is_binop_union_annotation(
+        self, annotation: nodes.NodeNG
+    ) -> TypeGuard[nodes.BinOp]:
+        return (
+            self._should_check_alternative_union_syntax
+            and isinstance(annotation, nodes.BinOp)
+            and annotation.op == "|"
         )
 
     @staticmethod
@@ -316,18 +320,17 @@ class TypingChecker(BaseChecker):
             isinstance(annotation.slice, nodes.Const) and annotation.slice.value is None
         )
 
-    def _parse_binops_typehints(
-        self, binop_node: nodes.BinOp, typehints_list: list[nodes.NodeNG] | None = None
-    ) -> list[nodes.NodeNG]:
-        typehints_list = typehints_list or []
-        if isinstance(binop_node.left, nodes.BinOp):
-            typehints_list.extend(
-                self._parse_binops_typehints(binop_node.left, typehints_list)
-            )
-        else:
-            typehints_list.append(binop_node.left)
-        typehints_list.append(binop_node.right)
-        return typehints_list
+    def _parse_binops_typehints(self, binop_node: nodes.BinOp) -> list[nodes.NodeNG]:
+        typehints: list[nodes.NodeNG] = []
+        pending: list[nodes.NodeNG] = [binop_node]
+        while pending:
+            node = pending.pop()
+            if self._is_binop_union_annotation(node):
+                # Visit the left operand first, even in a parenthesized union.
+                pending.extend((node.right, node.left))
+            else:
+                typehints.append(node)
+        return typehints
 
     def _check_union_types(
         self, types: list[nodes.NodeNG], annotation: nodes.NodeNG
