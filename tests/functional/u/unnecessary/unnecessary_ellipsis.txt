@@ -5,3 +5,5 @@ unnecessary-ellipsis:66:4:66:7:DocstringAndEllipsis:Unnecessary ellipsis constan
 unnecessary-ellipsis:143:8:143:11:ProtocolWithImplementation.value:Unnecessary ellipsis constant:UNDEFINED
 unnecessary-ellipsis:158:12:158:15:ProtocolWithTypeCheckingAndImplementation.static_only:Unnecessary ellipsis constant:UNDEFINED
 unnecessary-ellipsis:166:12:166:15:NonProtocolWithTypeChecking.static_only:Unnecessary ellipsis constant:UNDEFINED
+unnecessary-ellipsis:190:8:190:11:after_statement_in_else:Unnecessary ellipsis constant:UNDEFINED
+unnecessary-ellipsis:224:8:224:11:after_statement_in_finally:Unnecessary ellipsis constant:UNDEFINED

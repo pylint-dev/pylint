@@ -1,6 +1,6 @@
 """Emit a warning when the ellipsis constant is used and can be avoided"""
 
-# pylint: disable=missing-docstring, too-few-public-methods, invalid-name, unused-argument, comparison-of-constants
+# pylint: disable=missing-docstring, too-few-public-methods, invalid-name, unused-argument, comparison-of-constants, useless-else-on-loop
 
 from typing import TYPE_CHECKING, List, overload, Protocol, Union
 
@@ -172,3 +172,53 @@ class ProtocolWithNestedCondition(Protocol):
             def nested_method(self) -> int:
                 """A nested protocol method."""
                 ...
+
+
+def alone_in_else(value):
+    if value:
+        value += 1
+        value += 2
+    else:
+        ...
+
+
+def after_statement_in_else(value):
+    if value:
+        value += 1
+    else:
+        print(value)
+        ...  # [unnecessary-ellipsis]
+
+
+def alone_in_for_else(values):
+    for value in values:
+        print(value)
+        print(value)
+    else:
+        ...
+
+
+def alone_in_while_else(value):
+    while value:
+        value -= 1
+        print(value)
+    else:
+        ...
+
+
+def alone_in_try_else(value):
+    try:
+        value += 1
+        value += 2
+    except ValueError:
+        pass
+    else:
+        ...
+
+
+def after_statement_in_finally(value):
+    try:
+        value += 1
+    finally:
+        print(value)
+        ...  # [unnecessary-ellipsis]

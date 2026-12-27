@@ -1,0 +1,5 @@
+Fix a false negative for ``unnecessary-ellipsis`` when an ellipsis follows
+another statement in an ``else`` or ``finally`` block whose parent statement has
+only one statement in its body.
+
+Refs #12223
