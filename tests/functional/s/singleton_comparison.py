@@ -40,3 +40,7 @@ def check_walrus(func):
     if (val := func()) == None:  # [singleton-comparison]
         return val
     return None
+
+
+ternary_or = 1 if (x or y) == True else 0  # [singleton-comparison]
+ternary_lambda = 1 if (lambda: 1) == True else 0  # [singleton-comparison]

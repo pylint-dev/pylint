@@ -20,3 +20,5 @@ singleton-comparison:32:3:32:18::Comparison '(x < y) == None' should be '(x < y)
 singleton-comparison:34:3:34:19::Comparison '(x or y) == True' should be '(x or y) is True' if checking for the singleton value True, or 'x or y' if testing for truthiness:UNDEFINED
 singleton-comparison:36:4:36:20::Comparison '(x or y) == True' should be '(x or y) is True' if checking for the singleton value True, or 'bool(x or y)' if testing for truthiness:UNDEFINED
 singleton-comparison:40:7:40:30:check_walrus:"Comparison '(val := func()) == None' should be '(val := func()) is None'":UNDEFINED
+singleton-comparison:45:18:45:34::Comparison '(x or y) == True' should be '(x or y) is True' if checking for the singleton value True, or 'x or y' if testing for truthiness:UNDEFINED
+singleton-comparison:46:22:46:41::"Comparison '(lambda: 1) == True' should be '(lambda: 1) is True' if checking for the singleton value True, or '(lambda: 1)' if testing for truthiness":UNDEFINED
