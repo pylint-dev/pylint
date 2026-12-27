@@ -1,6 +1,6 @@
-``is_builtin_object`` from ``pylint.checkers.utils`` is deprecated and will be removed
-in pylint 5.0. Use ``inferred_is_from_module(inferred, "builtins")`` instead, or
-``inferred_is_module_member(inferred, "builtins", "len")`` to also check the name. They
-are the counterparts, for an inferred value, of ``is_module_member``.
+``is_builtin_object`` and ``is_super`` from ``pylint.checkers.utils`` are deprecated and
+will be removed in pylint 5.0. Use ``inferred_is_from_module(inferred, "builtins")`` and
+``inferred_is_module_member(inferred, "builtins", "super")`` instead. They are the
+counterparts, for an inferred value, of ``is_module_member``.
 
 Refs #12219

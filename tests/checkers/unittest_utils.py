@@ -1141,3 +1141,16 @@ def test_safe_slots_returns_nothing_for_inconsistent_bases() -> None:
         __slots__ = ("label",)
     """)
     assert utils.safe_slots(node) is None
+
+
+def test_is_super_is_deprecated() -> None:
+    """It still answers, but inferred_is_module_member is the one to call now."""
+    code = astroid.extract_node("""
+    super #@
+    len #@
+    """)
+
+    with pytest.warns(DeprecationWarning, match="is_super has been deprecated"):
+        assert utils.is_super(next(code[0].infer())) is True
+    with pytest.warns(DeprecationWarning, match="is_super has been deprecated"):
+        assert utils.is_super(next(code[1].infer())) is False

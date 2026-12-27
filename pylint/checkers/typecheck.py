@@ -54,7 +54,6 @@ from pylint.checkers.utils import (
     is_none,
     is_overload_stub,
     is_postponed_evaluation_enabled,
-    is_super,
     node_ignores_exception,
     only_required_for_messages,
     safe_infer,
@@ -507,7 +506,10 @@ def _emit_no_member(
         return False
     if ignored_none and isinstance(owner, nodes.Const) and owner.value is None:
         return False
-    if is_super(owner) or getattr(owner, "type", None) == "metaclass":
+    if (
+        inferred_is_module_member(owner, "builtins", "super")
+        or getattr(owner, "type", None) == "metaclass"
+    ):
         return False
     if owner_name and ignored_mixins and mixin_class_rgx.match(owner_name):
         return False

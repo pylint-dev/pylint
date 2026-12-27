@@ -325,8 +325,16 @@ def inferred_is_module_member(
     return inferred.name == name and inferred.root().name == module  # type: ignore[no-any-return]
 
 
+# TODO: 5.0: Remove is_super, deprecated in favor of inferred_is_module_member.
 def is_super(node: nodes.NodeNG) -> bool:
     """Return True if the node is referencing the "super" builtin function."""
+    warnings.warn(
+        "is_super has been deprecated. Use "
+        "inferred_is_module_member(node, 'builtins', 'super') instead. "
+        "It will be removed in pylint 5.0.",
+        DeprecationWarning,
+        stacklevel=2,
+    )
     return inferred_is_module_member(node, "builtins", "super")
 
 
