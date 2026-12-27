@@ -40,7 +40,6 @@ from pylint.checkers.utils import (
     inferred_is_module_member,
     is_attr_private,
     is_attr_protected,
-    is_builtin_object,
     is_comprehension,
     is_in_stub_file,
     is_iterable,
@@ -449,7 +448,7 @@ def _different_parameters(
 
 
 def _is_invalid_base_class(cls: nodes.ClassDef) -> bool:
-    return cls.name in INVALID_BASE_CLASSES and is_builtin_object(cls)
+    return cls.name in INVALID_BASE_CLASSES and inferred_is_from_module(cls, "builtins")
 
 
 def _has_data_descriptor(cls: nodes.ClassDef, attr: str) -> bool:
@@ -2646,7 +2645,7 @@ a metaclass class method.",
                     match klass:
                         case astroid.Instance(
                             _proxied=nodes.ClassDef(name="super") as p
-                        ) if is_builtin_object(p):
+                        ) if inferred_is_from_module(p, "builtins"):
                             return
                         case objects.Super():
                             return

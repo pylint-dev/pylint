@@ -317,8 +317,19 @@ def is_error(node: nodes.FunctionDef) -> bool:
 builtins = builtins.__dict__.copy()  # type: ignore[assignment]
 
 
+# TODO: 5.0: Remove is_builtin_object, deprecated in favor of inferred_is_from_module.
 def is_builtin_object(node: nodes.NodeNG) -> bool:
-    """Returns True if the given node is an object from the __builtin__ module."""
+    """Returns True if the given node is an object from the builtins module.
+
+    Deprecated: call ``inferred_is_from_module(node, "builtins")`` instead.
+    """
+    warnings.warn(
+        "is_builtin_object has been deprecated. Use "
+        "inferred_is_from_module(node, 'builtins') instead. "
+        "It will be removed in pylint 5.0.",
+        DeprecationWarning,
+        stacklevel=2,
+    )
     return node and inferred_is_from_module(node, "builtins")
 
 

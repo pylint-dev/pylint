@@ -841,6 +841,24 @@ def test_is_typing_member_is_deprecated() -> None:
         assert utils.is_typing_member(code, ("Literal",)) is True
 
 
+def test_is_builtin_object_is_deprecated() -> None:
+    """It still answers, but inferred_is_from_module is the one to call now."""
+    code = astroid.extract_node("""
+    class Parent:
+        pass
+
+    len #@
+    Parent #@
+    """)
+
+    with pytest.warns(
+        DeprecationWarning, match="is_builtin_object has been deprecated"
+    ):
+        assert utils.is_builtin_object(utils.safe_infer(code[0])) is True
+        assert utils.is_builtin_object(utils.safe_infer(code[1])) is False
+        assert not utils.is_builtin_object(None)
+
+
 def test_is_reassigned_after_current_requires_isinstance_check() -> None:
     tree = astroid.parse("""
     CONSTANT = 1
