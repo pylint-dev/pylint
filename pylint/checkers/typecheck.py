@@ -1527,8 +1527,16 @@ accessed. Python regular expressions are accepted.",
                     # We were unable to infer return values of the call, skipping
                     continue
 
-                if any(return_node.callable() for return_node in call_results):
-                    # Only raise this issue if *all* the inferred values are not callable
+                if any(
+                    return_node.callable()
+                    or (
+                        isinstance(return_node, astroid.Instance)
+                        and not has_known_bases(return_node)
+                    )
+                    for return_node in call_results
+                ):
+                    # Only raise this issue if *all* the inferred values are not
+                    # callable. An unknown base may define ``__call__``.
                     continue
 
                 self.add_message("not-callable", node=node, args=node.func.as_string())
