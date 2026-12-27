@@ -425,3 +425,12 @@ def nested_async_function_with_the_same_name(var):  # [inconsistent-return-state
     if var > 0:
         return var
     print(nested_async_function_with_the_same_name)
+
+
+def raise_unknown_exception_in_try(arg1, error):  # [inconsistent-return-statements]
+    try:
+        if arg1:
+            return arg1
+        raise error
+    except ValueError:
+        return None
