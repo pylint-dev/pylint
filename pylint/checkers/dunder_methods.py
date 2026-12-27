@@ -2,9 +2,6 @@
 # For details: https://github.com/pylint-dev/pylint/blob/main/LICENSE
 # Copyright (c) https://github.com/pylint-dev/pylint/blob/main/CONTRIBUTORS.txt
 
-# Errors to fix: remove a line once the file is clean for it
-# pyright: reportAttributeAccessIssue=false
-
 from __future__ import annotations
 
 from typing import TYPE_CHECKING
@@ -54,7 +51,7 @@ class DunderCallChecker(BaseChecker):
                 self._dunder_methods.update(dunder_methods)
 
     @staticmethod
-    def within_dunder_or_lambda_def(node: nodes.NodeNG) -> bool:
+    def within_dunder_or_lambda_def(node: nodes.Call, method_name: str) -> bool:
         """Check if dunder method call is within a dunder method definition."""
         parent = node.parent
         while parent is not None:
@@ -62,16 +59,16 @@ class DunderCallChecker(BaseChecker):
                 isinstance(parent, nodes.FunctionDef)
                 and parent.name.startswith("__")
                 and parent.name.endswith("__")
-            ) or DunderCallChecker.is_lambda_rule_exception(parent, node):
+            ) or DunderCallChecker.is_lambda_rule_exception(parent, method_name):
                 return True
             parent = parent.parent
         return False
 
     @staticmethod
-    def is_lambda_rule_exception(ancestor: nodes.NodeNG, node: nodes.NodeNG) -> bool:
+    def is_lambda_rule_exception(ancestor: nodes.NodeNG, method_name: str) -> bool:
         return (
             isinstance(ancestor, nodes.Lambda)
-            and node.func.attrname in UNNECESSARY_DUNDER_CALL_LAMBDA_EXCEPTIONS
+            and method_name in UNNECESSARY_DUNDER_CALL_LAMBDA_EXCEPTIONS
         )
 
     def visit_call(self, node: nodes.Call) -> None:
@@ -79,7 +76,7 @@ class DunderCallChecker(BaseChecker):
         if (
             isinstance(node.func, nodes.Attribute)
             and node.func.attrname in self._dunder_methods
-            and not self.within_dunder_or_lambda_def(node)
+            and not self.within_dunder_or_lambda_def(node, node.func.attrname)
             and not (
                 isinstance(node.func.expr, nodes.Call)
                 and isinstance(node.func.expr.func, nodes.Name)
