@@ -346,15 +346,18 @@ class TestSpellingChecker(CheckerTestCase):  # pylint:disable=too-many-public-me
             pytest.param("mypy", ":", id="mypy top of file directive"),
         ),
     )
-    def test_tool_directives_handling(self, prefix: str, suffix: str) -> None:
+    @pytest.mark.parametrize("spacing", ["", " ", "  ", "\t"])
+    def test_tool_directives_handling(
+        self, prefix: str, suffix: str, spacing: str
+    ) -> None:
         """We're not raising when the directive is at the beginning of comments,
         but we raise if a directive appears later in comment.
         """
-        full_comment = f"# {prefix}{suffix} {prefix}"
+        full_comment = f"#{spacing}{prefix}{suffix} {prefix}"
         args = (
             prefix,
             full_comment,
-            f"  {'^' * len(prefix)}",
+            " " * full_comment.rindex(prefix) + "^" * len(prefix),
             self._get_msg_suggestions(prefix),
         )
         with self.assertAddsMessages(
@@ -412,7 +415,7 @@ class TestSpellingChecker(CheckerTestCase):  # pylint:disable=too-many-public-me
                 args=(
                     "newdirective",
                     full_comment,
-                    "          ^^^^^^^^^^^^",
+                    " " * full_comment.rindex("newdirective") + "^^^^^^^^^^^^",
                     self._get_msg_suggestions("newdirective"),
                 ),
             )
