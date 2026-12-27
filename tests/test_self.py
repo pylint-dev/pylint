@@ -30,7 +30,7 @@ import pytest
 
 from pylint import extensions, modify_sys_path
 from pylint.constants import MAIN_CHECKER_NAME, MSG_TYPES_STATUS
-from pylint.lint.pylinter import PyLinter
+from pylint.lint.pylinter import MANAGER, PyLinter
 from pylint.message import Message
 from pylint.reporters import BaseReporter
 from pylint.reporters.json_reporter import JSON2Reporter
@@ -66,6 +66,17 @@ def _configure_lc_ctype(lc_ctype: str) -> Iterator[None]:
         os.environ.pop(lc_ctype_env)
         if original_lctype:
             os.environ[lc_ctype_env] = original_lctype
+
+
+@pytest.fixture
+def _clear_astroid_cache() -> Iterator[None]:
+    """Clear the modules that linting regrtest_data/directory leaves in the cache.
+
+    They include one named ``package``, and test_regr.py imports another package
+    by that name from regrtest_data.
+    """
+    yield
+    MANAGER.clear_cache()
 
 
 class MultiReporter(BaseReporter):
@@ -1412,6 +1423,7 @@ a.py:1:4: E0001: Parsing failed: 'invalid syntax (a, line 1)' (syntax-error)"""
             code=0,
         )
 
+    @pytest.mark.usefixtures("_clear_astroid_cache")
     @pytest.mark.parametrize("ignore_value", ["ignored_subdirectory", "failing.py"])
     def test_ignore_recursive(self, ignore_value: str) -> None:
         """Tests recursive run of linter ignoring directory using --ignore parameter.
@@ -1425,6 +1437,7 @@ a.py:1:4: E0001: Parsing failed: 'invalid syntax (a, line 1)' (syntax-error)"""
             code=0,
         )
 
+    @pytest.mark.usefixtures("_clear_astroid_cache")
     @pytest.mark.parametrize("ignore_pattern_value", ["ignored_.*", "failing.*"])
     def test_ignore_pattern_recursive(self, ignore_pattern_value: str) -> None:
         """Tests recursive run of linter ignoring directory using --ignore-parameter parameter.
@@ -1473,6 +1486,7 @@ a.py:1:4: E0001: Parsing failed: 'invalid syntax (a, line 1)' (syntax-error)"""
                 code=0,
             )
 
+    @pytest.mark.usefixtures("_clear_astroid_cache")
     @pytest.mark.parametrize("ignore_path_value", [".*ignored.*", ".*failing.*"])
     def test_ignore_path_recursive(self, ignore_path_value: str) -> None:
         """Tests recursive run of linter ignoring directory using --ignore-path parameter.
@@ -1499,6 +1513,7 @@ a.py:1:4: E0001: Parsing failed: 'invalid syntax (a, line 1)' (syntax-error)"""
                     code=0,
                 )
 
+    @pytest.mark.usefixtures("_clear_astroid_cache")
     def test_ignore_path_recursive_current_dir(self) -> None:
         """Tests that path is normalized before checked that is ignored. GitHub issue #6964."""
         with _test_sys_path():
