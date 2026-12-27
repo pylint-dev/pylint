@@ -135,8 +135,7 @@ def _is_owner_ignored(
 
     # Match against ignored classes.
     ignored_classes = set(ignored_classes)
-    qname = owner.qname() if hasattr(owner, "qname") else ""
-    return any(ignore in (attrname, qname) for ignore in ignored_classes)
+    return any(ignore in (attrname, owner.qname()) for ignore in ignored_classes)
 
 
 @singledispatch
@@ -1210,7 +1209,7 @@ accessed. Python regular expressions are accepted.",
             # whenever the inference returns an opaque inference object.
             return
         for owner in non_opaque_inference_results:
-            name = getattr(owner, "name", None)
+            name = owner.name
             if not isinstance(name, str):
                 # e.g. a super() call whose first argument is a PEP 695
                 # TypeVar: its name is the TypeVar's AssignName node.

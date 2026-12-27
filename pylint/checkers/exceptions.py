@@ -272,11 +272,10 @@ class ExceptionRaiseLeafVisitor(BaseVisitor):
         )
 
     def visit_default(self, node: nodes.NodeNG) -> None:
-        name = getattr(node, "name", node.__class__.__name__)
         self._checker.add_message(
             "raising-bad-type",
             node=self._node,
-            args=name,
+            args=node.name,
             confidence=INFERENCE,
         )
 

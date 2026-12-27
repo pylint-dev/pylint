@@ -873,9 +873,7 @@ class BasicChecker(_BasicChecker):
                             func = next(node.args[0].func.infer())
                         except astroid.InferenceError:
                             return
-                        if getattr(
-                            func, "name", None
-                        ) == "iter" and utils.is_builtin_object(func):
+                        if func.name == "iter" and utils.is_builtin_object(func):
                             self.add_message("bad-reversed-sequence", node=node)
                     return
 

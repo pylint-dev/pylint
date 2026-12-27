@@ -178,11 +178,7 @@ def _determine_function_name_type(
             and decorator.attrname in property_names
         ):
             inferred = utils.safe_infer(decorator)
-            if (
-                inferred
-                and hasattr(inferred, "qname")
-                and inferred.qname() in property_classes
-            ):
+            if inferred and inferred.qname() in property_classes:
                 return "attr"
     return "method"
 
