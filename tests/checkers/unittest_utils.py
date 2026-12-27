@@ -11,6 +11,7 @@ import pytest
 from astroid import nodes
 
 from pylint.checkers import utils
+from pylint.constants import IS_PYPY
 
 
 @pytest.mark.parametrize(
@@ -169,8 +170,12 @@ def test_parse_format_method_string_indexed_fields() -> None:
         3,
     )
     assert parse("{[key]} {}") == ([("", [(False, "key")])], 1, 0)
-    # Decimal indices can have leading zeros or non-ASCII digits.
-    assert parse("{01} {1} {\u0661}") == ([], 0, 2)
+    assert parse("{01} {1}") == ([], 0, 2)
+    # PyPy treats non-ASCII decimal digits as field names in str.format.
+    if IS_PYPY:
+        assert parse("{\u0661}") == ([("\u0661", [])], 0, 0)
+    else:
+        assert parse("{\u0661}") == ([], 0, 2)
     assert parse("{²}") == ([("²", [])], 0, 0)
 
 

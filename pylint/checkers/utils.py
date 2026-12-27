@@ -682,8 +682,8 @@ def parse_format_method_string(
 ) -> tuple[list[tuple[str | int, list[tuple[bool, str]]]], int, int]:
     """Parse a PEP 3101 format string.
 
-    Return the named fields and fields with accessors, the number of bare automatic
-    fields, and the number of positional arguments required by explicit indices.
+    Return named fields and fields with attribute or item access, the number of
+    bare automatic fields, and the positional count required by explicit indices.
     """
     keyword_arguments = []
     implicit_pos_args_cnt = 0
