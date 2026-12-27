@@ -227,6 +227,44 @@ ONE_CHECKER_NAMES = (
     "WhileChecker",
 )
 
+# The checkers that take less than a hundredth of the time of the slowest one.
+# CodSpeed measured them in around 10 ms: at this size the result changed by 6%
+# with the CPU of the runner alone, so they run several times in the measure.
+LIGHT_CHECKER_NAMES = frozenset(
+    {
+        "AsyncChecker",
+        "BadBuiltinChecker",
+        "BadChainedComparisonChecker",
+        "BroadTryClauseChecker",
+        "ConfusingConsecutiveElifChecker",
+        "ConsiderRefactorIntoWhileConditionChecker",
+        "ConsiderTernaryExpressionChecker",
+        "ConsiderUsingAnyOrAllChecker",
+        "DataclassChecker",
+        "DictInitMutateChecker",
+        "DocStringStyleChecker",
+        "DunderCallChecker",
+        "DunderChecker",
+        "EllipsisChecker",
+        "EqWithoutHash",
+        "LambdaExpressionChecker",
+        "MagicValueChecker",
+        "MatchStatementChecker",
+        "MisplacedComparisonConstantChecker",
+        "ModifiedIterationChecker",
+        "NotChecker",
+        "OverlappingExceptionsChecker",
+        "PassChecker",
+        "RedefinedLoopNameChecker",
+        "SetMembershipChecker",
+        "SpecialMethodsChecker",
+        "ThreadingChecker",
+        "WhileChecker",
+    }
+)
+assert LIGHT_CHECKER_NAMES <= set(ONE_CHECKER_NAMES)
+LIGHT_CHECKER_ROUNDS = 20
+
 
 class ParsedFile(NamedTuple):
     """A file as the linter hands it to the checkers."""
@@ -295,20 +333,22 @@ def _run_checker(
     linter: PyLinter,
     checker: BaseChecker,
     files: list[tuple[ParsedFile, list[tuple[AstCallback, nodes.NodeNG]]]],
+    rounds: int,
 ) -> None:
     """Run the code of one checker on the files, like the linter does."""
-    checker.open()
-    for file, calls in files:
-        linter.current_name = file.name
-        linter.current_file = file.path
-        linter.file_state = file.state
-        if isinstance(checker, BaseRawFileChecker):
-            checker.process_module(file.tree)
-        if isinstance(checker, BaseTokenChecker):
-            checker.process_tokens(file.tokens)
-        for callback, node in calls:
-            callback(node)
-    checker.close()
+    for _ in range(rounds):
+        checker.open()
+        for file, calls in files:
+            linter.current_name = file.name
+            linter.current_file = file.path
+            linter.file_state = file.state
+            if isinstance(checker, BaseRawFileChecker):
+                checker.process_module(file.tree)
+            if isinstance(checker, BaseTokenChecker):
+                checker.process_tokens(file.tokens)
+            for callback, node in calls:
+                callback(node)
+        checker.close()
 
 
 @pytest.mark.one_checker
@@ -346,6 +386,8 @@ def test_bench_one_checker(
     round.
 
     Every test is checked with the default configuration, not with its own.
+    The light checkers check every test several times, to be measured on
+    more than a few milliseconds.
     """
     linter, parsed = parsed_files
     (checker,) = (c for c in linter.get_checkers() if type(c).__name__ == checker_name)
@@ -355,13 +397,14 @@ def test_bench_one_checker(
     walker = ASTWalker(linter)
     walker.add_checker(checker)
     files = [(file, list(_walk(walker, file.tree))) for file in parsed]
+    rounds = LIGHT_CHECKER_ROUNDS if checker_name in LIGHT_CHECKER_NAMES else 1
 
     def forget_messages(*_: object) -> None:
         linter.reporter.messages.clear()
 
     benchmark.pedantic(
         _run_checker,
-        args=(linter, checker, files),
+        args=(linter, checker, files, rounds),
         setup=forget_messages,
         warmup_rounds=1,
     )
