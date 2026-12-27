@@ -91,6 +91,11 @@ You'll be notified of **missing parameter documentation** but also of
 often arise when parameters are renamed automatically in the code, but not in
 the documentation.
 
+If your documentation tool already displays signature annotations, enable
+``redundant-type-doc`` to flag parameters with a type in both places. This
+warning is disabled by default. It checks for the presence of types without
+comparing their values. Type comments do not count as signature annotations.
+
 :ref:`no-docstring-rgx <no-docstring-rgx-option>` also skips all ``docparams``
 checks on matching functions and methods, even when they have a docstring.
 The default pattern (``^_``) matches names that start with an underscore. To check ``__init__`` while leaving other

@@ -134,6 +134,13 @@ class DocstringParameterChecker(BaseChecker):
             "missing-any-param-doc",
             "Please add parameter and/or type documentation.",
         ),
+        "W9023": (
+            'Parameter types specified in both the signature and the docstring for "%s"',
+            "redundant-type-doc",
+            "Used when a parameter has a type annotation in the signature and "
+            "a type in the docstring. Disabled by default.",
+            {"default_enabled": False},
+        ),
     }
 
     options = (
@@ -609,6 +616,21 @@ class DocstringParameterChecker(BaseChecker):
             expected_but_ignored_argument_names,
             warning_node,
         )
+        if params_with_type:
+            documented = {name.lstrip("*") for name in params_with_type}
+            annotated = utils.args_with_signature_annotation(arguments_node)
+            redundant = {
+                name
+                for name in documented & annotated
+                if not (ignored_argument_names and ignored_argument_names.match(name))
+            }
+            if redundant:
+                self.add_message(
+                    "redundant-type-doc",
+                    args=(", ".join(sorted(redundant)),),
+                    node=warning_node,
+                    confidence=HIGH,
+                )
         params_with_type |= utils.args_with_annotation(arguments_node)
 
         if not tolerate_missing_params:
