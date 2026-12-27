@@ -266,3 +266,41 @@ class MethodByName:
         method()
         method = getattr(self, "_call_%s" % self.meth_name, None)  # pylint: disable=consider-using-f-string
         method()
+
+
+# A property with several results, one of them an instance of a class with a
+# base that can't be inferred: that base may define ``__call__``.
+from missing_module import Unknown, something  # pylint: disable=import-error
+
+
+class ChildOfUnknown(Unknown):
+    pass
+
+
+class ChildOfKnown:
+    pass
+
+
+class PropertyWithSeveralResults:
+    Child = ChildOfUnknown
+
+    @property
+    def unknown_base(self):
+        if something:
+            return something()
+        return ChildOfUnknown()
+
+    @property
+    def known_bases(self):
+        if something:
+            return something()
+        return ChildOfKnown()
+
+    @property
+    def unknown_base_from_class_attribute(self):
+        return self.Child()
+
+    def call_properties(self, arg1):
+        self.unknown_base(arg1)
+        self.known_bases(arg1)  # [not-callable]
+        self.unknown_base_from_class_attribute(arg1)
