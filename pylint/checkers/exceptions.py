@@ -2,6 +2,11 @@
 # For details: https://github.com/pylint-dev/pylint/blob/main/LICENSE
 # Copyright (c) https://github.com/pylint-dev/pylint/blob/main/CONTRIBUTORS.txt
 
+# Errors to fix: remove a line once the file is clean for it
+# pyright: reportArgumentType=false
+# pyright: reportAttributeAccessIssue=false
+# pyright: reportReturnType=false
+
 """Checks for various exception related errors."""
 
 from __future__ import annotations
@@ -272,11 +277,10 @@ class ExceptionRaiseLeafVisitor(BaseVisitor):
         )
 
     def visit_default(self, node: nodes.NodeNG) -> None:
-        name = getattr(node, "name", node.__class__.__name__)
         self._checker.add_message(
             "raising-bad-type",
             node=self._node,
-            args=name,
+            args=node.name,
             confidence=INFERENCE,
         )
 

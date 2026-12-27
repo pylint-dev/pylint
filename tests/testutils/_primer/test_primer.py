@@ -19,6 +19,7 @@ from pylint.constants import IS_PYPY
 from pylint.reporters.json_reporter import JSONMessage
 from pylint.testutils._primer import PackageToLint
 from pylint.testutils._primer.comparator import PackageDiff, iter_common_keys
+from pylint.testutils._primer.package_to_lint import PRIMER_DIRECTORY_PATH
 from pylint.testutils._primer.primer import Primer
 from pylint.testutils._primer.primer_compare_command import CompareCommand
 from pylint.testutils._primer.primer_run_command import RunCommand
@@ -108,12 +109,14 @@ def test_run_batches(
         )
         for name in ("apple", "banana", "cherry")
     }
-    config = argparse.Namespace(type="pr", batches=batches, batchIdx=batch_idx)
+    config = argparse.Namespace(
+        type="pr", batches=batches, batchIdx=batch_idx, cache=False
+    )
     with (
         patch.object(RunCommand, "_lint_package", return_value=([], [])),
         patch("pylint.testutils._primer.primer_run_command.Repo") as repo,
     ):
-        repo.return_value.head.object.hexsha = "abc123"
+        repo.return_value.__enter__.return_value.head.object.hexsha = "abc123"
         RunCommand(tmp_path, packages, config).run()
     version = f"{sys.version_info[0]}.{sys.version_info[1]}"
     (output,) = tmp_path.iterdir()
@@ -121,6 +124,12 @@ def test_run_batches(
     assert json.loads(output.read_text(encoding="utf-8")) == {
         name: {"commit": "abc123", "messages": []} for name in expected_packages
     }
+
+
+def test_output_of_main_is_next_to_the_clones(tmp_path: Path) -> None:
+    config = argparse.Namespace(type="main", batches=None, batchIdx=None)
+    output_path = RunCommand(tmp_path, {}, config).output_path
+    assert output_path.parent == PRIMER_DIRECTORY_PATH.resolve()
 
 
 def test_truncated_compare_stops_iterating_packages() -> None:

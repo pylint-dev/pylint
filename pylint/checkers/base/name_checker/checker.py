@@ -2,6 +2,11 @@
 # For details: https://github.com/pylint-dev/pylint/blob/main/LICENSE
 # Copyright (c) https://github.com/pylint-dev/pylint/blob/main/CONTRIBUTORS.txt
 
+# Errors to fix: remove a line once the file is clean for it
+# pyright: reportArgumentType=false
+# pyright: reportAssignmentType=false
+# pyright: reportAttributeAccessIssue=false
+
 """Basic checker for Python code."""
 
 from __future__ import annotations
@@ -178,11 +183,7 @@ def _determine_function_name_type(
             and decorator.attrname in property_names
         ):
             inferred = utils.safe_infer(decorator)
-            if (
-                inferred
-                and hasattr(inferred, "qname")
-                and inferred.qname() in property_classes
-            ):
+            if inferred and inferred.qname() in property_classes:
                 return "attr"
     return "method"
 
