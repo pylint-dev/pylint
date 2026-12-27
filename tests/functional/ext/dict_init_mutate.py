@@ -119,3 +119,11 @@ lazy["read"] = lambda: lazy["value"]
 # A lambda's default value is evaluated with the assignment.
 eager = {}
 eager["read"] = lambda value=eager["value"]: value
+
+# Dictionaries unpacked in the literal are kept as is in the suggestion
+defaults = {"dir": "bin"}
+unpacked = {**defaults}  # [dict-init-mutate]
+unpacked["user"] = "me"
+
+unpacked = {"workers": 5, **defaults, "dir": "lib"}  # [dict-init-mutate]
+unpacked["user"] = "me"

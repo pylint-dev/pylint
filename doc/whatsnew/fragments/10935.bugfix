@@ -1,0 +1,5 @@
+Fix the dictionary suggested by ``dict-init-mutate`` when the initial literal unpacks another
+dictionary. It was not valid Python: ``{**: defaults, 'user': 'me'}`` instead of
+``{**defaults, 'user': 'me'}``.
+
+Refs #10935
