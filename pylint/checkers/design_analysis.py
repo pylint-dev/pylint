@@ -19,6 +19,7 @@ from astroid.brain.brain_attrs import ATTRS_NAMES
 
 from pylint.checkers import BaseChecker
 from pylint.checkers.utils import (
+    QualifiedNames,
     has_known_bases,
     is_enum,
     is_module_member,
@@ -124,6 +125,9 @@ GENERATED_METHODS_DECORATORS = frozenset(
 TYPING_NAMEDTUPLE = "typing.NamedTuple"
 TYPING_TYPEDDICT = "typing.TypedDict"
 TYPING_EXTENSIONS_TYPEDDICT = "typing_extensions.TypedDict"
+DATA_CLASS_BASES = QualifiedNames(
+    TYPING_NAMEDTUPLE, TYPING_TYPEDDICT, TYPING_EXTENSIONS_TYPEDDICT
+)
 
 # Set of stdlib classes to ignore when calculating number of ancestors
 STDLIB_CLASSES_IGNORE_ANCESTOR = frozenset(
@@ -218,11 +222,7 @@ def _is_exempt_from_public_methods(node: nodes.ClassDef) -> bool:
     for ancestor in node.ancestors():
         if is_enum(ancestor):
             return True
-        if ancestor.qname() in (
-            TYPING_NAMEDTUPLE,
-            TYPING_TYPEDDICT,
-            TYPING_EXTENSIONS_TYPEDDICT,
-        ):
+        if DATA_CLASS_BASES.includes(ancestor):
             return True
 
     # Or if it's a dataclass

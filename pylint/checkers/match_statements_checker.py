@@ -15,7 +15,11 @@ import astroid.exceptions
 from astroid import nodes
 
 from pylint.checkers import BaseChecker
-from pylint.checkers.utils import only_required_for_messages, safe_infer
+from pylint.checkers.utils import (
+    QualifiedNames,
+    only_required_for_messages,
+    safe_infer,
+)
 from pylint.interfaces import HIGH, INFERENCE
 
 if TYPE_CHECKING:
@@ -24,7 +28,7 @@ if TYPE_CHECKING:
 
 # List of builtin classes which match self
 # https://docs.python.org/3/reference/compound_stmts.html#class-patterns
-MATCH_CLASS_SELF_NAMES = {
+MATCH_CLASS_SELF_NAMES = QualifiedNames(
     "builtins.bool",
     "builtins.bytearray",
     "builtins.bytes",
@@ -36,7 +40,7 @@ MATCH_CLASS_SELF_NAMES = {
     "builtins.set",
     "builtins.str",
     "builtins.tuple",
-}
+)
 
 
 class MatchStatementChecker(BaseChecker):
@@ -133,10 +137,9 @@ class MatchStatementChecker(BaseChecker):
                 pattern=None,
             ):
                 inferred = safe_infer(cls_name)
-                if (
-                    isinstance(inferred, nodes.ClassDef)
-                    and inferred.qname() in MATCH_CLASS_SELF_NAMES
-                ):
+                if isinstance(
+                    inferred, nodes.ClassDef
+                ) and MATCH_CLASS_SELF_NAMES.includes(inferred):
                     self.add_message(
                         "match-class-bind-self",
                         node=node,
@@ -153,7 +156,7 @@ class MatchStatementChecker(BaseChecker):
         try:
             match_args = inferred.getattr("__match_args__")
         except astroid.exceptions.NotFoundError:
-            if inferred.qname() in MATCH_CLASS_SELF_NAMES:
+            if MATCH_CLASS_SELF_NAMES.includes(inferred):
                 return ["<self>"]
             return None
         except astroid.exceptions.InferenceError:
@@ -213,7 +216,7 @@ class MatchStatementChecker(BaseChecker):
             if not (
                 isinstance(inferred, nodes.ClassDef)
                 and (
-                    inferred.qname() in MATCH_CLASS_SELF_NAMES
+                    MATCH_CLASS_SELF_NAMES.includes(inferred)
                     or "tuple" in inferred.basenames
                 )
             ):

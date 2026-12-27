@@ -57,6 +57,9 @@ FUTURE = "__future__"
 # regexp for ignored argument name
 IGNORED_ARGUMENT_NAMES = re.compile("_.*|^ignored_|^unused_")
 TYPING_MODULE = "typing"
+NEVER_RETURNING_ANNOTATIONS = utils.QualifiedNames(
+    *TYPING_NORETURN, *TYPING_NEVER, "typing._SpecialForm"
+)
 
 DICT_TYPES = (
     objects.DictValues,
@@ -3056,11 +3059,7 @@ class VariablesChecker(BaseChecker):
                     inferred_return = utils.safe_infer(inferred_func.returns)
                     if isinstance(
                         inferred_return, nodes.FunctionDef
-                    ) and inferred_return.qname() in {
-                        *TYPING_NORETURN,
-                        *TYPING_NEVER,
-                        "typing._SpecialForm",
-                    }:
+                    ) and NEVER_RETURNING_ANNOTATIONS.includes(inferred_return):
                         return
                     # typing_extensions.NoReturn returns a _SpecialForm
                     if (

@@ -187,3 +187,18 @@ def good_cm_no_cleanup():
 def good_cm_no_cleanup_genfunc():
     with good_cm_no_cleanup() as context:
         yield context * 2
+
+
+@contextlib.contextmanager
+def good_cm_except_then_statement():
+    contextvar = "acquired context"
+    try:
+        yield contextvar
+    except GeneratorExit:
+        print("good cm exit")
+    print("after the handler")
+
+
+def good_cm_except_then_statement_genfunc():
+    with good_cm_except_then_statement() as context:
+        yield context * 2

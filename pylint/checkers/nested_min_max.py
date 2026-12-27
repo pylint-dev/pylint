@@ -17,7 +17,11 @@ from astroid import nodes, objects
 from astroid.const import Context
 
 from pylint.checkers import BaseChecker
-from pylint.checkers.utils import only_required_for_messages, safe_infer
+from pylint.checkers.utils import (
+    QualifiedNames,
+    only_required_for_messages,
+    safe_infer,
+)
 from pylint.interfaces import INFERENCE
 
 if TYPE_CHECKING:
@@ -38,7 +42,7 @@ class NestedMinMaxChecker(BaseChecker):
     for nested call with minimal benefits.
     """
 
-    FUNC_NAMES = ("builtins.min", "builtins.max")
+    FUNC_NAMES = QualifiedNames("builtins.min", "builtins.max")
 
     name = "nested_min_max"
     msgs = {
@@ -54,9 +58,8 @@ class NestedMinMaxChecker(BaseChecker):
         cls, node: nodes.Call
     ) -> nodes.FunctionDef | None:
         inferred = safe_infer(node.func)
-        if (
-            isinstance(inferred, nodes.FunctionDef)
-            and inferred.qname() in cls.FUNC_NAMES
+        if isinstance(inferred, nodes.FunctionDef) and cls.FUNC_NAMES.includes(
+            inferred
         ):
             return inferred
         return None

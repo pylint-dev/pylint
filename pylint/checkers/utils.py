@@ -55,6 +55,27 @@ COMP_NODE_TYPES = (
     nodes.DictComp,
     nodes.GeneratorExp,
 )
+
+
+class QualifiedNames:
+    """Qualified names, to tell if an inferred value is one of them.
+
+    ``qname()`` builds the qualified name through every parent frame on each
+    call, so the name alone is compared first: the qualified name is only built
+    for a value named like one of them.
+    """
+
+    __slots__ = ("_names", "_qnames")
+
+    def __init__(self, *qnames: str) -> None:
+        self._qnames = frozenset(qnames)
+        self._names = frozenset(qname.rpartition(".")[2] for qname in qnames)
+
+    def includes(self, inferred: nodes.NodeNG | bases.Proxy) -> bool:
+        """Return True if the inferred value has one of the qualified names."""
+        return inferred.name in self._names and inferred.qname() in self._qnames
+
+
 EXCEPTIONS_MODULE = "builtins"
 ABC_MODULES = {"abc", "_py_abc"}
 ABC_METHODS = {
@@ -63,8 +84,8 @@ ABC_METHODS = {
     "abc.abstractclassmethod",
     "abc.abstractstaticmethod",
 }
-TYPING_PROTOCOLS = frozenset(
-    {"typing.Protocol", "typing_extensions.Protocol", ".Protocol"}
+TYPING_PROTOCOLS = QualifiedNames(
+    "typing.Protocol", "typing_extensions.Protocol", ".Protocol"
 )
 COMMUTATIVE_OPERATORS = frozenset({"*", "+", "^", "&", "|"})
 REVERSED_COMPS = {"<": ">", "<=": ">=", ">": "<", ">=": "<=", "==": "==", "!=": "!="}
@@ -256,14 +277,14 @@ SUBSCRIPTABLE_CLASSES_PEP585 = frozenset(
 
 SINGLETON_VALUES = {True, False, None}
 
-TERMINATING_FUNCS_QNAMES = frozenset(
-    {
-        "_sitebuiltins.Quitter",
-        "sys.exit",
-        "posix._exit",
-        "nt._exit",
-        "unittest.case.TestCase.fail",
-    }
+_PROPERTY_CLASSES = QualifiedNames("builtins.property", "functools.cached_property")
+_TYPING_NEVER_OR_NORETURN = QualifiedNames(*TYPING_NEVER, *TYPING_NORETURN)
+TERMINATING_FUNCS_QNAMES = QualifiedNames(
+    "_sitebuiltins.Quitter",
+    "sys.exit",
+    "posix._exit",
+    "nt._exit",
+    "unittest.case.TestCase.fail",
 )
 
 
@@ -930,7 +951,7 @@ def is_property_setter_or_deleter(node: nodes.NodeNG) -> bool:
 def _is_property_decorator(decorator: nodes.Name) -> bool:
     for inferred in decorator.infer():
         if isinstance(inferred, nodes.ClassDef):
-            if inferred.qname() in {"builtins.property", "functools.cached_property"}:
+            if _PROPERTY_CLASSES.includes(inferred):
                 return True
             for ancestor in inferred.ancestors():
                 if inferred_is_module_member(ancestor, "builtins", "property"):
@@ -1790,13 +1811,13 @@ def is_protocol_class(cls: nodes.NodeNG) -> bool:
         return False
 
     # Return if klass is protocol
-    if cls.qname() in TYPING_PROTOCOLS:
+    if TYPING_PROTOCOLS.includes(cls):
         return True
 
     for base in cls.bases:
         try:
             for inf_base in base.infer():
-                if inf_base.qname() in TYPING_PROTOCOLS:
+                if TYPING_PROTOCOLS.includes(inf_base):
                     return True
         except astroid.InferenceError:
             continue
@@ -2482,7 +2503,7 @@ def _calls_terminating_func(node: nodes.Call) -> bool:
             # ``_sitebuiltins.Quitter`` (``exit``/``quit`` are instances of it).
             has_other_target = True
             continue
-        if inferred.qname() in TERMINATING_FUNCS_QNAMES:
+        if TERMINATING_FUNCS_QNAMES.includes(inferred):
             # Inference can also yield Uninferable for platform-specific exits.
             return True
         match inferred:
@@ -2499,15 +2520,11 @@ def _calls_terminating_func(node: nodes.Call) -> bool:
             )
             and isinstance(inferred.returns, (nodes.Name, nodes.Attribute))
             and (inferred_func := safe_infer(inferred.returns))
-            and inferred_func.qname()
-            in (
-                *TYPING_NEVER,
-                *TYPING_NORETURN,
-                # In Python 3.7 - 3.8, NoReturn is alias of '_SpecialForm'
-                # "typing._SpecialForm",
-                # But 'typing.Any' also inherits _SpecialForm
-                # See #9751
-            )
+            # In Python 3.7 - 3.8, NoReturn is alias of '_SpecialForm'
+            # "typing._SpecialForm",
+            # But 'typing.Any' also inherits _SpecialForm
+            # See #9751
+            and _TYPING_NEVER_OR_NORETURN.includes(inferred_func)
         ):
             has_annotated_terminator = True
         else:

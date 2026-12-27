@@ -16,6 +16,10 @@ from astroid import nodes
 from pylint.checkers import utils
 from pylint.checkers.base.basic_checker import _BasicChecker
 
+GENERATOR_EXIT_HANDLERS = utils.QualifiedNames(
+    "builtins.GeneratorExit", "builtins.Exception"
+)
+
 
 class FunctionChecker(_BasicChecker):
     """Check if a function definition handles possible side effects."""
@@ -105,10 +109,7 @@ class FunctionChecker(_BasicChecker):
                     # handles all exceptions (bare except)
                     return True
                 inferred = utils.safe_infer(handler.type)
-                if inferred and inferred.qname() in {
-                    "builtins.GeneratorExit",
-                    "builtins.Exception",
-                }:
+                if inferred and GENERATOR_EXIT_HANDLERS.includes(inferred):
                     return True
             return False
 

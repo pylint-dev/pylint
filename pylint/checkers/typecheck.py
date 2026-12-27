@@ -38,6 +38,7 @@ from astroid.typing import InferenceResult, SuccessfulInferenceResult
 
 from pylint.checkers import BaseChecker, utils
 from pylint.checkers.utils import (
+    QualifiedNames,
     decorated_with,
     decorated_with_property,
     has_known_bases,
@@ -76,7 +77,10 @@ CallableObjects: TypeAlias = (
     | nodes.ClassDef
 )
 
-STR_FORMAT = {"builtins.str.format"}
+STR_FORMAT = QualifiedNames("builtins.str.format")
+# ``EnumMeta`` was renamed to ``EnumType`` in Python 3.10.
+ENUM_METACLASSES = QualifiedNames("enum.EnumMeta", "enum.EnumType")
+NOT_CALLABLE_EXEMPTED = QualifiedNames("builtins.function", "typing.NamedTuple")
 ASYNCIO_COROUTINE = "asyncio.coroutines.coroutine"
 TYPE_ANNOTATION_NODES_TYPES = (
     nodes.AnnAssign,
@@ -456,11 +460,7 @@ def _is_enum_owner(owner: astroid.Instance | nodes.ClassDef) -> bool:
         metaclass = owner.metaclass()
     except astroid.MroError:
         return False
-    # ``EnumMeta`` was renamed to ``EnumType`` in Python 3.10.
-    return metaclass is not None and metaclass.qname() in {
-        "enum.EnumMeta",
-        "enum.EnumType",
-    }
+    return metaclass is not None and ENUM_METACLASSES.includes(metaclass)
 
 
 def _has_mangled_attribute(owner: astroid.Instance | nodes.ClassDef, name: str) -> bool:
@@ -1779,7 +1779,7 @@ accessed. Python regular expressions are accepted.",
                     # by keyword argument, as in `.format(self=self)`.
                     # It's perfectly valid to so, so we're just skipping
                     # it if that's the case.
-                    if not (keyword == "self" and called.qname() in STR_FORMAT):
+                    if not (keyword == "self" and STR_FORMAT.includes(called)):
                         self.add_message(
                             "redundant-keyword-arg",
                             node=node,
@@ -2013,7 +2013,7 @@ accessed. Python regular expressions are accepted.",
             if "__get__" in inferred_call.locals:
                 return
             # These instances are callable despite not exposing __call__ in astroid.
-            if inferred_call.qname() in {"builtins.function", "typing.NamedTuple"}:
+            if NOT_CALLABLE_EXEMPTED.includes(inferred_call):
                 return
 
         self.add_message("not-callable", node=node, args=node.func.as_string())

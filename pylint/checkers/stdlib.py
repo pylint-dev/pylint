@@ -31,6 +31,7 @@ DeprecationDict = dict[tuple[int, int, int], set[str]]
 OPEN_FILES_MODE = ("open", "file")
 OPEN_FILES_FUNCS = (*OPEN_FILES_MODE, "read_text", "write_text")
 UNITTEST_CASE = "unittest.case"
+DATETIME_TIME = utils.QualifiedNames("_pydatetime.time", "datetime.time")
 COPY_COPY = "copy.copy"
 ENV_GETTERS = ("os.getenv",)
 SUBPROCESS_RUN = "subprocess.run"
@@ -971,10 +972,7 @@ class StdlibChecker(DeprecatedMixin, BaseChecker):
             inferred = next(node.infer())
         except astroid.InferenceError:
             return
-        if isinstance(inferred, astroid.Instance) and inferred.qname() in {
-            "_pydatetime.time",
-            "datetime.time",
-        }:
+        if isinstance(inferred, astroid.Instance) and DATETIME_TIME.includes(inferred):
             self.add_message("boolean-datetime", node=node)
 
     def _check_open_call(

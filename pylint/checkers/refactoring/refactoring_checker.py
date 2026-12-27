@@ -47,7 +47,7 @@ NodesWithNestedBlocks: TypeAlias = nodes.Try | nodes.While | nodes.For | nodes.I
 _ComparisonOperand: TypeAlias = str | int | float
 _ComparisonEdge: TypeAlias = tuple[_ComparisonOperand, _ComparisonOperand]
 
-KNOWN_INFINITE_ITERATORS = {"itertools.count", "itertools.cycle"}
+KNOWN_INFINITE_ITERATORS = utils.QualifiedNames("itertools.count", "itertools.cycle")
 BUILTIN_EXIT_FUNCS = frozenset(("quit", "exit"))
 _REVERSED_COMPARE = {">": "<", ">=": "<=", "==": "=="}
 # Give up above this many distinct operands in one run of comparisons. Both the
@@ -120,35 +120,31 @@ class _ComparisonGraph:
     source_count: int = 0
 
 
-CALLS_THAT_COULD_BE_REPLACED_BY_WITH = frozenset(
-    (
-        "threading.lock.acquire",
-        "threading._RLock.acquire",
-        "threading.Semaphore.acquire",
-        "multiprocessing.managers.BaseManager.start",
-        "multiprocessing.managers.SyncManager.start",
-    )
+CALLS_THAT_COULD_BE_REPLACED_BY_WITH = utils.QualifiedNames(
+    "threading.lock.acquire",
+    "threading._RLock.acquire",
+    "threading.Semaphore.acquire",
+    "multiprocessing.managers.BaseManager.start",
+    "multiprocessing.managers.SyncManager.start",
 )
-CALLS_RETURNING_CONTEXT_MANAGERS = frozenset(
-    (
-        "_io.open",  # regular 'open()' call
-        "pathlib.Path.open",
-        "pathlib._local.Path.open",  # Python 3.13
-        "codecs.open",
-        "urllib.request.urlopen",
-        "tempfile.NamedTemporaryFile",
-        "tempfile.SpooledTemporaryFile",
-        "tempfile.TemporaryDirectory",
-        "tempfile.TemporaryFile",
-        "zipfile.ZipFile",
-        "zipfile.PyZipFile",
-        "zipfile.ZipFile.open",
-        "zipfile.PyZipFile.open",
-        "tarfile.TarFile",
-        "tarfile.TarFile.open",
-        "multiprocessing.context.BaseContext.Pool",
-        "subprocess.Popen",
-    )
+CALLS_RETURNING_CONTEXT_MANAGERS = utils.QualifiedNames(
+    "_io.open",  # regular 'open()' call
+    "pathlib.Path.open",
+    "pathlib._local.Path.open",  # Python 3.13
+    "codecs.open",
+    "urllib.request.urlopen",
+    "tempfile.NamedTemporaryFile",
+    "tempfile.SpooledTemporaryFile",
+    "tempfile.TemporaryDirectory",
+    "tempfile.TemporaryFile",
+    "zipfile.ZipFile",
+    "zipfile.PyZipFile",
+    "zipfile.ZipFile.open",
+    "zipfile.PyZipFile.open",
+    "tarfile.TarFile",
+    "tarfile.TarFile.open",
+    "multiprocessing.context.BaseContext.Pool",
+    "subprocess.Popen",
 )
 CALLS_THAT_SHOULD_USE_GENERATOR = frozenset(
     # 'any', 'all', definitely should use generator, while 'list', 'tuple',
@@ -267,18 +263,16 @@ def _will_be_released_automatically(node: nodes.Call) -> bool:
     """Checks if a call that could be used in a ``with`` statement is used in an
     alternative construct which would ensure that its __exit__ method is called.
     """
-    callables_taking_care_of_exit = frozenset(
-        (
-            "contextlib._BaseExitStack.enter_context",
-            "contextlib.ExitStack.enter_context",  # necessary for Python 3.6 compatibility
-        )
+    callables_taking_care_of_exit = utils.QualifiedNames(
+        "contextlib._BaseExitStack.enter_context",
+        "contextlib.ExitStack.enter_context",  # necessary for Python 3.6 compatibility
     )
     if not isinstance(node.parent, nodes.Call):
         return False
     func = utils.safe_infer(node.parent.func)
     if not func:
         return False
-    return func.qname() in callables_taking_care_of_exit
+    return callables_taking_care_of_exit.includes(func)
 
 
 def _is_part_of_assignment_target(node: nodes.NodeNG) -> bool:
@@ -676,7 +670,7 @@ class RefactoringChecker(checkers.BaseTokenChecker):
         self._return_nodes: dict[nodes.FunctionDef, list[nodes.Return]] = {}
         self._consider_using_with_stack = ConsiderUsingWithStack()
         self._init()
-        self._never_returning_functions: set[str] = set()
+        self._never_returning_functions = utils.QualifiedNames()
         self._suggest_join_with_non_empty_separator: bool = False
 
     def _init(self) -> None:
@@ -689,8 +683,8 @@ class RefactoringChecker(checkers.BaseTokenChecker):
 
     def open(self) -> None:
         # do this in open since config not fully initialized in __init__
-        self._never_returning_functions = set(
-            self.linter.config.never_returning_functions
+        self._never_returning_functions = utils.QualifiedNames(
+            *self.linter.config.never_returning_functions
         )
         self._suggest_join_with_non_empty_separator = (
             self.linter.config.suggest_join_with_non_empty_separator
@@ -1381,7 +1375,7 @@ class RefactoringChecker(checkers.BaseTokenChecker):
         def _looks_like_infinite_iterator(param: nodes.NodeNG) -> bool:
             inferred = utils.safe_infer(param)
             if isinstance(inferred, bases.Instance):
-                return inferred.qname() in KNOWN_INFINITE_ITERATORS
+                return KNOWN_INFINITE_ITERATORS.includes(inferred)
             return False
 
         if isinstance(node.func, nodes.Attribute):
@@ -2165,7 +2159,7 @@ class RefactoringChecker(checkers.BaseTokenChecker):
             inferred = utils.safe_infer(value.func)
             if not (
                 inferred
-                and inferred.qname() in CALLS_RETURNING_CONTEXT_MANAGERS
+                and CALLS_RETURNING_CONTEXT_MANAGERS.includes(inferred)
                 and isinstance(assignee, (nodes.AssignName, nodes.AssignAttr))
             ):
                 continue
@@ -2214,10 +2208,10 @@ class RefactoringChecker(checkers.BaseTokenChecker):
             return
         could_be_used_in_with = (
             # things like ``lock.acquire()``
-            inferred.qname() in CALLS_THAT_COULD_BE_REPLACED_BY_WITH
+            CALLS_THAT_COULD_BE_REPLACED_BY_WITH.includes(inferred)
             or (
                 # things like ``open("foo")`` which are not already inside a ``with`` statement
-                inferred.qname() in CALLS_RETURNING_CONTEXT_MANAGERS
+                CALLS_RETURNING_CONTEXT_MANAGERS.includes(inferred)
                 and not _is_part_of_with_items(node)
             )
         )
@@ -2602,7 +2596,7 @@ class RefactoringChecker(checkers.BaseTokenChecker):
         Returns:
             bool: True if the function never returns, False otherwise.
         """
-        if node.qname() in self._never_returning_functions:
+        if self._never_returning_functions.includes(node):
             return True
 
         try:
