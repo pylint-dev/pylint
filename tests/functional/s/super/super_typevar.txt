@@ -1,0 +1,1 @@
+bad-super-call:9:8:9:22:Example.__init__:Bad first argument 'TypeVar' given to super():UNDEFINED

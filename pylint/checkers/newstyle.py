@@ -2,9 +2,6 @@
 # For details: https://github.com/pylint-dev/pylint/blob/main/LICENSE
 # Copyright (c) https://github.com/pylint-dev/pylint/blob/main/CONTRIBUTORS.txt
 
-# Errors to fix: remove a line once the file is clean for it
-# pyright: reportAttributeAccessIssue=false
-
 """Check for new / old style related problems."""
 
 from __future__ import annotations
@@ -15,7 +12,11 @@ import astroid
 from astroid import nodes
 
 from pylint.checkers import BaseChecker
-from pylint.checkers.utils import node_frame_class, only_required_for_messages
+from pylint.checkers.utils import (
+    inferred_display_name,
+    node_frame_class,
+    only_required_for_messages,
+)
 from pylint.typing import MessageDefinitionTuple
 
 if TYPE_CHECKING:
@@ -53,6 +54,7 @@ class NewStyleConflictChecker(BaseChecker):
         if not node.is_method():
             return
         klass = node.parent.frame()
+        assert isinstance(klass, nodes.ClassDef)
         for stmt in node.nodes_of_class(nodes.Call):
             if node_frame_class(stmt) != node_frame_class(node):
                 # Don't look down in other scopes.
@@ -91,7 +93,7 @@ class NewStyleConflictChecker(BaseChecker):
                     continue
 
             try:
-                supcls = call.args and next(call.args[0].infer(), None)
+                supcls = next(arg0.infer(), None)
             except astroid.InferenceError:
                 continue
 
@@ -101,11 +103,11 @@ class NewStyleConflictChecker(BaseChecker):
                 name = None
                 # if supcls is not Uninferable, then supcls was inferred
                 # and use its name. Otherwise, try to look
-                # for call.args[0].name
+                # for arg0.name
                 if supcls:
-                    name = supcls.name
-                elif call.args and hasattr(call.args[0], "name"):
-                    name = call.args[0].name
+                    name = inferred_display_name(supcls)
+                elif isinstance(arg0, nodes.Name):
+                    name = arg0.name
                 if name:
                     self.add_message("bad-super-call", node=call, args=(name,))
 

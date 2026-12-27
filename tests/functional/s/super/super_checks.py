@@ -154,3 +154,9 @@ class AlabamaCousin(Child, Niece):
     def method(self):
         print("AlabamaCousin")
         super(Child, self).method()
+
+
+class UninferableAttrSuper:
+    """Don't emit when an uninferable super() first argument is not a Name."""
+    def __init__(self):
+        super(Missing.attr, self).__init__()
