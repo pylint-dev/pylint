@@ -2,9 +2,6 @@
 # For details: https://github.com/pylint-dev/pylint/blob/main/LICENSE
 # Copyright (c) https://github.com/pylint-dev/pylint/blob/main/CONTRIBUTORS.txt
 
-# Errors to fix: remove a line once the file is clean for it
-# pyright: reportAttributeAccessIssue=false
-
 from __future__ import annotations
 
 from itertools import zip_longest
@@ -94,7 +91,9 @@ class LambdaExpressionChecker(BaseChecker):
 
     def visit_call(self, node: nodes.Call) -> None:
         """Check if lambda expression is called directly."""
-        if isinstance(node.func, nodes.Lambda) and not _lambda_scope_is_required(node):
+        if isinstance(node.func, nodes.Lambda) and not _lambda_scope_is_required(
+            node, node.func
+        ):
             self.add_message(
                 "unnecessary-direct-lambda-call",
                 node=node,
@@ -102,7 +101,7 @@ class LambdaExpressionChecker(BaseChecker):
             )
 
 
-def _lambda_scope_is_required(node: nodes.Call) -> bool:
+def _lambda_scope_is_required(node: nodes.Call, lambda_node: nodes.Lambda) -> bool:
     """Whether removing this directly called lambda would not compile.
 
     A comprehension carrying an assignment expression is a SyntaxError when its
@@ -116,7 +115,7 @@ def _lambda_scope_is_required(node: nodes.Call) -> bool:
     """
     if not isinstance(node.frame(), nodes.ClassDef):
         return False
-    for comprehension in node.func.body.nodes_of_class(COMPREHENSION_NODES):
+    for comprehension in lambda_node.body.nodes_of_class(COMPREHENSION_NODES):
         if not any(True for _ in comprehension.nodes_of_class(nodes.NamedExpr)):
             continue
         enclosing_scope = comprehension.parent
@@ -124,7 +123,7 @@ def _lambda_scope_is_required(node: nodes.Call) -> bool:
             enclosing_scope, (nodes.Lambda, nodes.FunctionDef)
         ):
             enclosing_scope = enclosing_scope.parent
-        if enclosing_scope is node.func:
+        if enclosing_scope is lambda_node:
             return True
     return False
 
