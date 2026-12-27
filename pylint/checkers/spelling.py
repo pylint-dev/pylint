@@ -2,6 +2,10 @@
 # For details: https://github.com/pylint-dev/pylint/blob/main/LICENSE
 # Copyright (c) https://github.com/pylint-dev/pylint/blob/main/CONTRIBUTORS.txt
 
+# Errors to fix: remove a line once the file is clean for it
+# pyright: reportCallIssue=false
+# pyright: reportOptionalOperand=false
+
 """Checker for spelling errors in comments and docstrings."""
 
 from __future__ import annotations

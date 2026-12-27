@@ -90,7 +90,8 @@ benchmark = [
   { include-group = "test-min" },
 ]
 lint = [
-  # Unpinned on purpose: the versions that matter are the pre-commit hook revs
+  # Unpinned on purpose: the versions that matter are the pre-commit hook revs,
+  # except for pyright, as its pre-commit hook runs the one that is installed
   "bandit",
   "black",
   "flake8",
@@ -98,7 +99,7 @@ lint = [
   "isort",
   "mypy",
   "pre-commit",
-  "pyright",
+  "pyright==1.1.414",
   "ruff",
 ]
 test-min = [
@@ -280,10 +281,7 @@ include = [
   "pylint",
   # not checking the tests yet, but we could
 ]
-# astroid is Any, like for mypy
-reportMissingImports = "none"
-# isinstance() against an Unknown astroid class does not narrow out None, so
-# this only reports false positives until astroid itself is typed
+# Mostly 'node.parent', that astroid types as optional: around a hundred errors
 reportOptionalMemberAccess = "none"
 
 [tool.pytest]
