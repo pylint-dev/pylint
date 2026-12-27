@@ -105,11 +105,14 @@ def test_internal_and_external_graphs_with_jobs(
     tmp_path: Path, jobs: int, disabled: str
 ) -> None:
     """Modules of the linted package are internal, whatever the number of jobs."""
-    package = tmp_path / "package"
+    # astroid caches modules by name: "package" would replace the one of test_regr.py
+    package = tmp_path / "graph_package"
     package.mkdir()
     (package / "__init__.py").touch()
     (package / "helper.py").write_text("import astroid\n", encoding="utf-8")
-    (package / "main.py").write_text("from package import helper\n", encoding="utf-8")
+    (package / "main.py").write_text(
+        "from graph_package import helper\n", encoding="utf-8"
+    )
     internal, external = tmp_path / "internal.dot", tmp_path / "external.dot"
     Run(
         [
@@ -134,8 +137,8 @@ def test_internal_and_external_graphs_with_jobs(
         for graph in (internal, external)
     }
     assert edges == {
-        "internal": ['"package.main" -> "package.helper" [];'],
-        "external": ['"package.helper" -> "astroid" [];'],
+        "internal": ['"graph_package.main" -> "graph_package.helper" [];'],
+        "external": ['"graph_package.helper" -> "astroid" [];'],
     }
 
 
