@@ -21,7 +21,7 @@ from pylint.checkers import BaseChecker
 from pylint.checkers.utils import (
     QualifiedNames,
     has_known_bases,
-    is_enum,
+    inferred_is_module_member,
     is_module_member,
     only_required_for_messages,
 )
@@ -220,7 +220,7 @@ def _is_exempt_from_public_methods(node: nodes.ClassDef) -> bool:
     """Check if a class is exempt from too-few-public-methods."""
     # If it's a typing.Namedtuple, typing.TypedDict or an Enum
     for ancestor in node.ancestors():
-        if is_enum(ancestor):
+        if inferred_is_module_member(ancestor, "enum", "Enum"):
             return True
         if DATA_CLASS_BASES.includes(ancestor):
             return True

@@ -1876,7 +1876,16 @@ def is_attribute_typed_annotation(
     return False
 
 
+# TODO: 5.0: Remove is_enum, deprecated in favor of inferred_is_module_member.
 def is_enum(node: nodes.ClassDef) -> bool:
+    """Return True if the node is the "Enum" class of the "enum" module."""
+    warnings.warn(
+        "is_enum has been deprecated. Use "
+        "inferred_is_module_member(node, 'enum', 'Enum') instead. "
+        "It will be removed in pylint 5.0.",
+        DeprecationWarning,
+        stacklevel=2,
+    )
     return inferred_is_module_member(node, "enum", "Enum")
 
 

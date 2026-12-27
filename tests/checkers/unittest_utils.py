@@ -1154,3 +1154,18 @@ def test_is_super_is_deprecated() -> None:
         assert utils.is_super(next(code[0].infer())) is True
     with pytest.warns(DeprecationWarning, match="is_super has been deprecated"):
         assert utils.is_super(next(code[1].infer())) is False
+
+
+def test_is_enum_is_deprecated() -> None:
+    """It still answers, but inferred_is_module_member is the one to call now."""
+    child = astroid.extract_node("""
+    import enum
+
+    class Child(enum.Enum):
+        pass
+    """)
+
+    with pytest.warns(DeprecationWarning, match="is_enum has been deprecated"):
+        assert utils.is_enum(child) is False
+    with pytest.warns(DeprecationWarning, match="is_enum has been deprecated"):
+        assert any(utils.is_enum(ancestor) for ancestor in child.ancestors())

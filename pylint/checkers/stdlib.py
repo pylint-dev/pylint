@@ -873,7 +873,10 @@ class StdlibChecker(DeprecatedMixin, BaseChecker):
 
     def _check_lru_cache_decorators(self, node: nodes.FunctionDef) -> None:
         """Check if instance methods are decorated with functools.lru_cache."""
-        if any(utils.is_enum(ancestor) for ancestor in node.parent.ancestors()):
+        if any(
+            utils.inferred_is_module_member(ancestor, "enum", "Enum")
+            for ancestor in node.parent.ancestors()
+        ):
             # method of class inheriting from Enum is exempt from this check.
             return
 
