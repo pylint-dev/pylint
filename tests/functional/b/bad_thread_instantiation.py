@@ -22,3 +22,7 @@ kw = {'target_typo': lambda x: x}
 threading.Thread(None, **kw)  # [unexpected-keyword-arg, bad-thread-instantiation]
 
 threading.Thread(None, target_typo=lambda x: x)  # [unexpected-keyword-arg, bad-thread-instantiation]
+
+options = {"target": thread_target, "args": (10,)}
+threading.Thread(**options)
+threading.Thread(None, **{"target": None})
