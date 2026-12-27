@@ -22,7 +22,7 @@ from re import Pattern
 from typing import TYPE_CHECKING
 
 import astroid
-from astroid import bases, nodes, util
+from astroid import bases, nodes, objects, util
 from astroid.typing import InferenceResult
 
 from pylint import constants, interfaces
@@ -257,6 +257,24 @@ class NameChecker(_BasicChecker):
             },
         ),
         (
+            "good-method-names",
+            {
+                "default": (),
+                "type": "csv",
+                "metavar": "<names>",
+                "help": "Comma-separated names to accept only for methods.",
+            },
+        ),
+        (
+            "good-property-names",
+            {
+                "default": (),
+                "type": "csv",
+                "metavar": "<names>",
+                "help": "Comma-separated names to accept only for properties.",
+            },
+        ),
+        (
             "good-names-rgxs",
             {
                 "default": "",
@@ -431,12 +449,9 @@ class NameChecker(_BasicChecker):
                 else interfaces.INFERENCE_FAILURE
             )
 
-        self._check_name(
-            _determine_function_name_type(node, config=self.linter.config),
-            node.name,
-            node,
-            confidence,
-        )
+        name_type = _determine_function_name_type(node, config=self.linter.config)
+        if not self._is_good_member_name(node, name_type):
+            self._check_name(name_type, node.name, node, confidence)
         # Check argument names
         args = node.args.args
         if args is not None:
@@ -444,6 +459,30 @@ class NameChecker(_BasicChecker):
         self._recursive_check_names(node.args.posonlyargs)
 
     visit_asyncfunctiondef = visit_functiondef
+
+    def _is_good_member_name(self, node: nodes.FunctionDef, name_type: str) -> bool:
+        """Apply name exceptions without changing the normal naming style checks."""
+        if name_type == "function":
+            return False
+        config = self.linter.config
+        allowed_method = node.name in config.good_method_names
+        allowed_property = node.name in config.good_property_names
+        if name_type == "attr":
+            return allowed_property
+        if allowed_method == allowed_property:
+            return allowed_method
+
+        # A replacement getter is a property, but an unrelated decorator
+        # can also have a method called getter.
+        decorators = node.decorators.nodes if node.decorators else ()
+        if any(
+            isinstance(decorator, nodes.Attribute)
+            and decorator.attrname == "getter"
+            and isinstance(utils.safe_infer(decorator.expr), objects.Property)
+            for decorator in decorators
+        ):
+            return allowed_property
+        return allowed_method
 
     @utils.only_required_for_messages(
         "disallowed-name",

@@ -1,0 +1,10 @@
+invalid-name:21:17:21:23:Account.go:"Argument name ""BadArg"" doesn't conform to snake_case naming style":HIGH
+invalid-name:30:8:30:15:Other.__init__:"Attribute name ""id"" doesn't conform to '^[a-z_]{3,}$' pattern":HIGH
+invalid-name:32:4:32:10:Other.pk:"Method name ""pk"" doesn't conform to '^[a-z_]{3,}$' pattern":INFERENCE
+invalid-name:36:4:36:10:Other.go:"Attribute name ""go"" doesn't conform to '^[a-z_]{3,}$' pattern":INFERENCE
+invalid-name:40:0:40:6:go:"Function name ""go"" doesn't conform to '^[a-z_]{3,}$' pattern":HIGH
+invalid-name:41:4:41:6:go:"Variable name ""id"" doesn't conform to '^[a-z_]{3,}$' pattern":HIGH
+disallowed-name:45:0:45:6:do:"Disallowed name ""do""":HIGH
+invalid-name:59:4:59:10:ReplacedGetters.go:"Attribute name ""go"" doesn't conform to '^[a-z_]{3,}$' pattern":INFERENCE
+invalid-name:63:4:63:10:ReplacedGetters.go:"Method name ""go"" doesn't conform to '^[a-z_]{3,}$' pattern":INFERENCE
+invalid-name:81:4:81:10:OrdinaryMethods.id:"Method name ""id"" doesn't conform to '^[a-z_]{3,}$' pattern":INFERENCE
