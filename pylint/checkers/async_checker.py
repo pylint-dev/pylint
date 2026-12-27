@@ -2,10 +2,6 @@
 # For details: https://github.com/pylint-dev/pylint/blob/main/LICENSE
 # Copyright (c) https://github.com/pylint-dev/pylint/blob/main/CONTRIBUTORS.txt
 
-# Errors to fix: remove a line once the file is clean for it
-# pyright: reportArgumentType=false
-# pyright: reportAttributeAccessIssue=false
-
 """Checker for anything related to the async protocol (PEP 492)."""
 
 from __future__ import annotations
@@ -15,6 +11,7 @@ from typing import TYPE_CHECKING
 import astroid
 import astroid.bases
 import astroid.exceptions
+import astroid.objects
 from astroid import nodes
 
 from pylint import checkers
@@ -57,9 +54,10 @@ class AsyncChecker(checkers.BaseChecker):
     @checker_utils.only_required_for_messages("not-async-context-manager")
     def visit_asyncwith(self, node: nodes.AsyncWith) -> None:
         for ctx_mgr, _ in node.items:
-            match inferred := checker_utils.safe_infer(ctx_mgr):
-                case _ if not inferred:
-                    continue
+            inferred = checker_utils.safe_infer(ctx_mgr)
+            if not inferred:
+                continue
+            match inferred:
                 case nodes.AsyncFunctionDef():
                     # Check if we are dealing with a function decorated
                     # with contextlib.asynccontextmanager.
@@ -70,7 +68,16 @@ class AsyncChecker(checkers.BaseChecker):
                     # with contextlib.asynccontextmanager.
                     if decorated_with(inferred.parent, self._async_generators):
                         continue
-                case _:
+                case (
+                    nodes.ClassDef()
+                    | nodes.FunctionDef()
+                    | nodes.Lambda()
+                    | nodes.Module()
+                    | nodes.Slice()
+                    | astroid.bases.BaseInstance()
+                    | astroid.bases.UnboundMethod()
+                    | astroid.objects.Super()
+                ):
                     try:
                         inferred.getattr("__aenter__")
                         inferred.getattr("__aexit__")
@@ -82,7 +89,7 @@ class AsyncChecker(checkers.BaseChecker):
                         if isinstance(inferred, astroid.Instance):
                             # If we do not know the bases of this class,
                             # just skip it.
-                            if not checker_utils.has_known_bases(inferred):
+                            if not checker_utils.has_known_bases(inferred._proxied):
                                 continue
                             # Ignore mixin classes if they match the rgx option.
                             if (
