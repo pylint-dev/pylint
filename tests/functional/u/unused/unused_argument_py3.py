@@ -16,3 +16,11 @@ def increment_factory(initial):
         initial += 1
 
     return increment
+
+
+def _reject(value, reason):  # [unused-argument]
+    raise ValueError(reason)
+
+
+def _unimplemented(value):
+    raise NotImplementedError

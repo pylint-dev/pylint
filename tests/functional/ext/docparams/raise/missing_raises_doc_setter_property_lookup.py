@@ -26,7 +26,7 @@ class Parent(metaclass=Meta):
         return 10
 
     @arg1.setter
-    def arg1(self, value):
+    def arg1(self, value):  # [unused-argument]
         raise AttributeError()
 
 
@@ -37,7 +37,7 @@ class Child:
         """Return a setter."""
 
         @arg1.setter
-        def arg1(self, value):
+        def arg1(self, value):  # [unused-argument, unused-argument]
             raise AttributeError()
 
         return arg1
@@ -61,5 +61,5 @@ class Other:
         return 10
 
     @arg1.setter
-    def arg1(self, value):
+    def arg1(self, value):  # [unused-argument]
         raise AttributeError()

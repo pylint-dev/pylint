@@ -1,3 +1,4 @@
 unused-argument:3:9:3:14:func:Unused argument 'first':HIGH
 unused-argument:3:19:3:25:func:Unused argument 'second':HIGH
 unused-argument:7:23:7:29:only_raises:Unused argument 'second':HIGH
+unused-argument:21:12:21:17:_reject:Unused argument 'value':HIGH

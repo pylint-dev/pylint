@@ -1,0 +1,4 @@
+Report ``unused-argument`` when a function only raises an exception, while
+continuing to exempt stubs that raise ``NotImplementedError``.
+
+Closes #9935
