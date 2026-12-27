@@ -2,9 +2,6 @@
 # For details: https://github.com/pylint-dev/pylint/blob/main/LICENSE
 # Copyright (c) https://github.com/pylint-dev/pylint/blob/main/CONTRIBUTORS.txt
 
-# Errors to fix: remove a line once the file is clean for it
-# pyright: reportAttributeAccessIssue=false
-
 """Checks for yoda comparisons (variable before constant)
 See https://en.wikipedia.org/wiki/Yoda_conditions.
 """
@@ -45,7 +42,7 @@ class MisplacedComparisonConstantChecker(BaseChecker):
     def _check_misplaced_constant(
         self,
         node: nodes.Compare,
-        left: nodes.NodeNG,
+        left: nodes.Const,
         right: nodes.NodeNG,
         operator: str,
     ) -> None:
