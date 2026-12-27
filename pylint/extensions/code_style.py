@@ -122,11 +122,11 @@ class CodeStyleChecker(BaseChecker):
             called = safe_infer(node.func)
             if not (called and isinstance(called, (nodes.FunctionDef, nodes.ClassDef))):
                 return
-            if called.qname() == "collections.namedtuple":
+            if utils.inferred_is_module_member(called, "collections", "namedtuple"):
                 self.add_message(
                     "prefer-typing-namedtuple", node=node, confidence=INFERENCE
                 )
-            elif called.qname() == "builtins.float":
+            elif utils.inferred_is_module_member(called, "builtins", "float"):
                 if (
                     node.args
                     and isinstance(node.args[0], nodes.Const)

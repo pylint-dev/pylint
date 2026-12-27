@@ -31,11 +31,8 @@ DeprecationDict = dict[tuple[int, int, int], set[str]]
 OPEN_FILES_MODE = ("open", "file")
 OPEN_FILES_FUNCS = (*OPEN_FILES_MODE, "read_text", "write_text")
 UNITTEST_CASE = "unittest.case"
-THREADING_THREAD = "threading.Thread"
 COPY_COPY = "copy.copy"
-OS_ENVIRON = "os._Environ"
 ENV_GETTERS = ("os.getenv",)
-SUBPROCESS_POPEN = "subprocess.Popen"
 SUBPROCESS_RUN = "subprocess.run"
 OPEN_MODULE = {"_io", "pathlib", "pathlib._local"}
 PATHLIB_MODULE = {"pathlib", "pathlib._local"}
@@ -781,7 +778,7 @@ class StdlibChecker(DeprecatedMixin, BaseChecker):
         except astroid.InferenceError:
             return
         for inferred in inferred_args:
-            if inferred.qname() == OS_ENVIRON:
+            if utils.inferred_is_module_member(inferred, "os", "_Environ"):
                 self.add_message(
                     "shallow-copy-environ", node=node, confidence=confidence
                 )
@@ -816,12 +813,12 @@ class StdlibChecker(DeprecatedMixin, BaseChecker):
                     open_func_name = node.func.attrname
                 if open_func_name in OPEN_FILES_FUNCS:
                     self._check_open_call(node, inferred.root().name, open_func_name)
-            elif inferred.root().name == UNITTEST_CASE:
+            elif utils.inferred_is_from_module(inferred, UNITTEST_CASE):
                 self._check_redundant_assert(node, inferred)
             elif isinstance(inferred, nodes.ClassDef):
-                if inferred.qname() == THREADING_THREAD:
+                if utils.inferred_is_module_member(inferred, "threading", "Thread"):
                     self._check_bad_thread_instantiation(node)
-                elif inferred.qname() == SUBPROCESS_POPEN:
+                elif utils.inferred_is_module_member(inferred, "subprocess", "Popen"):
                     self._check_for_preexec_fn_in_popen(node)
             elif isinstance(inferred, nodes.FunctionDef):
                 name = inferred.qname()
@@ -837,7 +834,7 @@ class StdlibChecker(DeprecatedMixin, BaseChecker):
                 isinstance(inferred, astroid.BoundMethod)
                 and inferred.name == "get"
                 and isinstance(inferred.bound, astroid.Instance)
-                and inferred.bound.qname() == OS_ENVIRON
+                and utils.inferred_is_module_member(inferred.bound, "os", "_Environ")
             ):
                 self._check_env_function(node, "os.environ.get")
             self.check_deprecated_method(node, inferred)

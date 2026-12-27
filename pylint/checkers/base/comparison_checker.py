@@ -19,7 +19,6 @@ from pylint.interfaces import HIGH
 LITERAL_NODE_TYPES = (nodes.Const, nodes.Dict, nodes.List, nodes.Set)
 COMPARISON_OPERATORS = frozenset(("==", "!=", "<", ">", "<=", ">="))
 TYPECHECK_COMPARISON_OPERATORS = frozenset(("is", "is not", "==", "!="))
-TYPE_QNAME = "builtins.type"
 
 
 def _is_one_arg_pos_call(call: nodes.NodeNG) -> bool:
@@ -416,16 +415,16 @@ class ComparisonChecker(_BasicChecker):
         """Check for expressions like type(x) == Y."""
         left_func = utils.safe_infer(left.func)
         if not (
-            isinstance(left_func, nodes.ClassDef) and left_func.qname() == TYPE_QNAME
+            isinstance(left_func, nodes.ClassDef)
+            and utils.inferred_is_module_member(left_func, "builtins", "type")
         ):
             return
 
         if _is_one_arg_pos_call(right):
             right_func = utils.safe_infer(right.func)
-            if (
-                isinstance(right_func, nodes.ClassDef)
-                and right_func.qname() == TYPE_QNAME
-            ):
+            if isinstance(
+                right_func, nodes.ClassDef
+            ) and utils.inferred_is_module_member(right_func, "builtins", "type"):
                 # type(x) == type(a)
                 right_arg = utils.safe_infer(right.args[0])
                 if not isinstance(right_arg, LITERAL_NODE_TYPES):

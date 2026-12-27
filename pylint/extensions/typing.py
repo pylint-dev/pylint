@@ -14,6 +14,7 @@ from astroid import bases, nodes
 from pylint.checkers import BaseChecker
 from pylint.checkers.utils import (
     in_type_checking_block,
+    inferred_is_module_member,
     is_node_in_type_annotation_context,
     is_postponed_evaluation_enabled,
     only_required_for_messages,
@@ -404,9 +405,9 @@ class TypingChecker(BaseChecker):
             return
 
         if self._py39_plus:
-            if inferred.qname() == "typing.Callable" and self._broken_callable_location(
-                node
-            ):
+            if inferred_is_module_member(
+                inferred, "typing", "Callable"
+            ) and self._broken_callable_location(node):
                 self._found_broken_callable_location = True
             self._deprecated_typing_alias_msgs.append(
                 DeprecatedTypingAliasMsg(
@@ -510,7 +511,7 @@ class TypingChecker(BaseChecker):
         inferred = safe_infer(node)
         if not (
             isinstance(inferred, nodes.ClassDef)
-            and inferred.qname() == "_collections_abc.Callable"
+            and inferred_is_module_member(inferred, "_collections_abc", "Callable")
             and self._broken_callable_location(node)
         ):
             return

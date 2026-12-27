@@ -207,9 +207,11 @@ class LoggingChecker(checkers.BaseChecker):
                 if isinstance(inferred, astroid.BoundMethod):
                     parent = inferred._proxied.parent
                     if isinstance(parent, nodes.ClassDef) and (
-                        parent.qname() == "logging.Logger"
+                        utils.inferred_is_module_member(parent, "logging", "Logger")
                         or any(
-                            ancestor.qname() == "logging.Logger"
+                            utils.inferred_is_module_member(
+                                ancestor, "logging", "Logger"
+                            )
                             for ancestor in parent.ancestors()
                         )
                     ):

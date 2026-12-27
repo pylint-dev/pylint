@@ -1202,11 +1202,15 @@ class RefactoringChecker(checkers.BaseTokenChecker):
         exc: nodes.ClassDef | bases.Instance,
     ) -> bool:
         """Return True if the exception node in argument inherit from StopIteration."""
-        stopiteration_qname = f"{utils.EXCEPTIONS_MODULE}.StopIteration"
         # A class that lost its MRO still knows its bases, and they are all this
         # lookup needs, so ``ancestors()`` keeps the message the MRO cannot give.
         ancestors = utils.safe_mro(exc) or exc.ancestors()
-        return any(_class.qname() == stopiteration_qname for _class in ancestors)
+        return any(
+            utils.inferred_is_module_member(
+                _class, utils.EXCEPTIONS_MODULE, "StopIteration"
+            )
+            for _class in ancestors
+        )
 
     def _check_consider_using_comprehension_constructor(self, node: nodes.Call) -> None:
         match node:
@@ -1391,9 +1395,8 @@ class RefactoringChecker(checkers.BaseTokenChecker):
 
         inferred = utils.safe_infer(node.func)
 
-        if (
-            isinstance(inferred, nodes.FunctionDef)
-            and inferred.qname() == "builtins.next"
+        if isinstance(inferred, nodes.FunctionDef) and utils.inferred_is_module_member(
+            inferred, "builtins", "next"
         ):
             frame = node.frame()
             # The next builtin can only have up to two
@@ -1472,10 +1475,10 @@ class RefactoringChecker(checkers.BaseTokenChecker):
                 continue
 
             inferred = utils.safe_infer(call.func)
-            if not (inferred and utils.is_builtin_object(inferred)):
-                continue
-
-            if inferred.name != "isinstance":
+            if not (
+                inferred
+                and utils.inferred_is_module_member(inferred, "builtins", "isinstance")
+            ):
                 continue
 
             isinstance_object = call.args[0].as_string()
@@ -2231,9 +2234,8 @@ class RefactoringChecker(checkers.BaseTokenChecker):
             and not node.keywords
         ):
             inferred = utils.safe_infer(node.func)
-            if (
-                isinstance(inferred, nodes.ClassDef)
-                and inferred.qname() == "builtins.list"
+            if isinstance(inferred, nodes.ClassDef) and utils.inferred_is_module_member(
+                inferred, "builtins", "list"
             ):
                 self.add_message("use-list-literal", node=node)
 
@@ -2244,7 +2246,7 @@ class RefactoringChecker(checkers.BaseTokenChecker):
         inferred = utils.safe_infer(node.func)
         if (
             isinstance(inferred, nodes.ClassDef)
-            and inferred.qname() == "builtins.dict"
+            and utils.inferred_is_module_member(inferred, "builtins", "dict")
             and not node.args
         ):
             self.add_message(

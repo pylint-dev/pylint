@@ -455,7 +455,8 @@ class BasicChecker(_BasicChecker):
         self.linter.stats.node_count["klass"] += 1
         try:
             if not any(
-                ancestor.qname() == "typing.NamedTuple" for ancestor in node.ancestors()
+                utils.inferred_is_module_member(ancestor, "typing", "NamedTuple")
+                for ancestor in node.ancestors()
             ):
                 return
         except astroid.InferenceError:  # pragma: no cover
@@ -879,7 +880,7 @@ class BasicChecker(_BasicChecker):
                             func = next(node.args[0].func.infer())
                         except astroid.InferenceError:
                             return
-                        if func.name == "iter" and utils.is_builtin_object(func):
+                        if utils.inferred_is_module_member(func, "builtins", "iter"):
                             self.add_message("bad-reversed-sequence", node=node)
                     return
 
@@ -891,7 +892,7 @@ class BasicChecker(_BasicChecker):
                     # that, any class based on dict must explicitly provide a
                     # __reversed__ method
                     if any(
-                        ancestor.name == "dict" and utils.is_builtin_object(ancestor)
+                        utils.inferred_is_module_member(ancestor, "builtins", "dict")
                         for ancestor in itertools.chain(
                             (argument._proxied,), argument._proxied.ancestors()
                         )

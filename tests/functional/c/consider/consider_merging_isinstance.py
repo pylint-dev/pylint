@@ -34,4 +34,6 @@ def isinstances():
     result = isinstance(var[7], int) or not isinstance(var[7], float)
     result = isinstance(var[6], int) or isinstance(var[7], float)
     result = isinstance(var[6], int) or isinstance(var[7], int)
+    # two arguments, but not isinstance
+    result = issubclass(var[8], int) or issubclass(var[8], float)
     return result

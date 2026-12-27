@@ -132,9 +132,8 @@ def _inferred_has_singledispatchmethod(target: nodes.NodeNG) -> bool:
         if isinstance(decorators, nodes.Decorators):
             for dec in decorators.nodes:
                 inferred_dec = utils.safe_infer(dec)
-                if (
-                    inferred_dec
-                    and inferred_dec.qname() == "functools.singledispatchmethod"
+                if inferred_dec and utils.inferred_is_module_member(
+                    inferred_dec, "functools", "singledispatchmethod"
                 ):
                     return True
 

@@ -22,3 +22,4 @@ unidiomatic-typecheck:85:4:85:23:type_of_literals_positives:Use isinstance() rat
 unidiomatic-typecheck:86:4:86:23:type_of_literals_positives:Use isinstance() rather than type() for a typecheck.:UNDEFINED
 unidiomatic-typecheck:87:4:87:23:type_of_literals_positives:Use isinstance() rather than type() for a typecheck.:UNDEFINED
 unidiomatic-typecheck:88:4:88:23:type_of_literals_positives:Use isinstance() rather than type() for a typecheck.:UNDEFINED
+unidiomatic-typecheck:96:4:96:33:right_call_is_not_type:Use isinstance() rather than type() for a typecheck.:UNDEFINED

@@ -41,7 +41,8 @@ from pylint.checkers.utils import (
     decorated_with,
     decorated_with_property,
     has_known_bases,
-    is_builtin_object,
+    inferred_is_from_module,
+    inferred_is_module_member,
     is_comprehension,
     is_hashable,
     is_inside_abstract_class,
@@ -77,7 +78,6 @@ CallableObjects: TypeAlias = (
 
 STR_FORMAT = {"builtins.str.format"}
 ASYNCIO_COROUTINE = "asyncio.coroutines.coroutine"
-BUILTIN_TUPLE = "builtins.tuple"
 TYPE_ANNOTATION_NODES_TYPES = (
     nodes.AnnAssign,
     nodes.Arguments,
@@ -835,7 +835,7 @@ def _is_invalid_metaclass(metaclass: nodes.ClassDef) -> bool:
         mro = metaclass.mro()
     except (astroid.DuplicateBasesError, astroid.InconsistentMroError):
         return True
-    return not any(is_builtin_object(cls) and cls.name == "type" for cls in mro)
+    return not any(inferred_is_module_member(cls, "builtins", "type") for cls in mro)
 
 
 def _infer_from_metaclass_constructor(
@@ -902,7 +902,9 @@ def _is_invalid_isinstance_type(arg: nodes.NodeNG) -> bool:
             return any(_is_invalid_isinstance_type(elt) for elt in inferred.elts)
         case nodes.ClassDef():
             return False
-        case astroid.Instance() if inferred.qname() == BUILTIN_TUPLE:
+        case astroid.Instance() if inferred_is_module_member(
+            inferred, "builtins", "tuple"
+        ):
             return False
         case bases.UnionType():
             return any(
@@ -1953,7 +1955,7 @@ accessed. Python regular expressions are accepted.",
             return None
         if not (
             isinstance(itemmethod, nodes.FunctionDef)
-            and itemmethod.root().name == "builtins"
+            and inferred_is_from_module(itemmethod, "builtins")
             and itemmethod.parent
             and itemmethod.parent.frame().name in SEQUENCE_TYPES
         ):
@@ -2242,7 +2244,7 @@ accessed. Python regular expressions are accepted.",
         """
         is_py310_builtin = all(
             isinstance(attr, (nodes.FunctionDef, astroid.BoundMethod))
-            and attr.parent.qname() == "builtins.type"
+            and inferred_is_module_member(attr.parent, "builtins", "type")
             for attr in attrs
         )
         return not is_py310_builtin or self._py310_plus

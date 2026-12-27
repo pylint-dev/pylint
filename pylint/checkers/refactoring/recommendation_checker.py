@@ -76,7 +76,7 @@ class RecommendationChecker(checkers.BaseChecker):
         inferred = utils.safe_infer(node)
         if not inferred:
             return False
-        return utils.is_builtin_object(inferred) and inferred.name == function
+        return utils.inferred_is_module_member(inferred, "builtins", function)
 
     @utils.only_required_for_messages(
         "consider-iterating-dictionary", "use-maxsplit-arg"

@@ -286,11 +286,27 @@ def get_all_elements(
         yield node
 
 
+def inferred_is_from_module(inferred: nodes.NodeNG | bases.Proxy, module: str) -> bool:
+    """Return True if the inferred value is defined in 'module'."""
+    return inferred.root().name == module  # type: ignore[no-any-return]
+
+
+def inferred_is_module_member(
+    inferred: nodes.NodeNG | bases.Proxy, module: str, name: str
+) -> bool:
+    """Return True if the inferred value is the top-level object 'name' of 'module'.
+
+    The counterpart of ``is_module_member`` once a node has been inferred. The name
+    is compared first: unlike with ``inferred.qname() == "module.name"`` the module
+    is only searched when the name matches. Not for a value whose ``qname()`` is not
+    built from its name, like a slice or a PEP 695 type parameter.
+    """
+    return inferred.name == name and inferred.root().name == module  # type: ignore[no-any-return]
+
+
 def is_super(node: nodes.NodeNG) -> bool:
     """Return True if the node is referencing the "super" builtin function."""
-    if node.name == "super" and node.root().name == "builtins":
-        return True
-    return False
+    return inferred_is_module_member(node, "builtins", "super")
 
 
 def is_error(node: nodes.FunctionDef) -> bool:
@@ -299,12 +315,14 @@ def is_error(node: nodes.FunctionDef) -> bool:
 
 
 builtins = builtins.__dict__.copy()  # type: ignore[assignment]
-SPECIAL_BUILTINS = ("__builtins__",)  # '__path__', '__file__')
 
 
 def is_builtin_object(node: nodes.NodeNG) -> bool:
     """Returns True if the given node is an object from the __builtin__ module."""
-    return node and node.root().name == "builtins"  # type: ignore[no-any-return]
+    return node and inferred_is_from_module(node, "builtins")
+
+
+SPECIAL_BUILTINS = ("__builtins__",)  # '__path__', '__file__')
 
 
 def is_builtin(name: str) -> bool:
@@ -826,7 +844,7 @@ def inherit_from_std_ex(node: nodes.NodeNG | astroid.Instance) -> bool:
     ancestors = node.ancestors() if hasattr(node, "ancestors") else []
     return any(
         ancestor.name in {"Exception", "BaseException"}
-        and ancestor.root().name == EXCEPTIONS_MODULE
+        and inferred_is_from_module(ancestor, EXCEPTIONS_MODULE)
         for ancestor in itertools.chain([node], ancestors)
     )
 
@@ -904,7 +922,7 @@ def _is_property_decorator(decorator: nodes.Name) -> bool:
             if inferred.qname() in {"builtins.property", "functools.cached_property"}:
                 return True
             for ancestor in inferred.ancestors():
-                if ancestor.name == "property" and ancestor.root().name == "builtins":
+                if inferred_is_module_member(ancestor, "builtins", "property"):
                     return True
         elif isinstance(inferred, nodes.FunctionDef):
             # If decorator is function, check if it has exactly one return
@@ -1132,9 +1150,8 @@ def get_contextlib_suppressors(
         for item, _ in with_node.items:
             if isinstance(item, nodes.Call):
                 inferred = safe_infer(item.func)
-                if (
-                    isinstance(inferred, nodes.ClassDef)
-                    and inferred.qname() == "contextlib.suppress"
+                if isinstance(inferred, nodes.ClassDef) and inferred_is_module_member(
+                    inferred, "contextlib", "suppress"
                 ):
                     if _suppresses_exception(item, exception):
                         yield with_node
@@ -1820,7 +1837,7 @@ def is_attribute_typed_annotation(
 
 
 def is_enum(node: nodes.ClassDef) -> bool:
-    return node.name == "Enum" and node.root().name == "enum"  # type: ignore[no-any-return]
+    return inferred_is_module_member(node, "enum", "Enum")
 
 
 def is_assign_name_annotated_with(node: nodes.AssignName, typing_name: str) -> bool:

@@ -668,9 +668,10 @@ class NameChecker(_BasicChecker):
             # name.
             if inferred_assign_type._proxied.name == "TypedDict":
                 return True
-        if (
-            isinstance(inferred_assign_type, nodes.FunctionDef)
-            and inferred_assign_type.qname() == "typing.Annotated"
+        if isinstance(
+            inferred_assign_type, nodes.FunctionDef
+        ) and utils.inferred_is_module_member(
+            inferred_assign_type, "typing", "Annotated"
         ):
             return True
         return False
@@ -794,7 +795,7 @@ class NameChecker(_BasicChecker):
         elif isinstance(inferred, bases.Instance):
             # A 'type' statement or a 'TypeAliasType()' call. Used as an
             # annotation, it is the type of a variable, not a new type alias.
-            if inferred.qname() == "typing.TypeAliasType":
+            if utils.inferred_is_module_member(inferred, "typing", "TypeAliasType"):
                 assert node is not None
                 return not (
                     isinstance(node.parent, nodes.AnnAssign)
@@ -803,7 +804,7 @@ class NameChecker(_BasicChecker):
         elif isinstance(inferred, nodes.FunctionDef):
             # TODO: when py3.12 is minimum, remove this condition
             # TypeAlias became a class in python 3.12
-            if inferred.qname() == "typing.TypeAlias":
+            if utils.inferred_is_module_member(inferred, "typing", "TypeAlias"):
                 return True
         return False
 

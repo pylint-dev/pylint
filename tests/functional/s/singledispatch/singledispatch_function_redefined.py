@@ -28,3 +28,22 @@ class Handler:
     @handle.register(str)
     def _(self, value):
         return f"str method handler for {value}"
+
+
+# --- a register decorator that has nothing to do with dispatching ---
+def plain_decorator(func):
+    return func
+
+
+class Registry:
+    @plain_decorator
+    def record(self, value):
+        return value
+
+    @record.register(int)
+    def _(self, value):
+        return value
+
+    @record.register(str)
+    def _(self, value):
+        return value
