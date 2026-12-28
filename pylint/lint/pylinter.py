@@ -1225,6 +1225,7 @@ class PyLinter(
         else:
             # assert astroid.file.endswith('.py')
             # Parse module/block level option pragma's
+            self.file_state.tokens = tokens
             self.process_tokens(tokens)
             if self._ignore_file:
                 return False

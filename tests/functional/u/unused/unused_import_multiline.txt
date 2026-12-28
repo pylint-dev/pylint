@@ -1,0 +1,7 @@
+unused-import:3:0:10:1::Unused Any imported from typing:UNDEFINED
+unused-import:3:0:10:1::Unused Tuple imported from typing as Pair:UNDEFINED
+useless-suppression:13:0:None:None::Useless suppression of 'unused-import':UNDEFINED
+unused-import:23:0:26:1::Unused first imported as second:UNDEFINED
+unused-import:30:4:34:5:local:Unused getenv imported from os:UNDEFINED
+unused-variable:35:4:35:7:local:Unused variable 'pid':UNDEFINED
+unused-import:38:0:40:15::Unused other imported from example:UNDEFINED

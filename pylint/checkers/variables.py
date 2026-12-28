@@ -19,6 +19,7 @@ import itertools
 import math
 import os
 import re
+import tokenize
 from collections import defaultdict
 from enum import Enum
 from functools import cached_property
@@ -3210,7 +3211,7 @@ class VariablesChecker(BaseChecker):
                             msg = f"{qname} imported from {stmt.modname} as {asname}"
                         else:
                             msg = f"{name} imported from {stmt.modname}"
-                        self.add_message("unused-import", args=msg, node=stmt)
+                        self._add_unused_import(stmt, name, msg)
                         return
                 message_name = "unused-variable"
 
@@ -3715,7 +3716,7 @@ class VariablesChecker(BaseChecker):
                     else:
                         msg = f"{imported_name} imported as {as_name}"
                     if not in_type_checking_block(stmt):
-                        self.add_message("unused-import", args=msg, node=stmt)
+                        self._add_unused_import(stmt, as_name or imported_name, msg)
                 elif isinstance(stmt, nodes.ImportFrom) and stmt.modname != FUTURE:
                     if SPECIAL_OBJ.search(imported_name):
                         # Filter special objects (__doc__, __all__) etc.,
@@ -3740,7 +3741,7 @@ class VariablesChecker(BaseChecker):
                         else:
                             msg = f"{imported_name} imported from {stmt.modname} as {as_name}"
                         if not in_type_checking_block(stmt):
-                            self.add_message("unused-import", args=msg, node=stmt)
+                            self._add_unused_import(stmt, as_name or imported_name, msg)
 
         # Construct string for unused-wildcard-import message
         for module, unused_list in unused_wildcard_imports.items():
@@ -3754,6 +3755,30 @@ class VariablesChecker(BaseChecker):
                 "unused-wildcard-import", args=(arg_string, module[0]), node=module[1]
             )
         del self._to_consume
+
+    def _add_unused_import(
+        self, stmt: nodes.Import | nodes.ImportFrom, name: str, msg: str
+    ) -> None:
+        # Preserve the statement location unless a continuation line explicitly
+        # disables this import. Astroid stores names in order but without positions.
+        line = None
+        file_state = self.linter.file_state
+        if (
+            isinstance(stmt, nodes.ImportFrom)
+            and stmt.fromlineno != stmt.tolineno
+            and (disabled := file_state.get_suppression_lines("W0611", stmt))
+            and self.linter.is_message_enabled("unused-import", stmt.fromlineno)
+        ):
+            index = 0
+            for token in file_state.get_node_tokens(stmt):
+                if token.string == ",":
+                    index += 1
+                elif token.type == tokenize.NAME and token.start[0] in disabled:
+                    imported, alias = stmt.names[index]
+                    if (alias or imported) == name:
+                        line = token.start[0]
+                        break
+        self.add_message("unused-import", args=msg, node=stmt, line=line)
 
     def _check_metaclass(self, klass: nodes.ClassDef) -> None:
         """Update consumption analysis for the names used in the metaclass of klass.

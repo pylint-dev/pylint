@@ -8,6 +8,7 @@
 from __future__ import annotations
 
 import collections
+from bisect import bisect_left
 from collections import defaultdict
 from collections.abc import Iterator
 from typing import TYPE_CHECKING, Literal
@@ -21,6 +22,8 @@ from pylint.constants import (
 )
 
 if TYPE_CHECKING:
+    from tokenize import TokenInfo
+
     from pylint.message import MessageDefinition, MessageDefinitionStore
 
 
@@ -39,6 +42,7 @@ class FileState:
         is_base_filestate: bool = False,
     ) -> None:
         self.base_name = modname
+        self.tokens: list[TokenInfo] = []
         self._module_msgs_state: MessageStateDict = {}
         self._raw_module_msgs_state: MessageStateDict = {}
         self._ignored_msgs: defaultdict[tuple[str, int], set[int]] = (
@@ -214,6 +218,30 @@ class FileState:
             self._raw_module_msgs_state[msg.msgid][line] = status
         except KeyError:
             self._raw_module_msgs_state[msg.msgid] = {line: status}
+
+    def get_suppression_lines(self, msgid: str, node: nodes.NodeNG) -> set[int]:
+        """Return explicit disables on continuation lines, excluding block effects."""
+        return {
+            line
+            for line, enabled in self._raw_module_msgs_state.get(msgid, {}).items()
+            if not enabled and node.fromlineno < line <= node.tolineno
+        }
+
+    def get_node_tokens(self, node: nodes.NodeNG) -> list[TokenInfo]:
+        """Return the tokens in a node's source range."""
+
+        def position(token: TokenInfo) -> tuple[int, int]:
+            # Astroid counts UTF-8 bytes, tokenize counts characters.
+            line, column = token.start
+            return line, len(token.line[:column].encode("utf-8"))
+
+        start = bisect_left(
+            self.tokens, (node.fromlineno, node.col_offset), key=position
+        )
+        end = bisect_left(
+            self.tokens, (node.tolineno, node.end_col_offset), key=position
+        )
+        return self.tokens[start:end]
 
     def handle_ignored_message(
         self,
