@@ -2,9 +2,6 @@
 # For details: https://github.com/pylint-dev/pylint/blob/main/LICENSE
 # Copyright (c) https://github.com/pylint-dev/pylint/blob/main/CONTRIBUTORS.txt
 
-# Errors to fix: remove a line once the file is clean for it
-# pyright: reportAttributeAccessIssue=false
-
 from __future__ import annotations
 
 from typing import TYPE_CHECKING
@@ -51,7 +48,9 @@ class ThreadingChecker(BaseChecker):
         for context_manager in context_managers:
             if isinstance(context_manager, nodes.Call):
                 infered_function = safe_infer(context_manager.func)
-                if infered_function is None:
+                if not isinstance(
+                    infered_function, (nodes.ClassDef, nodes.FunctionDef)
+                ):
                     continue
                 qname = infered_function.qname()
                 if qname in self.LOCKS:

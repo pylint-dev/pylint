@@ -56,3 +56,21 @@ with SEM:  # this is ok
 B_SEM = threading.BoundedSemaphore()
 with B_SEM:  # this is ok
     ...
+
+
+class CustomContext:
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *_args):
+        pass
+
+    def __call__(self):
+        return self
+
+
+with CustomContext():  # this is ok
+    ...
+
+with CustomContext()():  # this is ok
+    ...
