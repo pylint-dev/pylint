@@ -8,4 +8,7 @@ generated-members=
     "[a-zA-Z]+_set{1,2}",
     nodes.Tuple.*,
     checkers.*?base,
-    (session|SESSION).rollback
+    (session|SESSION).rollback,
+    \Apylint\.reporters\.generated_by_module\Z,
+    \Areporters_alias\.generated_by_alias\Z,
+    \Abuiltins\.module\.generated_by_type\Z

@@ -1,2 +1,3 @@
 no-member:13:6:13:18::Instance of 'Klass' has no 'spam' member:INFERENCE
 no-member:26:6:26:13::Class 'Klass' has no 'X' member:INFERENCE
+no-member:33:0:33:30::Module 'pylint.reporters' has no 'missing_member' member:INFERENCE
