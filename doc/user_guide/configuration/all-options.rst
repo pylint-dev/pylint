@@ -1984,7 +1984,7 @@ Standard Checkers
 """""""""""""""""
 *List of class names for which member attributes should not be checked (useful for classes with dynamically set attributes). This supports the use of qualified names.*
 
-**Default:**  ``('optparse.Values', 'thread._local', '_thread._local', 'argparse.Namespace')``
+**Default:**  ``('optparse.Values', 'thread._local', '_thread._local', 'argparse.Namespace', '_ctypes.structure.StructOrUnion')``
 
 
 .. _known-side-effects-only-functions-option:
@@ -2064,7 +2064,7 @@ Standard Checkers
 
    ignored-checks-for-mixins = ["no-member", "not-async-context-manager", "not-context-manager", "attribute-defined-outside-init"]
 
-   ignored-classes = ["optparse.Values", "thread._local", "_thread._local", "argparse.Namespace"]
+   ignored-classes = ["optparse.Values", "thread._local", "_thread._local", "argparse.Namespace", "_ctypes.structure.StructOrUnion"]
 
    known-side-effects-only-functions = ["reverse:reversed", "sort:sorted"]
 
