@@ -1,0 +1,4 @@
+Fix a false positive for ``bad-dunder-name`` on methods named ``_``, the name that is
+conventionally used to register ``functools.singledispatchmethod`` overloads.
+
+Refs #12250

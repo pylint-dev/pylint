@@ -159,6 +159,8 @@ class DunderChecker(BaseChecker):
             not node.is_method()
             or not node.name.startswith("_")
             or not node.name.endswith("_")
+            # throwaway name, like the ``_`` used to register singledispatch overloads
+            or not node.name.strip("_")
             or node.name in self._dunder_methods
         ):
             return False

@@ -40,6 +40,10 @@ class Apples:
         # user-configured allowed dunder name
         pass
 
+    def _(self):
+        # throwaway name, used to register singledispatchmethod overloads
+        pass
+
     def _protected_method(self):
         print("Protected")
 
