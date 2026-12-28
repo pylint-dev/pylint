@@ -620,7 +620,7 @@ ignored-checks-for-mixins=no-member,
 # List of class names for which member attributes should not be checked (useful
 # for classes with dynamically set attributes). This supports the use of
 # qualified names.
-ignored-classes=optparse.Values,thread._local,_thread._local,argparse.Namespace
+ignored-classes=optparse.Values,thread._local,_thread._local,argparse.Namespace,_ctypes.structure.StructOrUnion
 
 # Couples of functions with side effects that are often believed to return
 # something and the equivalent function that does return something, separated
