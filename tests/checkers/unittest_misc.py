@@ -4,6 +4,9 @@
 
 """Tests for the misc checker."""
 
+import astroid
+from astroid import nodes
+
 from pylint.checkers import misc
 from pylint.testutils import CheckerTestCase, MessageTest, _tokenize_str, set_config
 
@@ -116,3 +119,17 @@ class TestFixme(CheckerTestCase):
         """
         with self.assertNoMessages():
             self.checker.process_tokens(_tokenize_str(code))
+
+
+class TestEncoding(CheckerTestCase):
+    CHECKER_CLASS = misc.EncodingChecker
+
+    def test_process_module_without_stream(self) -> None:
+        module = nodes.Module("no_source")
+        with self.assertNoMessages():
+            self.checker.process_module(module)
+
+    def test_process_module_with_stream(self) -> None:
+        module = astroid.parse("a = 1\n")
+        with self.assertNoMessages():
+            self.checker.process_module(module)
