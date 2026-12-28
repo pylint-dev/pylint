@@ -275,17 +275,18 @@ def remove_successive(all_couples: CplIndexToCplLines_T) -> None:
     """
     couple: LineSetStartCouple
     for couple in tuple(all_couples.keys()):
-        to_remove = []
+        # Only extend from the start of a run of successive couples, so a
+        # couple that already absorbed its own successors is not merged twice
+        # (which made the result depend on the order of the keys).
+        if couple not in all_couples or couple.increment(Index(-1)) in all_couples:
+            continue
         test = couple.increment(Index(1))
         while test in all_couples:
             all_couples[couple].first_file.end = all_couples[test].first_file.end
             all_couples[couple].second_file.end = all_couples[test].second_file.end
             all_couples[couple].effective_cmn_lines_nb += 1
-            to_remove.append(test)
+            del all_couples[test]
             test = test.increment(Index(1))
-
-        for target in to_remove:
-            all_couples.pop(target, None)
 
 
 def filter_noncode_lines(

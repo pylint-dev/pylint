@@ -82,6 +82,26 @@ class TestSymilarCodeChecker:
             code=0,
         )
 
+    def test_duplicate_code_does_not_depend_on_file_order(self) -> None:
+        """The same duplicate is reported whichever file is passed first.
+
+        Regression test for https://github.com/pylint-dev/pylint/issues/12240.
+        """
+        one = join(DATA, "order_dependence", "one.py")
+        two = join(DATA, "order_dependence", "two.py")
+        for args in ([two, one], [one, two]):
+            self._test_output(
+                [
+                    *args,
+                    "--disable=all",
+                    "--enable=duplicate-code",
+                    "--ignore-imports=no",
+                    "--ignore-signatures=no",
+                    "--min-similarity-lines=4",
+                ],
+                expected_output="Similar lines in 2 files",
+            )
+
     def test_duplicate_code_raw_strings_all(self) -> None:
         """Test similar lines in 3 similar files."""
         path = join(DATA, "raw_strings_all")
