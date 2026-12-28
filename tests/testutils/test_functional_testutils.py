@@ -9,6 +9,7 @@ import os
 import os.path
 import shutil
 import tempfile
+from collections import Counter
 from collections.abc import Iterator
 from pathlib import Path
 from unittest.mock import MagicMock, patch
@@ -126,6 +127,21 @@ def test_expected_output_file_matching(files: list[str], output_file_name: str) 
             new=(3, 13),
         ):
             assert test_file.expected_output == f".{os.path.sep}{output_file_name}"
+
+
+@pytest.mark.parametrize("verbose", [None, -1, 0, 1])
+def test_verbose_output_for_unequal_messages(verbose: int | None) -> None:
+    """Only positive verbosity includes the full output in failure reports."""
+    test_file = FunctionalTestFile(
+        str(DATA_DIRECTORY / "m"), "minimal_messages_config.py"
+    )
+    config = MagicMock()
+    config.getoption.side_effect = {"verbose": verbose}.get
+    lint_test = testutils.LintModuleTest(test_file, config)
+
+    message = lint_test.error_msg_for_unequal_messages(Counter(), Counter(), [])
+
+    assert ("Actual pylint output" in message) is (verbose == 1)
 
 
 def test_minimal_messages_config_enabled(pytest_config: MagicMock) -> None:
