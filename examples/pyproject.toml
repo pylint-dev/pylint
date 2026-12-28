@@ -378,7 +378,13 @@ typecheck.ignored-checks-for-mixins = [
 # List of class names for which member attributes should not be checked (useful
 # for classes with dynamically set attributes). This supports the use of
 # qualified names.
-typecheck.ignored-classes = [ "_ctypes.structure.StructOrUnion", "_thread._local", "argparse.Namespace", "optparse.Values", "thread._local" ]
+typecheck.ignored-classes = [
+  "_ctypes.structure.StructOrUnion",
+  "_thread._local",
+  "argparse.Namespace",
+  "optparse.Values",
+  "thread._local",
+]
 # Couples of functions with side effects that are often believed to return
 # something and the equivalent function that does return something, separated by
 # a comma. Used to hint at the right function to use in the 'assignment-from-no-
