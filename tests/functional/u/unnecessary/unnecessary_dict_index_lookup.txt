@@ -22,3 +22,5 @@ unnecessary-dict-index-lookup:65:5:65:15::Unnecessary dictionary index lookup, u
 unnecessary-dict-index-lookup:70:10:70:20::Unnecessary dictionary index lookup, use 'item[1]' instead:UNDEFINED
 unnecessary-dict-index-lookup:87:14:87:18::Unnecessary dictionary index lookup, use '_' instead:UNDEFINED
 unnecessary-dict-index-lookup:106:12:106:27::Unnecessary dictionary index lookup, use 'val' instead:UNDEFINED
+unnecessary-dict-index-lookup:139:25:139:37:guarded_lookup:Unnecessary dictionary index lookup, use 'count' instead:UNDEFINED
+unnecessary-dict-index-lookup:144:18:144:30:guarded_lookup:Unnecessary dictionary index lookup, use 'count' instead:UNDEFINED

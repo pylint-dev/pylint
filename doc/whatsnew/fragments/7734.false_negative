@@ -1,0 +1,4 @@
+Report ``unnecessary-dict-index-lookup`` when a lookup is guarded by an
+equality check between the index and the key from ``dict.items()``.
+
+Closes #7734
