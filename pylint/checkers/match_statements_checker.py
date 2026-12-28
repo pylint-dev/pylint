@@ -2,9 +2,6 @@
 # For details: https://github.com/pylint-dev/pylint/blob/main/LICENSE
 # Copyright (c) https://github.com/pylint-dev/pylint/blob/main/CONTRIBUTORS.txt
 
-# Errors to fix: remove a line once the file is clean for it
-# pyright: reportAttributeAccessIssue=false
-
 """Match statement checker for Python code."""
 
 from __future__ import annotations
@@ -165,10 +162,13 @@ class MatchStatementChecker(BaseChecker):
             case [
                 nodes.AssignName(parent=nodes.Assign(value=nodes.Tuple(elts=elts))),
                 *_,
-            ] if all(
-                isinstance(el, nodes.Const) and isinstance(el.value, str) for el in elts
-            ):
-                return [el.value for el in elts]
+            ]:
+                names: list[str] = []
+                for el in elts:
+                    if not isinstance(el, nodes.Const) or not isinstance(el.value, str):
+                        return None
+                    names.append(el.value)
+                return names
             case _:
                 return None
 
