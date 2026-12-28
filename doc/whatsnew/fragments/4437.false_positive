@@ -1,0 +1,5 @@
+Fix ``ungrouped-imports`` and ``wrong-import-order`` when first-party and
+third-party modules share a namespace. Pylint now uses the dotted module
+name to determine the import category and checks grouping within each category.
+
+Fixes part of #4437

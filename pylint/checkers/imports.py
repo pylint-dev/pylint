@@ -580,7 +580,7 @@ class ImportsChecker(DeprecatedMixin, BaseChecker):
                 # Allow imports nested
                 self._check_position(node)
             if isinstance(node.scope(), nodes.Module):
-                self._record_import(node, imported_module)
+                self._record_import(node, name)
 
             if imported_module is None:
                 continue
@@ -607,7 +607,7 @@ class ImportsChecker(DeprecatedMixin, BaseChecker):
             # Allow imports nested
             self._check_position(node)
         if isinstance(node.scope(), nodes.Module):
-            self._record_import(node, imported_module)
+            self._record_import(node, basename)
         if imported_module is None:
             return
         for name, _ in node.names:
@@ -625,20 +625,20 @@ class ImportsChecker(DeprecatedMixin, BaseChecker):
         self._non_import_nodes = []
 
     def isort_leave_module(self, node: nodes.Module) -> None:
-        # Check imports are grouped by category (standard, 3rd party, local)
-        std_imports, ext_imports, loc_imports = self._check_imports_order(node)
-
-        # Check that imports are grouped by package within a given category
-        met_import: set[str] = set()  # set for 'import x' style
-        met_from: set[str] = set()  # set for 'from x import y' style
+        # Two distributions can share a namespace but belong to different categories.
+        met_import: set[tuple[str, str]] = set()
+        met_from: set[tuple[str, str]] = set()
         current_package = None
-        for import_node, import_name in std_imports + ext_imports + loc_imports:
+        current_categories: set[str] = set()
+        for import_node, import_name, category in self._check_imports_order(node):
             met = met_from if isinstance(import_node, nodes.ImportFrom) else met_import
             package, _, _ = import_name.partition(".")
+            if current_package != package:
+                current_categories.clear()
+                current_package = package
             if (
-                current_package
-                and current_package != package
-                and package in met
+                category not in current_categories
+                and (package, category) in met
                 and not in_type_checking_block(import_node)
                 and not (
                     isinstance(import_node.parent, nodes.If)
@@ -649,12 +649,12 @@ class ImportsChecker(DeprecatedMixin, BaseChecker):
                 )
             ):
                 self.add_message("ungrouped-imports", node=import_node, args=package)
-            current_package = package
+            current_categories.add(category)
             if not self.linter.is_message_enabled(
                 "ungrouped-imports", import_node.fromlineno
             ):
                 continue
-            met.add(package)
+            met.add((package, category))
 
     def compute_first_non_import_node(
         self,
@@ -801,16 +801,8 @@ class ImportsChecker(DeprecatedMixin, BaseChecker):
 
             self.add_message("wrong-import-position", node=node, args=node.as_string())
 
-    def _record_import(
-        self,
-        node: ImportNode,
-        importedmodnode: nodes.Module | None,
-    ) -> None:
+    def _record_import(self, node: ImportNode, importedname: str) -> None:
         """Record the package `node` imports from."""
-        if isinstance(node, nodes.ImportFrom):
-            importedname = node.modname
-        else:
-            importedname = importedmodnode.name if importedmodnode else None
         if not importedname:
             importedname = node.names[0][0].split(".")[0]
 
@@ -851,25 +843,18 @@ class ImportsChecker(DeprecatedMixin, BaseChecker):
             known_third_party=self.linter.config.known_third_party,
         )
 
-    def _check_imports_order(  # pylint: disable=too-many-statements
+    def _check_imports_order(
         self, _module_node: nodes.Module
-    ) -> tuple[
-        list[tuple[ImportNode, str]],
-        list[tuple[ImportNode, str]],
-        list[tuple[ImportNode, str]],
-    ]:
-        """Checks imports of module `node` are grouped by category.
+    ) -> list[tuple[ImportNode, str, str]]:
+        """Check import order and return each import with its package and category.
 
-        Imports must follow this order: standard, 3rd party, 1st party, local
+        Imports must follow this order: standard, 3rd party, 1st party, local.
         """
         import isort  # pylint: disable=import-outside-toplevel
 
-        std_imports: list[tuple[ImportNode, str]] = []
-        third_party_imports: list[tuple[ImportNode, str]] = []
-        first_party_imports: list[tuple[ImportNode, str]] = []
-        # need of a list that holds third or first party ordered import
-        external_imports: list[tuple[ImportNode, str]] = []
-        local_imports: list[tuple[ImportNode, str]] = []
+        std_imports: list[tuple[ImportNode, str, str]] = []
+        external_imports: list[tuple[ImportNode, str, str]] = []
+        local_imports: list[tuple[ImportNode, str, str]] = []
         third_party_not_ignored: list[tuple[ImportNode, str]] = []
         first_party_not_ignored: list[tuple[ImportNode, str]] = []
         local_not_ignored: list[tuple[ImportNode, str]] = []
@@ -882,12 +867,12 @@ class ImportsChecker(DeprecatedMixin, BaseChecker):
             ignore_for_import_order = not self.linter.is_message_enabled(
                 "wrong-import-order", node.fromlineno
             )
-            import_category = isort.place_module(package, config=self._isort_config)
+            import_category = isort.place_module(modname, config=self._isort_config)
             node_and_package_import = (node, package)
 
             match import_category:
                 case "FUTURE" | "STDLIB":
-                    std_imports.append(node_and_package_import)
+                    std_imports.append((node, package, import_category))
                     wrong_import = (
                         third_party_not_ignored
                         or first_party_not_ignored
@@ -909,8 +894,7 @@ class ImportsChecker(DeprecatedMixin, BaseChecker):
                             ),
                         )
                 case "THIRDPARTY":
-                    third_party_imports.append(node_and_package_import)
-                    external_imports.append(node_and_package_import)
+                    external_imports.append((node, package, import_category))
                     if not nested:
                         if not ignore_for_import_order:
                             third_party_not_ignored.append(node_and_package_import)
@@ -931,8 +915,7 @@ class ImportsChecker(DeprecatedMixin, BaseChecker):
                             ),
                         )
                 case "FIRSTPARTY":
-                    first_party_imports.append(node_and_package_import)
-                    external_imports.append(node_and_package_import)
+                    external_imports.append((node, package, import_category))
                     if not nested:
                         if not ignore_for_import_order:
                             first_party_not_ignored.append(node_and_package_import)
@@ -953,7 +936,7 @@ class ImportsChecker(DeprecatedMixin, BaseChecker):
                             ),
                         )
                 case "LOCALFOLDER":
-                    local_imports.append((node, package))
+                    local_imports.append((node, package, import_category))
                     if not nested:
                         if not ignore_for_import_order:
                             local_not_ignored.append((node, package))
@@ -961,7 +944,7 @@ class ImportsChecker(DeprecatedMixin, BaseChecker):
                             self.linter.add_ignored_message(
                                 "wrong-import-order", node.fromlineno, node
                             )
-        return std_imports, external_imports, local_imports
+        return std_imports + external_imports + local_imports
 
     def _get_out_of_order_string(
         self,

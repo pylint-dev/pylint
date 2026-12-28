@@ -1,0 +1,3 @@
+[IMPORTS]
+known-first-party=fruit.apple
+known-third-party=fruit.banana,external,other
