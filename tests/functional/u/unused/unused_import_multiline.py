@@ -38,3 +38,8 @@ def local():
 from example import (  # [unused-import]
     other,
     中文名,); result = 1  # pylint: disable=unused-import
+
+from pathlib import (  # [unused-import]
+    Path as Location,  # pylint: disable=unused-import
+    PurePath as Location,
+)
