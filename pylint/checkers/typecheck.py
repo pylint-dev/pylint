@@ -992,6 +992,7 @@ class TypeChecker(BaseChecker):
                     "thread._local",
                     "_thread._local",
                     "argparse.Namespace",
+                    "_ctypes.structure.StructOrUnion",
                 ),
                 "type": "csv",
                 "metavar": "<members names>",
