@@ -2,9 +2,6 @@
 # For details: https://github.com/pylint-dev/pylint/blob/main/LICENSE
 # Copyright (c) https://github.com/pylint-dev/pylint/blob/main/CONTRIBUTORS.txt
 
-# Errors to fix: remove a line once the file is clean for it
-# pyright: reportArgumentType=false
-
 from __future__ import annotations
 
 from typing import TYPE_CHECKING
@@ -87,6 +84,7 @@ class NoSelfUseChecker(BaseChecker):
                 self._meth_could_be_func = self._meth_could_be_func_stack.pop()
                 return
             class_node = node.parent.frame()
+            assert isinstance(class_node, nodes.ClassDef)  # Checked by is_method().
             if (
                 self._meth_could_be_func
                 and node.type == "method"
