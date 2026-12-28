@@ -1,0 +1,4 @@
+Fix a crash in ``nested-min-max`` when ``min`` or ``max`` is called through an expression that is
+neither a name nor an attribute, such as ``FUNCS[0](1, FUNCS[0](2, 3))``.
+
+Refs #12223

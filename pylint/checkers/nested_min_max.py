@@ -2,18 +2,14 @@
 # For details: https://github.com/pylint-dev/pylint/blob/main/LICENSE
 # Copyright (c) https://github.com/pylint-dev/pylint/blob/main/CONTRIBUTORS.txt
 
-# Errors to fix: remove a line once the file is clean for it
-# pyright: reportArgumentType=false
-# pyright: reportAttributeAccessIssue=false
-
 """Check for use of nested min/max functions."""
 
 from __future__ import annotations
 
 import copy
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, cast
 
-from astroid import nodes, objects
+from astroid import bases, nodes, objects
 from astroid.const import Context
 
 from pylint.checkers import BaseChecker
@@ -75,7 +71,7 @@ class NestedMinMaxChecker(BaseChecker):
                 # Nesting is useful for finding the maximum in a matrix.
                 # Allow: max(max([[1, 2, 3], [4, 5, 6]]))
                 # Meaning, redundant call only if parent max call has more than 1 arg.
-                and len(arg.parent.args) > 1
+                and len(cast(nodes.Call, arg.parent).args) > 1
                 # An inner call carrying keyword arguments (e.g. ``key=`` or
                 # ``default=``) must not be flattened: the keyword would be
                 # silently dropped and the suggested call would change the
@@ -100,11 +96,11 @@ class NestedMinMaxChecker(BaseChecker):
         splattable_args: set[int] = set()
         while len(redundant_calls) > 0:
             for i, arg in enumerate(fixed_node.args):
+                if not isinstance(arg, nodes.Call):
+                    continue
                 # Exclude any calls with generator expressions as there is no
                 # clear better suggestion for them.
-                if isinstance(arg, nodes.Call) and any(
-                    isinstance(a, nodes.GeneratorExp) for a in arg.args
-                ):
+                if any(isinstance(a, nodes.GeneratorExp) for a in arg.args):
                     return
 
                 if arg in redundant_calls:
@@ -122,7 +118,7 @@ class NestedMinMaxChecker(BaseChecker):
                 if id(arg) in splattable_args and self._is_splattable_expression(arg):
                     splat_node = nodes.Starred(
                         ctx=Context.Load,
-                        lineno=arg.lineno,
+                        lineno=0,
                         col_offset=0,
                         parent=nodes.NodeNG(
                             lineno=None,
@@ -143,7 +139,7 @@ class NestedMinMaxChecker(BaseChecker):
         func_name = (
             node.func.attrname
             if isinstance(node.func, nodes.Attribute)
-            else node.func.name
+            else node.func.as_string()
         )
         self.add_message(
             "nested-min-max",
@@ -168,7 +164,10 @@ class NestedMinMaxChecker(BaseChecker):
             ) and self._is_splattable_expression(arg.right)
 
         inferred = safe_infer(arg)
-        if inferred and inferred.pytype() in {"builtins.list", "builtins.tuple"}:
+        if isinstance(inferred, bases.Proxy) and inferred.pytype() in {
+            "builtins.list",
+            "builtins.tuple",
+        }:
             return True
         if isinstance(
             inferred or arg,
