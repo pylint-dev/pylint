@@ -2,9 +2,6 @@
 # For details: https://github.com/pylint-dev/pylint/blob/main/LICENSE
 # Copyright (c) https://github.com/pylint-dev/pylint/blob/main/CONTRIBUTORS.txt
 
-# Errors to fix: remove a line once the file is clean for it
-# pyright: reportAttributeAccessIssue=false
-
 """Python code format's checker.
 
 By default, try to follow Guido's style guide :
@@ -23,6 +20,7 @@ from re import Match
 from typing import TYPE_CHECKING, Literal
 
 from astroid import nodes
+from astroid.nodes._base_nodes import MultiLineWithElseBlockNode
 
 from pylint.checkers import BaseRawFileChecker, BaseTokenChecker
 from pylint.checkers.utils import only_required_for_messages
@@ -561,9 +559,17 @@ class FormatChecker(BaseTokenChecker, BaseRawFileChecker):
             return
         if line in self._visited_lines:
             return
-        try:
+        if isinstance(
+            node,
+            (
+                nodes.ClassDef,
+                nodes.ExceptHandler,
+                nodes.FunctionDef,
+                MultiLineWithElseBlockNode,
+            ),
+        ):
             tolineno = node.blockstart_tolineno
-        except AttributeError:
+        else:
             tolineno = node.tolineno
         assert tolineno, node
         lines: list[str] = []
