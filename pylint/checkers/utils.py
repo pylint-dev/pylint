@@ -1344,6 +1344,8 @@ def supports_getitem(value: nodes.NodeNG, node: nodes.NodeNG) -> bool:
     if isinstance(value, nodes.ClassDef):
         if _supports_protocol_method(value, CLASS_GETITEM_METHOD):
             return True
+        if value.qname() in SUBSCRIPTABLE_CLASSES_PEP585:
+            return True
         if is_postponed_evaluation_enabled(node) and is_node_in_type_annotation_context(
             node
         ):
@@ -2446,16 +2448,12 @@ def _calls_terminating_func(node: nodes.Call) -> bool:
     except (StopIteration, astroid.InferenceError):
         return False
 
-    has_annotated_terminator = False
-    has_other_target = False
     for inferred in inferred_funcs:
         if isinstance(inferred, nodes.ClassDef):
             # Instantiating a class never terminates, even if the class is
             # ``_sitebuiltins.Quitter`` (``exit``/``quit`` are instances of it).
-            has_other_target = True
             continue
         if inferred.qname() in TERMINATING_FUNCS_QNAMES:
-            # Inference can also yield Uninferable for platform-specific exits.
             return True
         match inferred:
             case astroid.BoundMethod(_proxied=astroid.UnboundMethod(_proxied=p)):
@@ -2481,10 +2479,8 @@ def _calls_terminating_func(node: nodes.Call) -> bool:
                 # See #9751
             )
         ):
-            has_annotated_terminator = True
-        else:
-            has_other_target = True
-    return has_annotated_terminator and not has_other_target
+            return True
+    return False
 
 
 def _never_completes(node: nodes.NodeNG) -> bool:
