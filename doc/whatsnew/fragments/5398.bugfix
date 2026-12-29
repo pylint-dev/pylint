@@ -3,4 +3,4 @@ A dot can be escaped with a backslash in ``ignore-paths`` again, for example in
 Some patterns with an escaped dot now ignore more files than before, because the dot is
 read as a dot.
 
-Closes #5398
+Refs #5398
