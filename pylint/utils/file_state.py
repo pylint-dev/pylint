@@ -2,9 +2,6 @@
 # For details: https://github.com/pylint-dev/pylint/blob/main/LICENSE
 # Copyright (c) https://github.com/pylint-dev/pylint/blob/main/CONTRIBUTORS.txt
 
-# Errors to fix: remove a line once the file is clean for it
-# pyright: reportArgumentType=false
-
 from __future__ import annotations
 
 import collections
@@ -202,6 +199,7 @@ class FileState:
         """Set status (enabled/disable) for a given message at a given line."""
         assert line > 0
         if scope != "line":
+            assert self._module is not None
             # Expand the status to cover all relevant block lines
             self._set_state_on_block_lines(
                 self._msgs_store, self._module, msg, {line: status}
