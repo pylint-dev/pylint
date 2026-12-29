@@ -2,6 +2,10 @@
 # For details: https://github.com/pylint-dev/pylint/blob/main/LICENSE
 # Copyright (c) https://github.com/pylint-dev/pylint/blob/main/CONTRIBUTORS.txt
 
+# Errors to fix: remove a line once the file is clean for it
+# pyright: reportArgumentType=false
+# pyright: reportOptionalSubscript=false
+
 """Special methods checker and helper function's module."""
 
 from __future__ import annotations

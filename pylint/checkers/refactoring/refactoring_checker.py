@@ -2,6 +2,12 @@
 # For details: https://github.com/pylint-dev/pylint/blob/main/LICENSE
 # Copyright (c) https://github.com/pylint-dev/pylint/blob/main/CONTRIBUTORS.txt
 
+# Errors to fix: remove a line once the file is clean for it
+# pyright: reportArgumentType=false
+# pyright: reportAttributeAccessIssue=false
+# pyright: reportOperatorIssue=false
+# pyright: reportReturnType=false
+
 from __future__ import annotations
 
 import collections
@@ -2509,11 +2515,7 @@ class RefactoringChecker(checkers.BaseTokenChecker):
             # to infer it.
             return True
         exc = utils.safe_infer(node.exc)
-        if (
-            exc is None
-            or isinstance(exc, UninferableBase)
-            or not hasattr(exc, "pytype")
-        ):
+        if exc is None or isinstance(exc, UninferableBase):
             return False
         exc_name = exc.pytype().split(".")[-1]
         handlers = utils.get_exception_handlers(node, exc_name)
@@ -2598,11 +2600,8 @@ class RefactoringChecker(checkers.BaseTokenChecker):
         Returns:
             bool: True if the function never returns, False otherwise.
         """
-        try:
-            if node.qname() in self._never_returning_functions:
-                return True
-        except (TypeError, AttributeError):
-            pass
+        if node.qname() in self._never_returning_functions:
+            return True
 
         try:
             returns: nodes.NodeNG | None = node.returns

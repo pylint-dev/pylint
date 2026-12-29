@@ -146,3 +146,14 @@ def __increase_me__(val):
 
 async def __enter__(val):
     return val
+
+
+class Descriptor:
+    def __get__(self, instance, owner=None):
+        return instance.value
+
+    def __set__(self, instance, value):
+        instance.value = value
+
+    def __delete__(self, instance):
+        del instance.value

@@ -73,3 +73,14 @@ def test_dont_emit_for_reversing_enums():
 
     for color in reversed(Color):
         yield color
+
+
+def ambiguous(arg1):
+    if arg1:
+        return [1, 2, 3]
+    return {1, 2, 3}
+
+
+def test_ambiguous_call_is_not_reported(arg1):
+    """The call is inferred, but not to a single type."""
+    return reversed(ambiguous(arg1))

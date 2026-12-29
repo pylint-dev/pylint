@@ -564,7 +564,9 @@ def test_regression_dataclasses_inference(
     HANDLER: DiadefsHandler, get_project: GetProjectCallable
 ) -> None:
     project_path = Path("regrtest_data") / "dataclasses_pyreverse"
-    path = get_project(str(project_path))
+    # The path is relative to the tests directory, like the one of PROJECT.
+    with _test_cwd(TESTS):
+        path = get_project(str(project_path))
 
     cdg = ClassDiadefGenerator(Linker(path), HANDLER)
     special = "regrtest_data.dataclasses_pyreverse.InventoryItem"

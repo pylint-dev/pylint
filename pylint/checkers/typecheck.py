@@ -2,6 +2,14 @@
 # For details: https://github.com/pylint-dev/pylint/blob/main/LICENSE
 # Copyright (c) https://github.com/pylint-dev/pylint/blob/main/CONTRIBUTORS.txt
 
+# Errors to fix: remove a line once the file is clean for it
+# pyright: reportArgumentType=false
+# pyright: reportAssignmentType=false
+# pyright: reportAttributeAccessIssue=false
+# pyright: reportOperatorIssue=false
+# pyright: reportOptionalSubscript=false
+# pyright: reportReturnType=false
+
 """Try to find more bugs in the code using astroid inference capabilities."""
 
 from __future__ import annotations
@@ -135,8 +143,7 @@ def _is_owner_ignored(
 
     # Match against ignored classes.
     ignored_classes = set(ignored_classes)
-    qname = owner.qname() if hasattr(owner, "qname") else ""
-    return any(ignore in (attrname, qname) for ignore in ignored_classes)
+    return any(ignore in (attrname, owner.qname()) for ignore in ignored_classes)
 
 
 @singledispatch
@@ -1210,7 +1217,7 @@ accessed. Python regular expressions are accepted.",
             # whenever the inference returns an opaque inference object.
             return
         for owner in non_opaque_inference_results:
-            name = getattr(owner, "name", None)
+            name = owner.name
             if not isinstance(name, str):
                 # e.g. a super() call whose first argument is a PEP 695
                 # TypeVar: its name is the TypeVar's AssignName node.
@@ -1527,8 +1534,16 @@ accessed. Python regular expressions are accepted.",
                     # We were unable to infer return values of the call, skipping
                     continue
 
-                if any(return_node.callable() for return_node in call_results):
-                    # Only raise this issue if *all* the inferred values are not callable
+                if any(
+                    return_node.callable()
+                    or (
+                        isinstance(return_node, astroid.Instance)
+                        and not has_known_bases(return_node)
+                    )
+                    for return_node in call_results
+                ):
+                    # Only raise this issue if *all* the inferred values are not
+                    # callable. An unknown base may define ``__call__``.
                     continue
 
                 self.add_message("not-callable", node=node, args=node.func.as_string())
