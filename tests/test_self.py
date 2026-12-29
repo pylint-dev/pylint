@@ -30,7 +30,7 @@ import pytest
 
 from pylint import extensions, modify_sys_path
 from pylint.constants import MAIN_CHECKER_NAME, MSG_TYPES_STATUS
-from pylint.lint.pylinter import MANAGER, PyLinter
+from pylint.lint.pylinter import PyLinter
 from pylint.message import Message
 from pylint.reporters import BaseReporter
 from pylint.reporters.json_reporter import JSON2Reporter
@@ -66,17 +66,6 @@ def _configure_lc_ctype(lc_ctype: str) -> Iterator[None]:
         os.environ.pop(lc_ctype_env)
         if original_lctype:
             os.environ[lc_ctype_env] = original_lctype
-
-
-@pytest.fixture
-def _clear_astroid_cache() -> Iterator[None]:
-    """Clear the modules that linting regrtest_data/directory leaves in the cache.
-
-    They include one named ``package``, and test_regr.py imports another package
-    by that name from regrtest_data.
-    """
-    yield
-    MANAGER.clear_cache()
 
 
 class MultiReporter(BaseReporter):

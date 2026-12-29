@@ -7,7 +7,7 @@
 from __future__ import annotations
 
 import os
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from pathlib import Path
 
 import pytest
@@ -15,6 +15,7 @@ import pytest
 from pylint import checkers
 from pylint.checkers import BaseChecker
 from pylint.lint import PyLinter
+from pylint.lint.pylinter import MANAGER
 from pylint.lint.run import _cpu_count
 from pylint.reporters import BaseReporter
 from pylint.testutils import MinimalTestReporter
@@ -50,6 +51,16 @@ def linter(
             _linter.enable(msg)
     os.environ.pop("PYLINTRC", None)
     return _linter
+
+
+@pytest.fixture
+def _clear_astroid_cache() -> Iterator[None]:
+    """Drop cached modules that shadow other tests' imports.
+
+    In particular, test_regr.py needs the ``package`` from regrtest_data.
+    """
+    yield
+    MANAGER.clear_cache()
 
 
 @pytest.fixture(autouse=True)
