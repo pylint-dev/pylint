@@ -1,0 +1,4 @@
+Fix a false positive for ``unsubscriptable-object`` when ``type`` is imported from
+``builtins`` or aliased. ``type[...]`` is valid since PEP 585.
+
+Closes #12281
