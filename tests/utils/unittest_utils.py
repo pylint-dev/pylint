@@ -3,8 +3,21 @@
 # Copyright (c) https://github.com/pylint-dev/pylint/blob/main/CONTRIBUTORS.txt
 
 import io
+import tokenize
+
+import astroid
 
 from pylint.utils import utils
+
+
+def test_tokenize_module_without_source() -> None:
+    module = astroid.nodes.Module("no_source", pure_python=False)
+    assert not utils.tokenize_module(module)
+
+
+def test_tokenize_module_with_empty_source() -> None:
+    tokens = utils.tokenize_module(astroid.parse(""))
+    assert [token.type for token in tokens] == [tokenize.ENCODING, tokenize.ENDMARKER]
 
 
 def test_decoding_stream_unknown_encoding() -> None:
