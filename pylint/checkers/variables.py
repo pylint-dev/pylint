@@ -2,6 +2,14 @@
 # For details: https://github.com/pylint-dev/pylint/blob/main/LICENSE
 # Copyright (c) https://github.com/pylint-dev/pylint/blob/main/CONTRIBUTORS.txt
 
+# Errors to fix: remove a line once the file is clean for it
+# pyright: reportArgumentType=false
+# pyright: reportAssignmentType=false
+# pyright: reportAttributeAccessIssue=false
+# pyright: reportCallIssue=false
+# pyright: reportOperatorIssue=false
+# pyright: reportReturnType=false
+
 """Variables checkers for Python code."""
 
 from __future__ import annotations
@@ -485,10 +493,7 @@ def _has_locals_call_after_node(stmt: nodes.NodeNG, scope: nodes.FunctionDef) ->
     )
     for call in scope.nodes_of_class(nodes.Call, skip_klass=skip_nodes):
         inferred = utils.safe_infer(call.func)
-        if (
-            utils.is_builtin_object(inferred)
-            and getattr(inferred, "name", None) == "locals"
-        ):
+        if inferred and inferred.name == "locals" and utils.is_builtin_object(inferred):
             if stmt.lineno < call.lineno:
                 return True
     return False

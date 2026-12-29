@@ -100,7 +100,7 @@ def numpy_and_pandas(request: pytest.FixtureRequest) -> None:
     """
     for name in ("numpy", "pandas"):
         if importlib.util.find_spec(name) is None:
-            message = f"{name} is not installed, see requirements_test_benchmark.txt"
+            message = f"{name} is not installed, see the 'benchmark' dependency group"
             if _codspeed_enabled(request.config):
                 pytest.fail(message)
             pytest.skip(message)

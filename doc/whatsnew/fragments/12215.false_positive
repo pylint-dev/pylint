@@ -1,0 +1,4 @@
+Fix a false positive for ``not-callable`` when calling the result of a property
+that can return an instance of a class with a base that can't be inferred.
+
+Refs #12215

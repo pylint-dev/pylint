@@ -42,7 +42,7 @@ class MisplacedComparisonConstantChecker(BaseChecker):
     def _check_misplaced_constant(
         self,
         node: nodes.Compare,
-        left: nodes.NodeNG,
+        left: nodes.Const,
         right: nodes.NodeNG,
         operator: str,
     ) -> None:

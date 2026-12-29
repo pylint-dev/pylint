@@ -2,6 +2,16 @@
 # For details: https://github.com/pylint-dev/pylint/blob/main/LICENSE
 # Copyright (c) https://github.com/pylint-dev/pylint/blob/main/CONTRIBUTORS.txt
 
+# Errors to fix: remove a line once the file is clean for it
+# pyright: reportArgumentType=false
+# pyright: reportAssignmentType=false
+# pyright: reportAttributeAccessIssue=false
+# pyright: reportGeneralTypeIssues=false
+# pyright: reportMissingImports=false
+# pyright: reportOperatorIssue=false
+# pyright: reportOptionalIterable=false
+# pyright: reportReturnType=false
+
 """Some functions that may be useful for various checkers."""
 
 from __future__ import annotations
@@ -284,7 +294,7 @@ def get_all_elements(
 
 def is_super(node: nodes.NodeNG) -> bool:
     """Return True if the node is referencing the "super" builtin function."""
-    if getattr(node, "name", None) == "super" and node.root().name == "builtins":
+    if node.name == "super" and node.root().name == "builtins":
         return True
     return False
 
@@ -1366,13 +1376,6 @@ def supports_number_format(value: nodes.NodeNG, format_type: str) -> bool:
     )
 
 
-def _get_python_type_of_node(node: nodes.NodeNG) -> str | None:
-    pytype: Callable[[], str] | None = getattr(node, "pytype", None)
-    if callable(pytype):
-        return pytype()
-    return None
-
-
 @lru_cache(maxsize=1024)
 def safe_infer(
     node: nodes.NodeNG,
@@ -1392,7 +1395,7 @@ def safe_infer(
     If compare_constructors is True and if multiple classes are inferred,
     constructors with different signatures are held ambiguous and return None.
     """
-    inferred_types: set[str | None] = set()
+    inferred_types: set[str] = set()
     try:
         infer_gen = node.infer(context=context)
         value = next(infer_gen)
@@ -1402,12 +1405,12 @@ def safe_infer(
         raise AstroidError from e
 
     if not isinstance(value, util.UninferableBase):
-        inferred_types.add(_get_python_type_of_node(value))
+        inferred_types.add(value.pytype())
 
     # pylint: disable = too-many-try-statements
     try:
         for inferred in infer_gen:
-            inferred_type = _get_python_type_of_node(inferred)
+            inferred_type = inferred.pytype()
             if inferred_type not in inferred_types:
                 return None  # If there is ambiguity on the inferred node.
             if (
@@ -2465,7 +2468,7 @@ def _calls_terminating_func(node: nodes.Call) -> bool:
             # Instantiating a class never terminates, even if the class is
             # ``_sitebuiltins.Quitter`` (``exit``/``quit`` are instances of it).
             continue
-        if hasattr(inferred, "qname") and inferred.qname() in TERMINATING_FUNCS_QNAMES:
+        if inferred.qname() in TERMINATING_FUNCS_QNAMES:
             return True
         match inferred:
             case astroid.BoundMethod(_proxied=astroid.UnboundMethod(_proxied=p)):
@@ -2481,7 +2484,6 @@ def _calls_terminating_func(node: nodes.Call) -> bool:
             )
             and isinstance(inferred.returns, (nodes.Name, nodes.Attribute))
             and (inferred_func := safe_infer(inferred.returns))
-            and hasattr(inferred_func, "qname")
             and inferred_func.qname()
             in (
                 *TYPING_NEVER,

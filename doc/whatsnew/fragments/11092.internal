@@ -1,0 +1,4 @@
+The tests run on the latest PyPy 3.11 again instead of PyPy 7.3.20. The pin worked
+around an astroid crash on PyPy 7.3.22, fixed in astroid 4.2.0b4.
+
+Closes #11092

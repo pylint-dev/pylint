@@ -2,6 +2,9 @@
 # For details: https://github.com/pylint-dev/pylint/blob/main/LICENSE
 # Copyright (c) https://github.com/pylint-dev/pylint/blob/main/CONTRIBUTORS.txt
 
+# Errors to fix: remove a line once the file is clean for it
+# pyright: reportAttributeAccessIssue=false
+
 """Comparison checker from the basic checker."""
 
 import math
@@ -168,7 +171,7 @@ class ComparisonChecker(_BasicChecker):
                     ):
                         return node.inferred()[0].pytype() == "builtins.float"  # type: ignore[no-any-return]
                 return False
-            except (AttributeError, astroid.InferenceError):
+            except astroid.InferenceError:
                 return False
 
         def _is_decimal_nan(node: nodes.NodeNG) -> bool:
