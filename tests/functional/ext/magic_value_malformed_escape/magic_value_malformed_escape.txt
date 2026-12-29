@@ -1,0 +1,1 @@
+magic-value-comparison:10:15:10:24::Consider using a named constant or an enum instead of '42'.:HIGH

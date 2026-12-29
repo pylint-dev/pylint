@@ -2,6 +2,10 @@
 # For details: https://github.com/pylint-dev/pylint/blob/main/LICENSE
 # Copyright (c) https://github.com/pylint-dev/pylint/blob/main/CONTRIBUTORS.txt
 
+# Errors to fix: remove a line once the file is clean for it
+# pyright: reportArgumentType=false
+# pyright: reportAttributeAccessIssue=false
+
 """Check for use of for loops that only check for a condition."""
 
 from __future__ import annotations
@@ -38,17 +42,16 @@ class ConsiderUsingAnyOrAllChecker(BaseChecker):
             return
         if not isinstance(node.body[0], nodes.If):
             return
-
-        if_children = list(node.body[0].get_children())
-        if any(isinstance(child, nodes.If) for child in if_children):
-            # an if node within the if-children indicates an elif clause,
-            # suggesting complex logic.
+        if node.orelse or node.body[0].orelse:
+            # The else clause of the loop or of the if would be lost
             return
 
+        if_children = list(node.body[0].get_children())
         node_after_loop = node.next_sibling()
 
-        if self._assigned_reassigned_returned(node, if_children, node_after_loop):
-            final_return_bool = node_after_loop.value.name
+        if self._assigned_reassigned_returned(node, node_after_loop):
+            # The value returned if no item matches is the one assigned before the loop
+            final_return_bool = node.previous_sibling().value.value
             suggested_string = self._build_suggested_string(node, final_return_bool)
             self.add_message(
                 "consider-using-any-or-all",
@@ -82,18 +85,22 @@ class ConsiderUsingAnyOrAllChecker(BaseChecker):
                         return True
                 return False
         """
-        if not len(if_children) == 2:
+        if len(if_children) != 2:
             # The If node has only a comparison and return
             return False
         if not returns_bool(if_children[1]):
             return False
 
-        # Check for terminating boolean return right after the loop
-        return returns_bool(node_after_loop)
+        # Check for terminating boolean return right after the loop, it must
+        # differ from the boolean returned inside the loop
+        return (
+            returns_bool(node_after_loop)
+            and if_children[1].value.value is not node_after_loop.value.value
+        )
 
     @staticmethod
     def _assigned_reassigned_returned(
-        node: nodes.For, if_children: list[nodes.NodeNG], node_after_loop: nodes.NodeNG
+        node: nodes.For, node_after_loop: nodes.NodeNG
     ) -> bool:
         """Detect boolean-assign, for-loop, re-assign, return pattern:
 
@@ -112,13 +119,17 @@ class ConsiderUsingAnyOrAllChecker(BaseChecker):
             # node before loop isn't assigning to boolean
             return False
 
-        assign_children = [x for x in if_children if isinstance(x, nodes.Assign)]
-        if not assign_children:
-            # if-nodes inside loop aren't assignments
+        # The if-node must only flip the boolean assigned before the loop,
+        # optionally followed by a break. Anything else would be lost.
+        if_body = node.body[0].body
+        first_assign = if_body[0]
+        if not (
+            assigned_bool(first_assign)
+            and first_assign.value.value is not node_before_loop.value.value
+            and all(isinstance(child, nodes.Break) for child in if_body[1:])
+        ):
             return False
-
-        # We only care for the first assign node of the if-children. Otherwise it breaks the pattern.
-        first_target = assign_children[0].targets[0]
+        first_target = first_assign.targets[0]
         target_before_loop = node_before_loop.targets[0]
 
         if not (

@@ -2,16 +2,21 @@
 # For details: https://github.com/pylint-dev/pylint/blob/main/LICENSE
 # Copyright (c) https://github.com/pylint-dev/pylint/blob/main/CONTRIBUTORS.txt
 
+from collections.abc import Generator
 from contextlib import redirect_stdout
-from io import StringIO
+from io import BytesIO, StringIO, TextIOWrapper
 from pathlib import Path
 
+import astroid
 import pytest
 from _pytest.capture import CaptureFixture
 
 from pylint.checkers import symilar
+from pylint.checkers.symilar import LineSet, LineSetStartCouple, Symilar
 from pylint.lint import PyLinter
+from pylint.reporters.ureports.nodes import Section, Table
 from pylint.testutils import GenericTestReporter as Reporter
+from pylint.utils import LinterStats
 
 INPUT = Path(__file__).parent / ".." / "input"
 SIMILAR1 = str(INPUT / "similar1")
@@ -470,3 +475,260 @@ def test_bad_short_form_option(capsys: CaptureFixture) -> None:
     assert ex.value.code == 2
     assert not out
     assert "unrecognized arguments: -j=0" in err
+
+
+def test_line_set_start_couple_eq_non_couple() -> None:
+    """``LineSetStartCouple.__eq__`` returns ``NotImplemented`` against an
+    object that isn't a ``LineSetStartCouple`` so Python falls back to
+    reflected comparison.
+    """
+    couple = LineSetStartCouple(symilar.Index(0), symilar.Index(1))
+    assert couple != object()
+    # pylint: disable-next=unnecessary-dunder-call
+    assert couple.__eq__(object()) is NotImplemented
+
+
+def test_line_set_dunder_methods() -> None:
+    """Cover LineSet ``__str__``, ``__getitem__`` and non-LineSet ``__eq__``."""
+    lines = ["a = 1\n", "b = 2\n", "c = 3\n"]
+    lineset = LineSet("fake.py", lines)
+    assert str(lineset) == "<Lineset for fake.py>"
+    assert lineset[0].text == "a = 1"
+    assert (lineset == "not a lineset") is False
+
+
+def test_append_stream_binary_requires_encoding() -> None:
+    """``append_stream`` raises ValueError when a binary stream is passed
+    without an encoding.
+    """
+    runner = Symilar()
+    with pytest.raises(ValueError):
+        runner.append_stream("bin.py", BytesIO(b"a = 1\n"))
+
+
+def test_report_similarities_builds_table() -> None:
+    """``report_similarities`` appends a stats table to the given section."""
+    stats = LinterStats()
+    stats.reset_duplicated_lines()
+    section = Section()
+    symilar.report_similarities(section, stats, None)
+    assert len(section.children) == 1
+    assert isinstance(section.children[0], Table)
+
+
+def test_process_module_warns_when_current_name_is_none(tmp_path: Path) -> None:
+    """``SimilaritiesChecker.process_module`` warns when
+    ``linter.current_name`` is None (the deprecated state).
+    """
+    linter = PyLinter(reporter=Reporter())
+    linter.register_checker(symilar.SimilaritiesChecker(linter))
+    checker = symilar.SimilaritiesChecker(linter)
+    linter.current_name = None  # type: ignore[assignment]
+    module_file = tmp_path / "m.py"
+    module_file.write_text("a = 1\n")
+
+    module = astroid.parse(module_file.read_text(), module_name="m")
+    module.file = str(module_file)
+    module.file_bytes = module_file.read_bytes()
+    with pytest.warns(DeprecationWarning, match="current_name attribute"):
+        checker.process_module(module)
+
+
+def test_append_stream_unicode_error_yields_empty_lineset(tmp_path: Path) -> None:
+    """``append_stream`` swallows ``UnicodeDecodeError`` and treats the file
+    as empty rather than crashing.
+    """
+    bad_file = tmp_path / "bad.py"
+    bad_file.write_bytes(b"\xff\xfe\xfa not valid utf-8\n")
+    runner = Symilar()
+    with bad_file.open("rb") as stream:
+        runner.append_stream(str(bad_file), stream, encoding="utf-8")
+    assert len(runner.linesets) == 1
+    assert runner.linesets[0].stripped_lines == []
+
+
+def test_hash_bucket_product_limit_fallback(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """When a hash bucket's Cartesian product exceeds
+    ``_HASH_BUCKET_PRODUCT_LIMIT``, ``_find_common`` falls back to aligned-zip
+    pairing. Mock the limit to zero so the fallback path is always taken over
+    a file with repeated blocks and verify duplicate detection still reports
+    the expected similar lines.
+
+    Regression test for https://github.com/pylint-dev/pylint/pull/10881.
+    """
+    monkeypatch.setattr(symilar, "_HASH_BUCKET_PRODUCT_LIMIT", 0)
+    # Three copies of the same 5-line block produce hash buckets with more
+    # than one index, exercising the aligned-zip fallback meaningfully.
+    block = "a = 1\nb = 2\nc = 3\nd = 4\ne = 5\n"
+    file_a = tmp_path / "a.py"
+    file_b = tmp_path / "b.py"
+    file_a.write_text(block * 3)
+    file_b.write_text(block * 3)
+
+    output = StringIO()
+    with redirect_stdout(output), pytest.raises(SystemExit) as ex:
+        symilar.Run([str(file_a), str(file_b)])
+    assert ex.value.code == 0
+    out = output.getvalue()
+    assert "15 similar lines in 2 files" in out
+    assert f"=={file_a}:[0:15]" in out
+    assert f"=={file_b}:[0:15]" in out
+
+
+def test_three_identical_files_are_reported_together(tmp_path: Path) -> None:
+    block = "def f(a):\n    x = a + 1\n    y = x * 2\n    z = y - 3\n    w = z / 4\n    return w\n"
+    paths = []
+    for name in ("a.py", "b.py", "c.py"):
+        path = tmp_path / name
+        path.write_text(block, encoding="utf-8")
+        paths.append(str(path))
+    output = StringIO()
+    with redirect_stdout(output), pytest.raises(SystemExit) as ex:
+        symilar.Run(paths)
+    assert ex.value.code == 0
+    out = output.getvalue()
+    assert "6 similar lines in 3 files" in out
+    for path in paths:
+        assert f"=={path}:[0:6]" in out
+    assert "duplicates=12" in out
+
+
+def test_compute_sims_merges_groups_joined_by_a_later_pair(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Pairs (a, b), (c, d) then (b, c) end up as one group of four chunks."""
+    linesets = [LineSet(name, ["x = 1\n"]) for name in "abcd"]
+    a, b, c, d = linesets
+
+    def fake_iter_sims(_: Symilar) -> Generator[symilar.Commonality]:
+        for first, second in ((a, b), (c, d), (b, c)):
+            yield symilar.Commonality(
+                cmn_lines_nb=5,
+                fst_lset=first,
+                fst_file_start=symilar.LineNumber(0),
+                fst_file_end=symilar.LineNumber(5),
+                snd_lset=second,
+                snd_file_start=symilar.LineNumber(0),
+                snd_file_end=symilar.LineNumber(5),
+            )
+
+    monkeypatch.setattr(Symilar, "_iter_sims", fake_iter_sims)
+    sims = Symilar()._compute_sims()
+    assert len(sims) == 1
+    assert sims[0][0] == 5
+    assert {lineset for lineset, _, _ in sims[0][1]} == set(linesets)
+
+
+@pytest.mark.parametrize(
+    "source, expected",
+    [
+        pytest.param(
+            'fill = "#ff0000"  # red\n', 'fill = "#ff0000"', id="string-then-comment"
+        ),
+        pytest.param(
+            "url = base + '#anchor'\n", "url = base + '#anchor'", id="single-quotes"
+        ),
+        pytest.param('label = f"#{index}"\n', 'label = f"#{index}"', id="f-string"),
+        pytest.param("total = 1  # one\n", "total = 1", id="plain-comment"),
+    ],
+)
+def test_ignore_comments_keeps_hash_inside_strings(source: str, expected: str) -> None:
+    lineset = LineSet("a.py", [source], ignore_comments=True)
+    assert [spec.text for spec in lineset.stripped_lines] == [expected]
+
+
+def test_ignore_comments_keeps_hash_in_multiline_string() -> None:
+    lines = ['QUERY = """\n', "SELECT 1 -- #not a comment\n", '"""\n']
+    lineset = LineSet("a.py", lines, ignore_comments=True)
+    assert lineset.stripped_lines[1].text == "SELECT 1 -- #not a comment"
+
+
+def test_ignore_comments_falls_back_on_untokenizable_source() -> None:
+    lineset = LineSet("a.py", ["x = (  # open\n"], ignore_comments=True)
+    assert [spec.text for spec in lineset.stripped_lines] == ["x = ("]
+
+
+def test_ignore_comments_strings_differing_after_hash_do_not_match(
+    tmp_path: Path,
+) -> None:
+    template = "".join(f'COLOR_{i} = "#{{}}{i}"\n' for i in range(6))
+    file_1 = tmp_path / "first.py"
+    file_2 = tmp_path / "second.py"
+    file_1.write_text(template.replace("{}", "ff000"), encoding="utf-8")
+    file_2.write_text(template.replace("{}", "00ff0"), encoding="utf-8")
+    output = StringIO()
+    with redirect_stdout(output), pytest.raises(SystemExit) as ex:
+        symilar.Run(["--ignore-comments", str(file_1), str(file_2)])
+    assert ex.value.code == 0
+    assert "similar lines" not in output.getvalue()
+
+
+@pytest.mark.parametrize(
+    ("encoding", "expected_line"),
+    [
+        ("cp1252", "   print('caf\xe9 ?')"),
+        ("utf-8", "   print('caf\xe9 \U0001f680')"),
+    ],
+)
+def test_report_with_characters_the_output_cannot_encode(
+    tmp_path: Path, encoding: str, expected_line: str
+) -> None:
+    """The report is printed even when stdout cannot encode a duplicated line.
+
+    For example when stdout is redirected on Windows with a code page such as cp1252.
+    """
+    source = "".join(f"print('caf\xe9 \U0001f680')\nx{i} = {i}\n" for i in range(3))
+    first, second = tmp_path / "first.py", tmp_path / "second.py"
+    first.write_text(source, encoding="utf-8")
+    second.write_text(source, encoding="utf-8")
+    buffer = BytesIO()
+    output = TextIOWrapper(buffer, encoding=encoding)
+    with redirect_stdout(output), pytest.raises(SystemExit) as ex:
+        symilar.Run([str(first), str(second)])
+    assert ex.value.code == 0
+    output.flush()
+    report = buffer.getvalue().decode(encoding).splitlines()
+    assert "6 similar lines in 2 files" in report
+    assert expected_line in report
+
+
+def test_close_updates_duplicated_lines_stats(tmp_path: Path) -> None:
+    """The 'Duplication' report table reads ``stats.duplicated_lines``, so the
+    checker must record the duplicated lines found there.
+    """
+    block = "def f(a):\n    x = a + 1\n    y = x * 2\n    z = y - 3\n    w = z / 4\n    return w\n"
+    paths = []
+    for name in ("a.py", "b.py"):
+        path = tmp_path / name
+        path.write_text(block, encoding="utf-8")
+        paths.append(str(path))
+    linter = PyLinter(reporter=Reporter())
+    linter.register_checker(symilar.SimilaritiesChecker(linter))
+    linter.check(paths)
+    # The function signature is ignored by default: 5 of 12 lines are duplicated.
+    assert linter.stats.duplicated_lines["nb_duplicated_lines"] == 5
+    assert linter.stats.duplicated_lines["percent_duplicated_lines"] == pytest.approx(
+        5 * 100 / 12
+    )
+
+
+@pytest.mark.parametrize(
+    "filenames",
+    [("__init__.py",), ("__init__.py", "empty.py")],
+    ids=["one-empty-module", "multiple-empty-modules"],
+)
+def test_run_with_empty_files(tmp_path: Path, filenames: tuple[str, ...]) -> None:
+    """Empty modules still produce a summary without crashing."""
+    paths = []
+    for filename in filenames:
+        path = tmp_path / filename
+        path.write_text("", encoding="utf-8")
+        paths.append(str(path))
+
+    output = StringIO()
+    with redirect_stdout(output), pytest.raises(SystemExit) as ex:
+        symilar.Run(paths)
+    assert ex.value.code == 0
+    assert output.getvalue().strip() == "TOTAL lines=0 duplicates=0 percent=0.00"

@@ -2,6 +2,9 @@
 # For details: https://github.com/pylint-dev/pylint/blob/main/LICENSE
 # Copyright (c) https://github.com/pylint-dev/pylint/blob/main/CONTRIBUTORS.txt
 
+# Errors to fix: remove a line once the file is clean for it
+# pyright: reportAttributeAccessIssue=false
+
 """Match statement checker for Python code."""
 
 from __future__ import annotations
@@ -152,6 +155,10 @@ class MatchStatementChecker(BaseChecker):
         except astroid.exceptions.NotFoundError:
             if inferred.qname() in MATCH_CLASS_SELF_NAMES:
                 return ["<self>"]
+            return None
+        except astroid.exceptions.InferenceError:
+            # The lookup through the metaclass hit an attribute that
+            # cannot be inferred, so __match_args__ is unknown.
             return None
 
         match match_args:

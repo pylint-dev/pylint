@@ -2,6 +2,11 @@
 # For details: https://github.com/pylint-dev/pylint/blob/main/LICENSE
 # Copyright (c) https://github.com/pylint-dev/pylint/blob/main/CONTRIBUTORS.txt
 
+# Errors to fix: remove a line once the file is clean for it
+# pyright: reportArgumentType=false
+# pyright: reportAttributeAccessIssue=false
+# pyright: reportCallIssue=false
+
 """Visitor doing some post-processing on the astroid tree.
 
 Try to resolve definitions (namespace) dictionary, relationship...
@@ -150,9 +155,13 @@ class Linker(IdGeneratorMixIn, utils.LocalsVisitor):
         # resolve instance attributes
         for assignattrs in tuple(node.instance_attrs.values()):
             for assignattr in assignattrs:
-                if not isinstance(assignattr, nodes.Unknown):
+                if isinstance(assignattr, nodes.Unknown):
+                    continue
+                # Brains (namedtuple, argparse) add ``EmptyNode`` placeholders
+                # with an ``attrname`` but no value: no relationship to draw.
+                if not isinstance(assignattr, nodes.EmptyNode):
                     self.compositions_handler.handle(assignattr, node, info)
-                    self.handle_assignattr_type(assignattr, info)
+                self.handle_assignattr_type(assignattr, info)
 
         # Process class attributes
         for local_nodes in node.locals.values():

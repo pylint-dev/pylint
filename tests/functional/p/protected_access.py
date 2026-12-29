@@ -3,7 +3,9 @@
 # pylint: disable=missing-function-docstring, invalid-metaclass, no-member
 # pylint: disable=no-self-argument, undefined-variable, unused-variable
 
+import argparse
 import os
+from typing import Generic, TypeVar
 
 # Test that exclude-protected can be used to exclude names from protected-access warning
 class Protected:
@@ -40,3 +42,38 @@ print(os._exit)
 # and does not emit a `protected-access` message:
 class BaseTomato:
     _sauce = 42
+
+
+# Calling a protected method through a subscripted generic base is fine,
+# as it is for a plain base class.
+T = TypeVar("T")
+
+
+class GenericParent(Generic[T]):
+    def _foo(self):
+        pass
+
+
+class GenericChild(GenericParent[T]):
+    def _foo(self):
+        GenericParent._foo(self)
+        GenericParent[T]._foo(self)
+
+
+# A base class written with its enclosing class is accepted like the bare
+# name (#11884).
+class Enclosing:
+    class Parent:
+        def _foo(self) -> None:
+            pass
+
+
+class QualifiedChild(Enclosing.Parent):
+    def _foo(self) -> None:
+        Enclosing.Parent._foo(self)
+
+
+# A base class written with its module is accepted like the bare name (#11884).
+class ModuleQualifiedChild(argparse.ArgumentParser):
+    def _get_formatter(self, *args, **kwargs):
+        return argparse.ArgumentParser._get_formatter(self, *args, **kwargs)

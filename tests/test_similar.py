@@ -9,6 +9,7 @@ import re
 import warnings
 from io import StringIO
 from os.path import abspath, dirname, join
+from pathlib import Path
 from typing import TextIO
 
 import pytest
@@ -66,10 +67,26 @@ class TestSymilarCodeChecker:
         assert expected_output.strip() in actual_output_stripped
         assert "Fatal error" not in actual_output_stripped
 
+    def test_min_similarity_lines_zero_disables_checker(self) -> None:
+        """Setting min-similarity-lines to 0 disables the checker instead of crashing.
+
+        Regression test for https://github.com/pylint-dev/pylint/issues/11625.
+        """
+        path = join(DATA, "raw_strings_all")
+        self._runtest(
+            [
+                path,
+                "--disable=all",
+                "--enable=duplicate-code",
+                "--min-similarity-lines=0",
+            ],
+            code=0,
+        )
+
     def test_duplicate_code_raw_strings_all(self) -> None:
         """Test similar lines in 3 similar files."""
         path = join(DATA, "raw_strings_all")
-        expected_output = "Similar lines in 2 files"
+        expected_output = "Similar lines in 3 files"
         self._test_output(
             [
                 path,
@@ -85,7 +102,7 @@ class TestSymilarCodeChecker:
     @pytest.mark.needs_two_cores
     def test_duplicate_code_parallel(self) -> None:
         path = join(DATA, "raw_strings_all")
-        expected_output = "Similar lines in 2 files"
+        expected_output = "Similar lines in 3 files"
         self._test_output(
             [
                 path,
@@ -97,6 +114,30 @@ class TestSymilarCodeChecker:
                 "--jobs=2",
             ],
             expected_output=expected_output,
+        )
+
+    @pytest.mark.parametrize("order", [("one", "two"), ("two", "one")])
+    def test_duplicate_code_does_not_depend_on_file_order(
+        self, tmp_path: Path, order: tuple[str, str]
+    ) -> None:
+        """A chunk repeated in one file must not hide a longer repeat."""
+        chunk = "beta = call(2\n)\ndelta = call(4)\nomega = call(5)\n"
+        (tmp_path / "one.py").write_text(
+            f"{chunk}first = 1\nsecond = 2\nalpha = call(1)\n{chunk}last = 9\nend = 10\n",
+            encoding="utf-8",
+        )
+        (tmp_path / "two.py").write_text(
+            f"other = 0\nalpha = call(1)\n{chunk}last = 9\nstop = 11\n",
+            encoding="utf-8",
+        )
+        self._test_output(
+            [
+                *(str(tmp_path / f"{name}.py") for name in order),
+                "--disable=all",
+                "--enable=duplicate-code",
+                "--min-similarity-lines=4",
+            ],
+            expected_output="alpha = call(1)",
         )
 
     def test_duplicate_code_raw_strings_disable_file(self) -> None:

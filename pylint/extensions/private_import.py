@@ -2,6 +2,10 @@
 # For details: https://github.com/pylint-dev/pylint/blob/main/LICENSE
 # Copyright (c) https://github.com/pylint-dev/pylint/blob/main/CONTRIBUTORS.txt
 
+# Errors to fix: remove a line once the file is clean for it
+# pyright: reportArgumentType=false
+# pyright: reportAttributeAccessIssue=false
+
 """Check for imports on private external modules and names."""
 
 from __future__ import annotations
@@ -35,6 +39,13 @@ class PrivateImportChecker(BaseChecker):
 
         # A mapping of private names used as a type annotation to whether it is an acceptable import
         self.all_used_type_annotations: dict[str, bool] = {}
+        self.populated_annotations = False
+
+    @utils.only_required_for_messages("import-private-name")
+    def visit_module(self, _: nodes.Module) -> None:
+        # Type annotations are collected per module, so that one module's
+        # annotations do not decide the result for the next one.
+        self.all_used_type_annotations = {}
         self.populated_annotations = False
 
     @utils.only_required_for_messages("import-private-name")
@@ -177,11 +188,17 @@ class PrivateImportChecker(BaseChecker):
         """Adds all names used as type annotation in the arguments and return type of
         the function node into the dict `all_used_type_annotations`.
         """
-        if node.args and node.args.annotations:
-            for annotation in node.args.annotations:
-                self._populate_type_annotations_annotation(
-                    annotation, all_used_type_annotations
-                )
+        arguments = node.args
+        for annotation in (
+            *arguments.posonlyargs_annotations,
+            *arguments.annotations,
+            arguments.varargannotation,
+            *arguments.kwonlyargs_annotations,
+            arguments.kwargannotation,
+        ):
+            self._populate_type_annotations_annotation(
+                annotation, all_used_type_annotations
+            )
         if node.returns:
             self._populate_type_annotations_annotation(
                 node.returns, all_used_type_annotations
@@ -238,7 +255,7 @@ class PrivateImportChecker(BaseChecker):
             while isinstance(current_attribute, (nodes.Attribute, nodes.Call)):
                 if isinstance(current_attribute, nodes.Call):
                     current_attribute = current_attribute.func
-                if not isinstance(current_attribute, nodes.Name):
+                elif isinstance(current_attribute, nodes.Attribute):
                     current_attribute = current_attribute.expr
             if (
                 isinstance(current_attribute, nodes.Name)

@@ -2,6 +2,11 @@
 # For details: https://github.com/pylint-dev/pylint/blob/main/LICENSE
 # Copyright (c) https://github.com/pylint-dev/pylint/blob/main/CONTRIBUTORS.txt
 
+# Errors to fix: remove a line once the file is clean for it
+# pyright: reportArgumentType=false
+# pyright: reportAttributeAccessIssue=false
+# pyright: reportReturnType=false
+
 """Utility methods for docstring checking."""
 
 from __future__ import annotations
@@ -11,7 +16,7 @@ import re
 from collections.abc import Iterable
 
 import astroid
-from astroid import nodes
+from astroid import bases, nodes
 from astroid.util import UninferableBase
 
 from pylint.checkers import utils
@@ -61,8 +66,9 @@ def get_setters_property(node: nodes.FunctionDef) -> nodes.FunctionDef | None:
     property_name = get_setters_property_name(node)
     class_node = utils.node_frame_class(node)
     if property_name and class_node:
-        class_attrs: list[nodes.FunctionDef] = class_node.getattr(node.name)
-        for attr in class_attrs:
+        # '@name.setter' reads 'name' in the body of the class: only the
+        # class's own definitions can be the property.
+        for attr in class_node.locals.get(node.name, ()):
             if utils.decorated_with_property(attr):
                 property_ = attr
                 break
@@ -150,7 +156,12 @@ def possible_exc_types(node: nodes.NodeNG) -> set[nodes.ClassDef]:
         return {
             exc
             for exc in exceptions
-            if not utils.node_ignores_exception(node, exc.name)
+            # Inference is not restricted to exception classes: ``raise sum``
+            # infers to a FunctionDef and ``raise os`` to a Module, neither of
+            # which implements ``ancestors()``. ``Instance`` is kept because it
+            # proxies ``name`` and ``ancestors`` to the class it wraps.
+            if isinstance(exc, (nodes.ClassDef, bases.Instance))
+            and not utils.node_ignores_exception(node, exc.name)
         }
     except astroid.InferenceError:
         return set()
@@ -279,7 +290,7 @@ class Docstring:
         r"""
         For\s+the\s+(other)?\s*parameters\s*,\s+see
         """,
-        re.X | re.S,
+        re.VERBOSE | re.DOTALL,
     )
 
     supports_yields: bool = False
@@ -370,7 +381,7 @@ class SphinxDocstring(Docstring):
         \s*                       # whitespace
         :                         # final colon
         """
-    re_param_in_docstring = re.compile(re_param_raw, re.X | re.S)
+    re_param_in_docstring = re.compile(re_param_raw, re.VERBOSE | re.DOTALL)
 
     re_type_raw = rf"""
         :type                           # Sphinx keyword
@@ -379,14 +390,16 @@ class SphinxDocstring(Docstring):
         \s*                             # whitespace
         :                               # final colon
         """
-    re_type_in_docstring = re.compile(re_type_raw, re.X | re.S)
+    re_type_in_docstring = re.compile(re_type_raw, re.VERBOSE | re.DOTALL)
 
     re_property_type_raw = rf"""
         :type:                      # Sphinx keyword
         \s+                         # whitespace
         {re_multiple_simple_type}   # type declaration
         """
-    re_property_type_in_docstring = re.compile(re_property_type_raw, re.X | re.S)
+    re_property_type_in_docstring = re.compile(
+        re_property_type_raw, re.VERBOSE | re.DOTALL
+    )
 
     re_raise_raw = rf"""
         :                               # initial colon
@@ -399,7 +412,7 @@ class SphinxDocstring(Docstring):
         \s*                             # whitespace
         :                               # final colon
         """
-    re_raise_in_docstring = re.compile(re_raise_raw, re.X | re.S)
+    re_raise_in_docstring = re.compile(re_raise_raw, re.VERBOSE | re.DOTALL)
 
     re_rtype_in_docstring = re.compile(r":rtype:")
 
@@ -491,19 +504,20 @@ class EpytextDocstring(SphinxDocstring):
     """
 
     re_param_in_docstring = re.compile(
-        SphinxDocstring.re_param_raw.replace(":", "@", 1), re.X | re.S
+        SphinxDocstring.re_param_raw.replace(":", "@", 1), re.VERBOSE | re.DOTALL
     )
 
     re_type_in_docstring = re.compile(
-        SphinxDocstring.re_type_raw.replace(":", "@", 1), re.X | re.S
+        SphinxDocstring.re_type_raw.replace(":", "@", 1), re.VERBOSE | re.DOTALL
     )
 
     re_property_type_in_docstring = re.compile(
-        SphinxDocstring.re_property_type_raw.replace(":", "@", 1), re.X | re.S
+        SphinxDocstring.re_property_type_raw.replace(":", "@", 1),
+        re.VERBOSE | re.DOTALL,
     )
 
     re_raise_in_docstring = re.compile(
-        SphinxDocstring.re_raise_raw.replace(":", "@", 1), re.X | re.S
+        SphinxDocstring.re_raise_raw.replace(":", "@", 1), re.VERBOSE | re.DOTALL
     )
 
     re_rtype_in_docstring = re.compile(
@@ -514,7 +528,7 @@ class EpytextDocstring(SphinxDocstring):
         )
         :                       # final colon
         """,
-        re.X | re.S,
+        re.VERBOSE | re.DOTALL,
     )
 
     re_returns_in_docstring = re.compile(r"@returns?:")
@@ -554,12 +568,12 @@ class GoogleDocstring(Docstring):
 
     re_param_section = re.compile(
         _re_section_template.format(r"(?:Args|Arguments|Parameters)"),
-        re.X | re.S | re.M,
+        re.VERBOSE | re.DOTALL | re.MULTILINE,
     )
 
     re_keyword_param_section = re.compile(
         _re_section_template.format(r"Keyword\s(?:Args|Arguments|Parameters)"),
-        re.X | re.S | re.M,
+        re.VERBOSE | re.DOTALL | re.MULTILINE,
     )
 
     re_param_line = re.compile(
@@ -571,11 +585,11 @@ class GoogleDocstring(Docstring):
             [)] )? \s* :                # optional type declaration
         \s*  (.*)                       # beginning of optional description
     """,
-        re.X | re.S | re.M,
+        re.VERBOSE | re.DOTALL | re.MULTILINE,
     )
 
     re_raise_section = re.compile(
-        _re_section_template.format(r"Raises"), re.X | re.S | re.M
+        _re_section_template.format(r"Raises"), re.VERBOSE | re.DOTALL | re.MULTILINE
     )
 
     re_raise_line = re.compile(
@@ -583,11 +597,11 @@ class GoogleDocstring(Docstring):
         \s*  ({re_multiple_type}) \s* :  # identifier
         \s*  (.*)                        # beginning of optional description
     """,
-        re.X | re.S | re.M,
+        re.VERBOSE | re.DOTALL | re.MULTILINE,
     )
 
     re_returns_section = re.compile(
-        _re_section_template.format(r"Returns?"), re.X | re.S | re.M
+        _re_section_template.format(r"Returns?"), re.VERBOSE | re.DOTALL | re.MULTILINE
     )
 
     re_returns_line = re.compile(
@@ -595,7 +609,7 @@ class GoogleDocstring(Docstring):
         \s* ({re_multiple_type}:)?        # identifier
         \s* (.*)                          # beginning of description
     """,
-        re.X | re.S | re.M,
+        re.VERBOSE | re.DOTALL | re.MULTILINE,
     )
 
     re_property_returns_line = re.compile(
@@ -603,11 +617,11 @@ class GoogleDocstring(Docstring):
         ^{re_multiple_type}:           # identifier
         \s* (.*)                       # Summary line / description
     """,
-        re.X | re.S | re.M,
+        re.VERBOSE | re.DOTALL | re.MULTILINE,
     )
 
     re_yields_section = re.compile(
-        _re_section_template.format(r"Yields?"), re.X | re.S | re.M
+        _re_section_template.format(r"Yields?"), re.VERBOSE | re.DOTALL | re.MULTILINE
     )
 
     re_yields_line = re_returns_line
@@ -818,7 +832,7 @@ class NumpyDocstring(GoogleDocstring):
 
     re_param_section = re.compile(
         _re_section_template.format(r"(?:Args|Arguments|Parameters)"),
-        re.X | re.S | re.M,
+        re.VERBOSE | re.DOTALL | re.MULTILINE,
     )
 
     re_param_line = re.compile(
@@ -837,11 +851,11 @@ class NumpyDocstring(GoogleDocstring):
             \s* (?P<param_desc>.*)                  # optional description
         )?
     """,
-        re.X | re.S,
+        re.VERBOSE | re.DOTALL,
     )
 
     re_raise_section = re.compile(
-        _re_section_template.format(r"Raises"), re.X | re.S | re.M
+        _re_section_template.format(r"Raises"), re.VERBOSE | re.DOTALL | re.MULTILINE
     )
 
     re_raise_line = re.compile(
@@ -849,11 +863,11 @@ class NumpyDocstring(GoogleDocstring):
         \s* ({GoogleDocstring.re_type})$   # type declaration
         \s* (.*)                           # optional description
     """,
-        re.X | re.S | re.M,
+        re.VERBOSE | re.DOTALL | re.MULTILINE,
     )
 
     re_returns_section = re.compile(
-        _re_section_template.format(r"Returns?"), re.X | re.S | re.M
+        _re_section_template.format(r"Returns?"), re.VERBOSE | re.DOTALL | re.MULTILINE
     )
 
     re_returns_line = re.compile(
@@ -862,11 +876,11 @@ class NumpyDocstring(GoogleDocstring):
         ({GoogleDocstring.re_multiple_type})$   # type declaration
         \s* (.*)                                # optional description
     """,
-        re.X | re.S | re.M,
+        re.VERBOSE | re.DOTALL | re.MULTILINE,
     )
 
     re_yields_section = re.compile(
-        _re_section_template.format(r"Yields?"), re.X | re.S | re.M
+        _re_section_template.format(r"Yields?"), re.VERBOSE | re.DOTALL | re.MULTILINE
     )
 
     re_yields_line = re_returns_line

@@ -2,6 +2,11 @@
 # For details: https://github.com/pylint-dev/pylint/blob/main/LICENSE
 # Copyright (c) https://github.com/pylint-dev/pylint/blob/main/CONTRIBUTORS.txt
 
+# Errors to fix: remove a line once the file is clean for it
+# pyright: reportArgumentType=false
+# pyright: reportAttributeAccessIssue=false
+# pyright: reportOptionalOperand=false
+
 """Checker for string formatting operations."""
 
 from __future__ import annotations
@@ -223,23 +228,20 @@ def get_access_path(key: str | int, parts: list[tuple[bool, str | int]]) -> str:
 def arg_matches_format_type(
     arg_type: SuccessfulInferenceResult, format_type: str
 ) -> bool:
-    if format_type in "sr":
-        # All types can be printed with %s and %r
+    if format_type in "sra":
+        # All types can be printed with %s, %r and %a
         return True
     if isinstance(arg_type, astroid.Instance):
-        pytype = arg_type.pytype()
-        # ``bool`` is a subclass of ``int`` and accepts every integer format
-        # character at runtime; collapse it to the int case below.
-        if pytype == "builtins.bool":
-            pytype = "builtins.int"
-        match pytype:
-            case "builtins.str":
-                return format_type == "c"
-            case "builtins.float":
-                return format_type in "deEfFgGn%"
-            case "builtins.int":
-                # Integers allow all types
-                return True
+        # Subclasses behave like their builtin base: ``bool`` and ``IntEnum``
+        # members format like ``int``, a ``float`` subclass like ``float``.
+        if arg_type.is_subtype_of("builtins.str"):
+            return format_type == "c"
+        if arg_type.is_subtype_of("builtins.int"):
+            # Integers allow all types
+            return True
+        if arg_type.is_subtype_of("builtins.float"):
+            # ``i`` and ``u`` accept a float at runtime (truncated like ``d``)
+            return format_type in "diueEfFgGn%"
         return False
     return True
 
@@ -853,11 +855,21 @@ class StringFormatChecker(BaseChecker):
                 if is_attribute:
                     try:
                         previous = previous.getattr(specifier)[0]
+                    except astroid.InferenceError:
+                        # The lookup through the metaclass hit an attribute
+                        # that cannot be inferred, so it may exist.
+                        break
                     except astroid.NotFoundError:
-                        if (
-                            hasattr(previous, "has_dynamic_getattr")
-                            and previous.has_dynamic_getattr()
-                        ):
+                        try:
+                            has_dynamic_getattr = (
+                                hasattr(previous, "has_dynamic_getattr")
+                                and previous.has_dynamic_getattr()
+                            )
+                        except astroid.InferenceError:
+                            # The __getattr__ lookup through the metaclass
+                            # failed, so the attribute may exist.
+                            break
+                        if has_dynamic_getattr:
                             # Don't warn if the object has a custom __getattr__
                             break
                         path = get_access_path(key, parsed)
@@ -938,11 +950,21 @@ class StringFormatChecker(BaseChecker):
                 if is_attribute:
                     try:
                         previous = previous.getattr(specifier)[0]
+                    except astroid.InferenceError:
+                        # The lookup through the metaclass hit an attribute
+                        # that cannot be inferred, so it may exist.
+                        break
                     except (AttributeError, astroid.NotFoundError):
-                        if (
-                            hasattr(previous, "has_dynamic_getattr")
-                            and previous.has_dynamic_getattr()
-                        ):
+                        try:
+                            has_dynamic_getattr = (
+                                hasattr(previous, "has_dynamic_getattr")
+                                and previous.has_dynamic_getattr()
+                            )
+                        except astroid.InferenceError:
+                            # The __getattr__ lookup through the metaclass
+                            # failed, so the attribute may exist.
+                            break
+                        if has_dynamic_getattr:
                             # Don't warn if the object has a custom __getattr__
                             break
                         path = get_access_path(str(position), seen)
@@ -1030,16 +1052,16 @@ class StringConstantChecker(BaseTokenChecker, BaseRawFileChecker):
 
     def __init__(self, linter: PyLinter) -> None:
         super().__init__(linter)
-        self.string_tokens: dict[
-            tuple[int, int], tuple[str, tokenize.TokenInfo | None]
-        ] = {}
-        """Token position -> (token value, next token)."""
+        self.string_tokens: dict[tuple[int, int], tuple[str, tokenize.TokenInfo]] = {}
+        """Token position -> (token value, token)."""
+        self._next_string_tokens: dict[tokenize.TokenInfo, tokenize.TokenInfo] = {}
         self._parenthesized_string_tokens: dict[tuple[int, int], bool] = {}
 
     def process_module(self, node: nodes.Module) -> None:
         self._unicode_literals = "unicode_literals" in node.future_imports
 
     def process_tokens(self, tokens: list[tokenize.TokenInfo]) -> None:
+        self._next_string_tokens.clear()
         encoding = "ascii"
         for i, (token_type, token, start, _, line) in enumerate(tokens):
             match token_type:
@@ -1063,7 +1085,9 @@ class StringConstantChecker(BaseTokenChecker, BaseRawFileChecker):
                         # We convert `tokenize` character count into a byte count,
                         # to match with astroid `.col_offset`
                         start = (start[0], len(line[: start[1]].encode(encoding)))
-                    self.string_tokens[start] = (str_eval(token), next_token)
+                    self.string_tokens[start] = (str_eval(token), tokens[i])
+                    if next_token is not None and next_token.type == tokenize.STRING:
+                        self._next_string_tokens[tokens[i]] = next_token
                     is_parenthesized = self._is_initial_string_token(
                         i, tokens
                     ) and self._is_parenthesized(i, tokens)
@@ -1159,7 +1183,7 @@ class StringConstantChecker(BaseTokenChecker, BaseRawFileChecker):
 
         # First, figure out which quote character predominates in the module
         for tok_type, token, _, _, _ in tokens:
-            if sys.version_info[:2] >= (3, 12):
+            if sys.version_info >= (3, 12):
                 # pylint: disable=no-member,useless-suppression
                 match tok_type:
                     case tokenize.FSTRING_START:
@@ -1205,28 +1229,35 @@ class StringConstantChecker(BaseTokenChecker, BaseRawFileChecker):
                 # This may happen with Latin1 encoding
                 # cf. https://github.com/pylint-dev/pylint/issues/2610
                 continue
-            matching_token, next_token = self.string_tokens[token_index]
-            # We detect string concatenation: the AST Const is the
-            # combination of 2 string tokens
-            if (
-                matching_token != elt.value
-                and next_token is not None
-                and next_token.type == tokenize.STRING
-            ):
-                if next_token.start[0] == elt.lineno or (
-                    self.linter.config.check_str_concat_over_line_jumps
-                    # Allow implicitly concatenated strings in parens.
-                    # See https://github.com/pylint-dev/pylint/issues/8552.
-                    and not self._parenthesized_string_tokens.get(
-                        (elt.lineno, elt.col_offset)
+            matching_token, token = self.string_tokens[token_index]
+            # The AST Const combines the values of all concatenated literals.
+            if matching_token == elt.value:
+                continue
+            while (
+                next_token := self._next_string_tokens.get(token)
+            ) is not None and next_token.start[0] <= elt.tolineno:
+                # A raw string concatenated with a non-raw one (or vice versa)
+                # cannot be merged into a single literal, so the concatenation
+                # is deliberate rather than a forgotten comma.
+                if _is_raw_string_token(token.string) == _is_raw_string_token(
+                    next_token.string
+                ) and (
+                    next_token.start[0] == token.start[0]
+                    or (
+                        self.linter.config.check_str_concat_over_line_jumps
+                        # Allow implicitly concatenated strings in parens.
+                        # See https://github.com/pylint-dev/pylint/issues/8552.
+                        and not self._parenthesized_string_tokens.get(token_index)
                     )
                 ):
                     self.add_message(
                         "implicit-str-concat",
-                        line=elt.lineno,
+                        line=token.start[0],
                         args=(iterable_type,),
                         confidence=HIGH,
                     )
+                    break
+                token = next_token
 
     def process_string_token(self, token: str, start_row: int, start_col: int) -> None:
         quote_char = None
@@ -1352,6 +1383,20 @@ def str_eval(token: str) -> str:
     if token[0:3] in {'"""', "'''"}:
         return token[3:-3]
     return token[1:-1]
+
+
+def _is_raw_string_token(token: str) -> bool:
+    """Return whether a string token is a raw string (has an ``r``/``R`` prefix).
+
+    Only the prefix markers that precede the opening quote are inspected, e.g.
+    ``r"foo"`` and ``Rb"foo"`` are raw while ``"foo"`` and ``f"foo"`` are not.
+    """
+    for char in token:
+        if char in "'\"":
+            break
+        if char in "rR":
+            return True
+    return False
 
 
 def _is_long_string(string_token: str) -> bool:

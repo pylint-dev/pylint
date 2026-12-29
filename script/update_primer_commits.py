@@ -5,6 +5,9 @@
 """Update the pinned commit hashes in packages_to_prime.json to the latest
 remote HEAD of each package's branch.
 
+Also updates the functional tests that the benchmarks check, pinned in the
+same format, to those of pylint's main branch: the tests of the release.
+
 Called automatically by tbump before a release commit.
 """
 
@@ -13,16 +16,15 @@ from pathlib import Path
 
 from git.cmd import Git
 
-PACKAGES_FILE = (
-    Path(__file__).resolve().parent.parent
-    / "tests"
-    / "primer"
-    / "packages_to_prime.json"
+TESTS_DIR = Path(__file__).resolve().parent.parent / "tests"
+PACKAGES_FILES = (
+    TESTS_DIR / "primer" / "packages_to_prime.json",
+    TESTS_DIR / "benchmark" / "frozen_functional_tests.json",
 )
 
 
-def main() -> None:
-    text = PACKAGES_FILE.read_text(encoding="utf-8")
+def update(packages_file: Path) -> None:
+    text = packages_file.read_text(encoding="utf-8")
     packages = json.loads(text)
 
     for name, data in packages.items():
@@ -34,7 +36,12 @@ def main() -> None:
         else:
             print(f"  {name}: up to date ({sha[:12]})")
 
-    PACKAGES_FILE.write_text(text, encoding="utf-8")
+    packages_file.write_text(text, encoding="utf-8")
+
+
+def main() -> None:
+    for packages_file in PACKAGES_FILES:
+        update(packages_file)
 
 
 if __name__ == "__main__":

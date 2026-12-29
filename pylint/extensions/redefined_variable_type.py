@@ -2,6 +2,9 @@
 # For details: https://github.com/pylint-dev/pylint/blob/main/LICENSE
 # Copyright (c) https://github.com/pylint-dev/pylint/blob/main/CONTRIBUTORS.txt
 
+# Errors to fix: remove a line once the file is clean for it
+# pyright: reportAttributeAccessIssue=false
+
 from __future__ import annotations
 
 from typing import TYPE_CHECKING
@@ -93,6 +96,9 @@ class MultipleTypesChecker(BaseChecker):
         # we don't handle multiple assignment nor slice assignment
         target = node.targets[0]
         if isinstance(target, (nodes.Tuple, nodes.Subscript)):
+            return
+        # The bare underscore conventionally discards unrelated results.
+        if isinstance(target, nodes.AssignName) and target.name == "_":
             return
         # ignore NoneType
         if is_none(node):

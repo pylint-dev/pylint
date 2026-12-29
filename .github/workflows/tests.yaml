@@ -40,75 +40,78 @@ jobs:
       fail-fast: false
       matrix:
         os: [ubuntu-latest]
-        python-version: &matrix-python-version ["3.10", "3.11", "3.12", "3.13", "3.14"]
+        python-version: &matrix-python-version ["3.11", "3.12", "3.13", "3.14", "3.15"]
         include:
-          - os: macos-latest
-            python-version: "3.10"
           - os: ubuntu-latest
-            python-version: "pypy-3.10"
-          - os: ubuntu-latest
-            python-version: "pypy-3.11-v7.3.20"
+            python-version: "pypy-3.11"
     runs-on: ${{ matrix.os }}
     outputs:
       python-key: ${{ steps.generate-python-key.outputs.key }}
     steps:
       - &checkout
         name: Check out code from GitHub
-        uses: actions/checkout@v6.0.2
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: ${{ inputs.repository || github.repository }}
+          persist-credentials: false
       - &setup-python
         name: Set up Python ${{ matrix.python-version }}
         id: python
-        uses: actions/setup-python@v6.2.0
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: ${{ matrix.python-version }}
           allow-prereleases: true
           check-latest: true
-      - name: Generate partial Python venv restore key
+      - &generate-python-key
+        name: Generate partial Python venv restore key
         id: generate-python-key
         run: >-
-          echo "key=${{ env.KEY_PREFIX }}-${{ env.CACHE_VERSION }}-${{
-            inputs.astroid_sha }}-${{
-            hashFiles('pyproject.toml', 'requirements_test.txt',
-          'requirements_test_min.txt', 'requirements_test_pre_commit.txt') }}" >>
-          $GITHUB_OUTPUT
+          echo "key=${{ env.KEY_PREFIX }}-${{ env.CACHE_VERSION }}-${ASTROID_SHA}-${{
+            hashFiles('pyproject.toml') }}" >> $GITHUB_OUTPUT
+        env:
+          ASTROID_SHA: ${{ inputs.astroid_sha }}
       - &cache-python
         name: Restore Python virtual environment
         id: cache-venv
-        uses: actions/cache@v5.0.5
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: venv
           key: >-
             ${{ runner.os }}-${{ steps.python.outputs.python-version }}-${{
             steps.generate-python-key.outputs.key }}
-      - name: Create Python virtual environment
+      - &create-venv
+        name: Create Python virtual environment
         if: steps.cache-venv.outputs.cache-hit != 'true'
         run: |
           python -m venv venv
           . venv/bin/activate
           python -m pip install --upgrade pip
-          pip install --upgrade --requirement requirements_test.txt
-      - name: Install requested astroid SHA
+          pip install --upgrade ".[testutils,spelling]" --group test --group dev
+      - &install-astroid
+        name: Install requested astroid SHA
         if: inputs.astroid_sha != ''
         run: |
           . venv/bin/activate
-          pip install --force-reinstall --no-deps git+https://github.com/${{ github.repository_owner }}/astroid@${{ inputs.astroid_sha }}
-      - name: Run pytest
+          pip install --force-reinstall --no-deps git+https://github.com/${{ github.repository_owner }}/astroid@${ASTROID_SHA}
+        env:
+          ASTROID_SHA: ${{ inputs.astroid_sha }}
+      - &run-pytest
+        name: Run pytest
         run: |
           . venv/bin/activate
           pip install . --no-deps
           pip list | grep 'astroid\|pylint'
-          python -m pytest --durations=10 --benchmark-disable --cov --cov-report= tests/
-      - name: Run functional tests with minimal messages config
+          python -m pytest -n auto --durations=10 --cov --cov-report= tests/
+      - &run-minimal-messages-config
+        name: Run functional tests with minimal messages config
         if: inputs.astroid_sha == ''
         run: |
           . venv/bin/activate
           pip list | grep 'astroid\|pylint'
-          python -m pytest -vv --minimal-messages-config tests/test_functional.py --benchmark-disable
+          python -m pytest -n auto -vv --minimal-messages-config tests/test_functional.py
       - name: Upload coverage artifact
-        if: runner.os == 'Linux' && inputs.astroid_sha == ''
-        uses: actions/upload-artifact@v7.0.1
+        if: inputs.astroid_sha == ''
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: coverage-${{ matrix.python-version }}
           include-hidden-files: true
@@ -124,14 +127,14 @@ jobs:
       - *checkout
       - name: Set up Python 3.14
         id: python
-        uses: actions/setup-python@v6.2.0
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.14"
           check-latest: true
       - &cache-restore-python
         name: Restore Python virtual environment
         id: cache-venv
-        uses: actions/cache/restore@v5.0.5
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: venv
           fail-on-cache-miss: true
@@ -139,55 +142,38 @@ jobs:
             ${{ runner.os }}-${{ steps.python.outputs.python-version }}-${{
             needs.tests.outputs.python-key }}
       - name: Download all coverage artifacts
-        uses: actions/download-artifact@v8.0.1
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
       - name: Combine coverage results
         run: |
           . venv/bin/activate
           coverage combine coverage*/.coverage
           coverage xml
-      - uses: codecov/codecov-action@v6
+      - uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7
         with:
           token: ${{ secrets.CODECOV_TOKEN }}
           fail_ci_if_error: true
           verbose: true
 
-  benchmark-linux:
-    name: run benchmark / ${{ matrix.python-version }} / Linux
-    runs-on: ubuntu-latest
-    if: inputs.astroid_sha == ''
-    timeout-minutes: 10
-    needs: [tests]
+  # Not in the "tests" matrix: macOS runners can take very long to become available,
+  # and the jobs that need "tests" (coverage, Windows) should not wait for them.
+  tests-macos:
+    name: run / ${{ matrix.python-version }} / ${{ matrix.os }}
+    timeout-minutes: 25
     strategy:
       fail-fast: false
       matrix:
-        python-version: ["3.14"]
+        os: [macos-latest]
+        python-version: ["3.11"]
+    runs-on: ${{ matrix.os }}
     steps:
       - *checkout
       - *setup-python
-      - *cache-restore-python
-      - name: Run pytest
-        run: |
-          . venv/bin/activate
-          pip install pygal
-          pip install . --no-deps
-          pip list | grep 'astroid\|pylint'
-          pytest --exitfirst \
-            --benchmark-only \
-            --benchmark-autosave \
-            --benchmark-save-data \
-            --benchmark-group-by="group"
-      - name: Create partial artifact name suffix
-        id: artifact-name-suffix
-        run: >-
-          echo "datetime="$(date "+%Y%m%d_%H%M") >> $GITHUB_OUTPUT
-      - name: Upload benchmark artifact
-        uses: actions/upload-artifact@v7.0.1
-        with:
-          name:
-            benchmark-${{ runner.os }}-${{ matrix.python-version }}_${{
-            steps.artifact-name-suffix.outputs.datetime }}
-          include-hidden-files: true
-          path: .benchmarks/
+      - *generate-python-key
+      - *cache-python
+      - *create-venv
+      - *install-astroid
+      - *run-pytest
+      - *run-minimal-messages-config
 
   tests-windows:
     name: run / ${{ matrix.python-version }} / Windows
@@ -208,10 +194,11 @@ jobs:
       - name: Generate partial Python venv restore key
         id: generate-python-key
         run: >-
-          echo "key=venv-${{ env.CACHE_VERSION }}-${{
-            inputs.astroid_sha }}-${{
-            hashFiles('pyproject.toml', 'requirements_test_min.txt')
+          echo "key=venv-${{ env.CACHE_VERSION }}-${env:ASTROID_SHA}-${{
+            hashFiles('pyproject.toml')
           }}" >> $env:GITHUB_OUTPUT
+        env:
+          ASTROID_SHA: ${{ inputs.astroid_sha }}
       - *cache-python
       - name: Create Python virtual environment
         if: steps.cache-venv.outputs.cache-hit != 'true'
@@ -219,15 +206,17 @@ jobs:
           python -m venv venv
           . venv\\Scripts\\activate
           python -m pip install --upgrade pip
-          pip install --upgrade --requirement requirements_test_min.txt
+          pip install --upgrade ".[testutils,spelling]" --group test-min
       - name: Install requested astroid SHA
         if: inputs.astroid_sha != ''
         run: |
           . venv\\Scripts\\activate
-          pip install --force-reinstall --no-deps git+https://github.com/${{ github.repository_owner }}/astroid@${{ inputs.astroid_sha }}
+          pip install --force-reinstall --no-deps git+https://github.com/${{ github.repository_owner }}/astroid@${env:ASTROID_SHA}
+        env:
+          ASTROID_SHA: ${{ inputs.astroid_sha }}
       - name: Run pytest
         run: |
           . venv\\Scripts\\activate
           pip install . --no-deps
           pip list | grep 'astroid\|pylint'
-          python -m pytest --durations=10 --benchmark-disable tests/
+          python -m pytest -n auto --durations=10 tests/

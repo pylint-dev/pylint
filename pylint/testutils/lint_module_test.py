@@ -2,6 +2,9 @@
 # For details: https://github.com/pylint-dev/pylint/blob/main/LICENSE
 # Copyright (c) https://github.com/pylint-dev/pylint/blob/main/CONTRIBUTORS.txt
 
+# Errors to fix: remove a line once the file is clean for it
+# pyright: reportOptionalOperand=false
+
 from __future__ import annotations
 
 import csv
@@ -102,8 +105,15 @@ class LintModuleTest:
             "--exclude_from_minimal_messages_config", default=False
         )
 
+        # A functional test is about the interpreter running it, as its version
+        # specific expected outputs show, not about the 'requires-python' of
+        # whichever pyproject.toml is closest to the working directory.
         _config_initialization(
-            self._linter, args_list=args, config_file=rc_file, reporter=_test_reporter
+            self._linter,
+            args_list=args,
+            config_file=rc_file,
+            reporter=_test_reporter,
+            py_version_from_requires_python=False,
         )
 
         self._check_end_position = (
@@ -316,7 +326,7 @@ class LintModuleTest:
             error_msg += expected_csv.getvalue()
         return error_msg
 
-    def safe_write_output_line(self, writer: _csv._writer, line: OutputLine) -> None:
+    def safe_write_output_line(self, writer: _csv.Writer, line: OutputLine) -> None:
         """Write an OutputLine to the CSV writer, handling UnicodeEncodeError."""
         try:
             writer.writerow(line.to_csv())

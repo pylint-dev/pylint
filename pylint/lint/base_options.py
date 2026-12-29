@@ -69,8 +69,8 @@ def _make_linter_options(linter: PyLinter) -> Options:
                 "default": [],
                 "help": "Add files or directories matching the regular expressions patterns to the "
                 "ignore-list. The regex matches against paths and can be in "
-                "Posix or Windows format. Because '\\\\' represents the directory delimiter "
-                "on Windows systems, it can't be used as an escape character.",
+                "Posix or Windows format. A backslash is the directory delimiter of Windows "
+                "systems. It can only be used as an escape character in front of a dot.",
             },
         ),
         (
@@ -103,8 +103,10 @@ def _make_linter_options(linter: PyLinter) -> Options:
                 "short": "f",
                 "group": "Reports",
                 "help": "Set the output format. Available formats are: 'text', "
-                "'parseable', 'colorized', 'json2' (improved json format), 'json' "
-                "(old json format), msvs (visual studio) and 'github' (GitHub actions). "
+                "'no-header' (text without module headers), 'parseable', "
+                "'colorized', 'json2' (improved json format), 'json' "
+                "(old json format), 'msvs' (visual studio), 'github' (GitHub actions) "
+                "and 'junit' (JUnit XML). "
                 "You can also give a reporter class, e.g. mypackage.mymodule."
                 "MyReporterClass.",
                 "kwargs": {"linter": linter},
@@ -360,7 +362,11 @@ def _make_linter_options(linter: PyLinter) -> Options:
                 "metavar": "<py_version>",
                 "help": (
                     "Minimum Python version to use for version dependent checks. "
-                    "Will default to the version used to run pylint."
+                    "Will default to the lower bound ('>=' or '~=') of "
+                    "'requires-python' in the configuration file given with --rcfile, "
+                    "or without --rcfile in the pyproject.toml closest to the current "
+                    "working directory. When there is no such lower bound to read, it "
+                    "defaults to the version used to run pylint."
                 ),
             },
         ),
@@ -567,7 +573,7 @@ def _make_run_options(self: Run) -> Options:
                 "short": "E",
                 "help": "In error mode, messages with a category besides "
                 "ERROR or FATAL are suppressed, and no reports are done by default. "
-                "Error mode is compatible with disabling specific errors. ",
+                "Error mode is compatible with disabling specific errors.",
                 "hide_from_config_file": True,
             },
         ),

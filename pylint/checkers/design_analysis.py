@@ -2,6 +2,9 @@
 # For details: https://github.com/pylint-dev/pylint/blob/main/LICENSE
 # Copyright (c) https://github.com/pylint-dev/pylint/blob/main/CONTRIBUTORS.txt
 
+# Errors to fix: remove a line once the file is clean for it
+# pyright: reportOperatorIssue=false
+
 """Check for signs of poor design."""
 
 from __future__ import annotations
@@ -12,9 +15,15 @@ from collections.abc import Iterator
 from typing import TYPE_CHECKING
 
 from astroid import nodes
+from astroid.brain.brain_attrs import ATTRS_NAMES
 
 from pylint.checkers import BaseChecker
-from pylint.checkers.utils import is_enum, only_required_for_messages
+from pylint.checkers.utils import (
+    has_known_bases,
+    is_enum,
+    is_module_member,
+    only_required_for_messages,
+)
 from pylint.interfaces import HIGH
 from pylint.typing import MessageDefinitionTuple
 
@@ -87,11 +96,31 @@ MSGS: dict[str, MessageDefinitionTuple] = (
         ),
     }
 )
+# visit_functiondef pushes onto the counter stacks and leave_functiondef pops
+# them, so both must run under the same messages or the stacks get out of step.
+FUNCTION_MESSAGES = (
+    "too-many-return-statements",
+    "too-many-branches",
+    "too-many-arguments",
+    "too-many-locals",
+    "too-many-positional-arguments",
+    "too-many-statements",
+)
 SPECIAL_OBJ = re.compile("^_{2}[a-z]+_{2}$")
 DATACLASSES_DECORATORS = frozenset({"dataclass", "attrs"})
 DATACLASS_IMPORT = "dataclasses"
 ATTRS_DECORATORS = frozenset({"define", "frozen"})
 ATTRS_IMPORT = "attrs"
+# Qualified names of the class decorators that generate the methods of the class.
+# ATTRS_NAMES also holds the bare name "attrs", which is not a qualified name
+# and would make is_module_member raise.
+GENERATED_METHODS_DECORATORS = frozenset(
+    {
+        "dataclasses.dataclass",
+        "attr.dataclass",
+        *(name for name in ATTRS_NAMES if "." in name),
+    }
+)
 TYPING_NAMEDTUPLE = "typing.NamedTuple"
 TYPING_TYPEDDICT = "typing.TypedDict"
 TYPING_EXTENSIONS_TYPEDDICT = "typing_extensions.TypedDict"
@@ -126,6 +155,7 @@ STDLIB_CLASSES_IGNORE_ANCESTOR = frozenset(
         "_collections_abc.Reversible",
         "_collections_abc.Sized",
         "_collections_abc.Container",
+        "_collections_abc.Callable",
         "_collections_abc.Collection",
         "_collections_abc.Set",
         "_collections_abc.MutableSet",
@@ -138,6 +168,7 @@ STDLIB_CLASSES_IGNORE_ANCESTOR = frozenset(
         "_collections_abc.Sequence",
         "_collections_abc.MutableSequence",
         "_collections_abc.ByteString",
+        "_collections_abc.Buffer",
         "typing.Tuple",
         "typing.List",
         "typing.Dict",
@@ -215,6 +246,8 @@ def _is_exempt_from_public_methods(node: nodes.ClassDef) -> bool:
         if name in ATTRS_DECORATORS and (
             root_locals.intersection(ATTRS_DECORATORS) or ATTRS_IMPORT in root_locals
         ):
+            return True
+        if is_module_member(decorator, *GENERATED_METHODS_DECORATORS):
             return True
     return False
 
@@ -515,6 +548,11 @@ class MisdesignChecker(BaseChecker):
         if node.type != "class" or _is_exempt_from_public_methods(node):
             return
 
+        # Methods inherited from a base that cannot be inferred are unknown,
+        # for example a generic ``pydantic`` model subscripted as a base.
+        if not has_known_bases(node):
+            return
+
         # Does the class contain more than n public methods ?
         # This checks all the methods defined by ancestors and
         # by the current class.
@@ -526,15 +564,7 @@ class MisdesignChecker(BaseChecker):
                 args=(all_methods, self.linter.config.min_public_methods),
             )
 
-    @only_required_for_messages(
-        "too-many-return-statements",
-        "too-many-branches",
-        "too-many-arguments",
-        "too-many-locals",
-        "too-many-positional-arguments",
-        "too-many-statements",
-        "keyword-arg-before-vararg",
-    )
+    @only_required_for_messages(*FUNCTION_MESSAGES)
     def visit_functiondef(self, node: nodes.FunctionDef) -> None:
         """Check function name, docstring, arguments, redefinition,
         variable names, max locals.
@@ -577,7 +607,10 @@ class MisdesignChecker(BaseChecker):
                 )
 
         # check number of local variables
-        locnum = len(node.locals) - ignored_args_num
+        # PEP 695 type parameters live in the function's ``locals`` but are
+        # type-system constructs, not runtime local variables, so exclude them.
+        type_param_names = {param.name.name for param in node.type_params}
+        locnum = len(set(node.locals) - type_param_names) - ignored_args_num
 
         # decrement number of local variables if '_' is one of them
         if "_" in node.locals:
@@ -594,13 +627,7 @@ class MisdesignChecker(BaseChecker):
 
     visit_asyncfunctiondef = visit_functiondef
 
-    @only_required_for_messages(
-        "too-many-return-statements",
-        "too-many-branches",
-        "too-many-arguments",
-        "too-many-locals",
-        "too-many-statements",
-    )
+    @only_required_for_messages(*FUNCTION_MESSAGES)
     def leave_functiondef(self, node: nodes.FunctionDef) -> None:
         """Most of the work is done here on close:
         checks for max returns, branch, return in __init__.
@@ -689,6 +716,7 @@ class MisdesignChecker(BaseChecker):
         self._inc_branch(node, branches)
 
     visit_for = visit_while
+    visit_asyncfor = visit_while
 
     def visit_match(self, node: nodes.Match) -> None:
         """Increments the branches counter."""

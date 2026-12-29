@@ -22,7 +22,13 @@ from pylint.config.exceptions import ArgumentPreprocessingError
 from pylint.config.utils import _preprocess_options
 from pylint.constants import full_version
 from pylint.lint.base_options import _make_run_options
-from pylint.lint.pylinter import MANAGER, PyLinter
+from pylint.lint.pylinter import (
+    MANAGER,
+    PyLinter,
+    _handle_force_color_no_color,
+    _read_color_env,
+)
+from pylint.reporters import MultiReporter
 from pylint.reporters.base_reporter import BaseReporter
 
 
@@ -75,7 +81,8 @@ def _query_cpu_cgroupsv1() -> int | None:
         with open("/sys/fs/cgroup/cpu/cpu.shares", encoding="utf-8") as file:
             cpu_shares = int(file.read().rstrip())
         # For AWS, gives correct value * 1024.
-        avail_cpu = int(cpu_shares / 1024)
+        if cpu_shares != 1024:  # the default
+            avail_cpu = int(cpu_shares / 1024)
     return avail_cpu
 
 
@@ -138,6 +145,12 @@ group are mutually exclusive.",
         reporter: BaseReporter | None = None,
         exit: bool = True,  # pylint: disable=redefined-builtin
     ) -> None:
+        positional_args: Sequence[str] = ()
+        if "--" in args:
+            separator_index = args.index("--")
+            positional_args = args[separator_index + 1 :]
+            args = args[:separator_index]
+
         # Immediately exit if user asks for version
         if "--version" in args:
             print(full_version)
@@ -156,6 +169,7 @@ group are mutually exclusive.",
             sys.exit(32)
 
         # Determine configuration file
+        rcfile_is_explicit = self._rcfile is not None
         if self._rcfile is None:
             default_file = next(config.find_default_config_files(), None)
             if default_file:
@@ -165,6 +179,8 @@ group are mutually exclusive.",
             _make_run_options(self),
             option_groups=self.option_groups,
         )
+        if reporter is None and not self._output:
+            linter._color_env = _read_color_env()
         # register standard checkers
         linter.load_default_plugins()
         # load command line plugins
@@ -176,8 +192,25 @@ group are mutually exclusive.",
             _register_generate_config_options(linter._arg_parser)
 
         _config_initialization(
-            linter, args, reporter, config_file=self._rcfile, verbose_mode=self.verbose
+            linter,
+            args,
+            reporter,
+            config_file=self._rcfile,
+            verbose_mode=self.verbose,
+            positional_args=positional_args,
+            config_file_is_explicit=rcfile_is_explicit,
         )
+        # Without --output-format the default reporter never went through
+        # _load_reporters, which handles NO_COLOR / FORCE_COLOR otherwise
+        if not isinstance(linter.reporter, MultiReporter):
+            stdout_reporter = _handle_force_color_no_color(
+                linter.reporter,
+                no_color=linter._color_env[0],
+                force_color=linter._color_env[1],
+                explicit_format=False,
+            )
+            if stdout_reporter is not linter.reporter:
+                linter.set_reporter(stdout_reporter)
 
         # Handle the 'pylint-config' command
         if self._is_pylint_config:
@@ -192,9 +225,9 @@ group are mutually exclusive.",
             return
 
         # Display help if there are no files to lint or only internal checks enabled (`--disable=all`)
-        disable_all_msg_set = set(
-            msg.symbol for msg in linter.msgs_store.messages
-        ) - set(msg[1] for msg in linter.default_enabled_messages.values())
+        disable_all_msg_set = {msg.symbol for msg in linter.msgs_store.messages} - {
+            msg[1] for msg in linter.default_enabled_messages.values()
+        }
         if not linter.config.files or (
             len(linter.config.enable) == 0
             and set(linter.config.disable) == disable_all_msg_set
@@ -208,18 +241,26 @@ group are mutually exclusive.",
                 file=sys.stderr,
             )
             sys.exit(32)
-        if linter.config.jobs > 1 or linter.config.jobs == 0:
+        if linter.config.jobs == 0:
+            linter.config.jobs = _cpu_count()
+        # Only check that multiprocessing works when it will be used, creating
+        # an executor has a cost.
+        if linter.config.jobs > 1 and not linter.config.from_stdin:
             try:
-                # pylint: disable-next=import-outside-toplevel,unused-import
-                from concurrent.futures import ProcessPoolExecutor  # noqa: F401
-            except ImportError:
+                # pylint: disable-next=import-outside-toplevel
+                from concurrent.futures import ProcessPoolExecutor
+
+                # Raises if the platform lacks working semaphores, or if a
+                # sandbox denies reading the semaphore limit (PermissionError).
+                with ProcessPoolExecutor(max_workers=1):
+                    pass
+            except (ImportError, NotImplementedError, OSError) as exc:
                 print(
-                    "concurrent.futures module is missing, fallback to single process",
+                    f"Multiprocessing is not available ({exc}), "
+                    "fallback to single process",
                     file=sys.stderr,
                 )
                 linter.set_option("jobs", 1)
-            if linter.config.jobs == 0:
-                linter.config.jobs = _cpu_count()
 
         if self._output:
             try:

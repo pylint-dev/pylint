@@ -243,3 +243,64 @@ ATTRIBUTES = {
 
 for key, (name, validate) in ATTRIBUTES.items():
     name = validate(1)
+
+
+# Regression test for https://github.com/pylint-dev/pylint/issues/7500
+import types
+
+FUNCTION_CODE = compile("pass", "<string>", "exec")
+types.FunctionType(FUNCTION_CODE, {})()
+types.LambdaType(FUNCTION_CODE, {})()
+
+
+# Regression test for https://github.com/pylint-dev/pylint/issues/10422:
+# an attribute name built with an f-string is as unknown as one built with %.
+class MethodByName:
+    meth_name = fields.Char(default="test")
+
+    def _call_test(self):
+        pass
+
+    def call_provider(self):
+        method = getattr(self, f"_call_{self.meth_name}", None)
+        method()
+        method = getattr(self, "_call_%s" % self.meth_name, None)  # pylint: disable=consider-using-f-string
+        method()
+
+
+# A property with several results, one of them an instance of a class with a
+# base that can't be inferred: that base may define ``__call__``.
+from missing_module import Unknown, something  # pylint: disable=import-error
+
+
+class ChildOfUnknown(Unknown):
+    pass
+
+
+class ChildOfKnown:
+    pass
+
+
+class PropertyWithSeveralResults:
+    Child = ChildOfUnknown
+
+    @property
+    def unknown_base(self):
+        if something:
+            return something()
+        return ChildOfUnknown()
+
+    @property
+    def known_bases(self):
+        if something:
+            return something()
+        return ChildOfKnown()
+
+    @property
+    def unknown_base_from_class_attribute(self):
+        return self.Child()
+
+    def call_properties(self, arg1):
+        self.unknown_base(arg1)
+        self.known_bases(arg1)  # [not-callable]
+        self.unknown_base_from_class_attribute(arg1)

@@ -2,6 +2,14 @@
 # For details: https://github.com/pylint-dev/pylint/blob/main/LICENSE
 # Copyright (c) https://github.com/pylint-dev/pylint/blob/main/CONTRIBUTORS.txt
 
+# Errors to fix: remove a line once the file is clean for it
+# pyright: reportArgumentType=false
+# pyright: reportAssignmentType=false
+# pyright: reportAttributeAccessIssue=false
+# pyright: reportCallIssue=false
+# pyright: reportOperatorIssue=false
+# pyright: reportReturnType=false
+
 """Variables checkers for Python code."""
 
 from __future__ import annotations
@@ -48,10 +56,6 @@ SPECIAL_OBJ = re.compile("^_{2}[a-z]+_{2}$")
 FUTURE = "__future__"
 # regexp for ignored argument name
 IGNORED_ARGUMENT_NAMES = re.compile("_.*|^ignored_|^unused_")
-# In Python 3.7 abc has a Python implementation which is preferred
-# by astroid. Unfortunately this also messes up our explicit checks
-# for `abc`
-METACLASS_NAME_TRANSFORMS = {"_py_abc": "abc"}
 BUILTIN_RANGE = "builtins.range"
 TYPING_MODULE = "typing"
 
@@ -130,6 +134,56 @@ def _get_unpacking_extra_info(node: nodes.Assign, inferred: InferenceResult) -> 
     elif inferred.lineno:
         more = f"defined at line {inferred.lineno} of {inferred_module}"
     return more
+
+
+def _is_bound_before_class(
+    class_node: nodes.ClassDef,
+    lookup_scope: nodes.LocalsDictNodeNG,
+    bindings: list[nodes.NodeNG],
+) -> bool:
+    """Whether a module-level or builtin binding exists when the class body runs."""
+    if not bindings:
+        return False
+    if lookup_scope is not class_node.root():
+        return True
+    if any(
+        isinstance(ancestor, (nodes.FunctionDef, nodes.Lambda))
+        for ancestor in class_node.node_ancestors()
+    ):
+        # The class body runs when the function is called, which can be after
+        # the module-level binding.
+        return True
+    return any(
+        binding.lineno is not None and binding.lineno < class_node.lineno
+        for binding in bindings
+    )
+
+
+def _is_def_in_class_body(
+    defstmt: _base_nodes.Statement, frame: nodes.LocalsDictNodeNG
+) -> bool:
+    """Whether ``defstmt`` is a def or class statement directly in the class body frame.
+
+    Such a statement is its own frame, but it binds its name in the class body.
+    """
+    return (
+        isinstance(defstmt, (nodes.FunctionDef, nodes.ClassDef))
+        and isinstance(frame, nodes.ClassDef)
+        and defstmt.parent.frame() is frame
+    )
+
+
+def _has_outer_binding(
+    name: str, defframe: nodes.LocalsDictNodeNG, class_node: nodes.ClassDef | None
+) -> bool:
+    """Whether name has a module-level or builtin binding.
+
+    When class_node is given, the binding must also exist when its body runs.
+    """
+    lookup_scope, bindings = defframe.root().lookup(name)
+    if class_node is None:
+        return bool(bindings)
+    return _is_bound_before_class(class_node, lookup_scope, bindings)
 
 
 def _detect_global_scope(
@@ -217,7 +271,7 @@ def _detect_global_scope(
 def _infer_name_module(node: nodes.Import, name: str) -> Generator[InferenceResult]:
     context = astroid.context.InferenceContext()
     context.lookupname = name
-    return node.infer(context, asname=False)  # type: ignore[no-any-return]
+    return node.infer(context)  # type: ignore[no-any-return]
 
 
 def _fix_dot_imports(
@@ -314,9 +368,22 @@ def _assigned_locally(name_node: nodes.Name) -> bool:
     """Checks if name_node has corresponding assign statement in same scope."""
     name_node_scope = name_node.scope()
     assign_stmts = name_node_scope.nodes_of_class(nodes.AssignName)
-    return any(a.name == name_node.name for a in assign_stmts) or _find_frame_imports(
+    if any(a.name == name_node.name for a in assign_stmts) or _find_frame_imports(
         name_node.name, name_node_scope
-    )
+    ):
+        return True
+    # Parameters of this lambda, or of enclosing lambdas (possibly through
+    # comprehensions), are bindings. Defaults and annotations are not. See #9126.
+    scope = name_node_scope
+    while isinstance(scope, (nodes.Lambda, nodes.ComprehensionScope)):
+        if (
+            isinstance(scope, nodes.Lambda)
+            and name_node.name in scope.argnames()
+            and not scope.args.parent_of(name_node)
+        ):
+            return True
+        scope = scope.parent.scope()
+    return False
 
 
 def _is_before(node: nodes.NodeNG, reference_node: nodes.NodeNG) -> bool:
@@ -329,6 +396,79 @@ def _is_before(node: nodes.NodeNG, reference_node: nodes.NodeNG) -> bool:
     ):
         return True
     return False
+
+
+def _is_shadowed_in_nested_scope(name: nodes.Name, defnode: nodes.NamedExpr) -> bool:
+    """Checks if name is bound by a scope nested inside the walrus value,
+    e.g. the lambda argument in ``(arg := f(key=lambda arg: arg))``.
+    """
+    defscope = defnode.scope()
+    scope = name.scope()
+    while scope is not defscope:
+        if name.name in scope.locals:
+            return True
+        scope = scope.parent.scope()
+    return False
+
+
+def _is_evaluated_when_true(node: nodes.NodeNG, condition: nodes.NodeNG) -> bool:
+    """Checks that ``node`` is always evaluated when ``condition`` is true.
+
+    ``a or (y := b)`` skips the assignment expression when ``a`` is true, while
+    ``a and (y := b)`` only skips it when the whole condition is false.
+    """
+    may_be_skipped = False
+    while node is not condition:
+        parent = node.parent
+        if isinstance(parent, nodes.BoolOp) and node is not parent.values[0]:
+            if parent.op == "or":
+                return False
+            may_be_skipped = True
+        elif isinstance(parent, nodes.IfExp) and node is not parent.test:
+            return False
+        elif may_be_skipped and not (
+            isinstance(parent, nodes.BoolOp) and parent.op == "and"
+        ):
+            # A skipped operand makes the ``and`` false, which must stay false
+            return False
+        node = parent
+    return True
+
+
+def _is_assigned_in_comprehension_condition(
+    node: nodes.Name, defnode: nodes.NamedExpr
+) -> bool:
+    """Checks if node is used in the element of a comprehension whose condition
+    assigns it, e.g. ``[y for x in data if (y := f(x))]``.
+
+    The conditions of a comprehension are evaluated before its element.
+    Self-referencing assignments like ``(y := y)`` are excluded.
+    """
+    comprehension = utils.get_node_first_ancestor_of_type(defnode, nodes.Comprehension)
+    if comprehension is None:
+        return False
+    condition = next(
+        (
+            condition
+            for condition in comprehension.ifs
+            if condition is defnode or condition.parent_of(defnode)
+        ),
+        None,
+    )
+    if condition is None or not _is_evaluated_when_true(defnode, condition):
+        return False
+    if any(
+        name.name == node.name and not _is_shadowed_in_nested_scope(name, defnode)
+        for name in defnode.value.nodes_of_class(nodes.Name)
+    ):
+        return False
+    comprehension_scope = comprehension.parent
+    elements: tuple[nodes.NodeNG, ...]
+    if isinstance(comprehension_scope, nodes.DictComp):
+        elements = (comprehension_scope.key, comprehension_scope.value)
+    else:
+        elements = (comprehension_scope.elt,)
+    return any(element is node or element.parent_of(node) for element in elements)
 
 
 def _is_nonlocal_name(node: nodes.Name, frame: nodes.LocalsDictNodeNG) -> bool:
@@ -353,10 +493,7 @@ def _has_locals_call_after_node(stmt: nodes.NodeNG, scope: nodes.FunctionDef) ->
     )
     for call in scope.nodes_of_class(nodes.Call, skip_klass=skip_nodes):
         inferred = utils.safe_infer(call.func)
-        if (
-            utils.is_builtin_object(inferred)
-            and getattr(inferred, "name", None) == "locals"
-        ):
+        if inferred and inferred.name == "locals" and utils.is_builtin_object(inferred):
             if stmt.lineno < call.lineno:
                 return True
     return False
@@ -540,6 +677,7 @@ class NamesConsumer:
         self.to_consume = copy.copy(node.locals)
         self.consumed = {}
         self.consumed_uncertain = defaultdict(list)
+        self.consumed_via_else_continue: dict[str, nodes.NodeNG] = {}
 
         self.names_under_always_false_test: set[str] = set()
         self.names_defined_under_one_branch_only: set[str] = set()
@@ -571,6 +709,15 @@ scope_type : {self.scope_type}
             self.to_consume[name] = unconsumed
         else:
             del self.to_consume[name]
+
+    def restore_for_recheck(self, name: str) -> None:
+        """Restore ``name`` so uses outside an exempting scope are rechecked."""
+        self.consumed_via_else_continue.pop(name, None)
+        self.consumed.pop(name, None)
+        self.to_consume[name] = copy.copy(self.node.locals[name])
+        self.consumed_uncertain.pop(name, None)
+        self.names_under_always_false_test.discard(name)
+        self.names_defined_under_one_branch_only.discard(name)
 
     def get_next_to_consume(self, node: nodes.Name) -> list[nodes.NodeNG] | None:
         """Return a list of the nodes that define `node` from this scope.
@@ -624,9 +771,13 @@ scope_type : {self.scope_type}
                 or n.statement().parent_of(node)
             ]
 
+        uncertain_nodes_from_if = []
+        uncertain_nodes_from_try = []
+
         # Filter out assignments guarded by always false conditions
         if found_nodes:
             uncertain_nodes = self._uncertain_nodes_if_tests(found_nodes, node)
+            uncertain_nodes_from_if = uncertain_nodes
             self.consumed_uncertain[node.name] += uncertain_nodes
             uncertain_nodes_set = set(uncertain_nodes)
             found_nodes = [n for n in found_nodes if n not in uncertain_nodes_set]
@@ -638,6 +789,7 @@ scope_type : {self.scope_type}
                 found_nodes, node, node_statement
             )
             self.consumed_uncertain[node.name] += uncertain_nodes
+            uncertain_nodes_from_try.extend(uncertain_nodes)
             uncertain_nodes_set = set(uncertain_nodes)
             found_nodes = [n for n in found_nodes if n not in uncertain_nodes_set]
 
@@ -650,6 +802,7 @@ scope_type : {self.scope_type}
                 )
             )
             self.consumed_uncertain[node.name] += uncertain_nodes
+            uncertain_nodes_from_try.extend(uncertain_nodes)
             uncertain_nodes_set = set(uncertain_nodes)
             found_nodes = [n for n in found_nodes if n not in uncertain_nodes_set]
 
@@ -662,8 +815,23 @@ scope_type : {self.scope_type}
                 )
             )
             self.consumed_uncertain[node.name] += uncertain_nodes
+            uncertain_nodes_from_try.extend(uncertain_nodes)
             uncertain_nodes_set = set(uncertain_nodes)
             found_nodes = [n for n in found_nodes if n not in uncertain_nodes_set]
+
+        # A bare annotation does not supply a value when all assignments may
+        # fail in try/except control flow. Preserve existing if/elif inference.
+        if (
+            uncertain_nodes_from_try
+            and not uncertain_nodes_from_if
+            and found_nodes
+            and all(
+                isinstance(n.parent, nodes.AnnAssign) and n.parent.value is None
+                for n in found_nodes
+            )
+        ):
+            self.consumed_uncertain[node.name] += found_nodes
+            found_nodes = []
 
         return found_nodes
 
@@ -818,7 +986,7 @@ scope_type : {self.scope_type}
                 continue
 
             outer_if = all_if[-1]
-            if NamesConsumer._node_guarded_by_same_test(node, outer_if):
+            if NamesConsumer._node_guarded_by_same_test(node, outer_if, other_node):
                 continue
 
             # Name defined in the if/else control flow
@@ -830,12 +998,99 @@ scope_type : {self.scope_type}
         return uncertain_nodes
 
     @staticmethod
-    def _node_guarded_by_same_test(node: nodes.NodeNG, other_if: nodes.If) -> bool:
+    def _flatten_and_conjuncts(expr: nodes.NodeNG) -> list[nodes.NodeNG]:
+        """Flatten nested ``and`` BoolOp expressions into individual conjuncts."""
+        if isinstance(expr, nodes.BoolOp) and expr.op == "and":
+            conjuncts: list[nodes.NodeNG] = []
+            for value in expr.values:
+                conjuncts.extend(NamesConsumer._flatten_and_conjuncts(value))
+            return conjuncts
+        return [expr]
+
+    @staticmethod
+    def _has_intervening_reassignment(
+        expr: nodes.NodeNG,
+        other_if: nodes.If,
+        ancestor: nodes.If | nodes.IfExp,
+    ) -> bool:
+        """Return True if any name in ``expr`` is reassigned or deleted between
+        ``other_if`` and ``ancestor`` in the same frame.
+        """
+        frame = other_if.frame()
+        names = {n.name for n in expr.nodes_of_class(nodes.Name)}
+        if isinstance(expr, nodes.AssignName):
+            names.add(expr.name)
+        return any(
+            other_if.lineno < assign_node.lineno <= ancestor.test.end_lineno
+            for name in names
+            for assign_node in frame.locals.get(name, ())
+        )
+
+    @staticmethod
+    def _guarded_by_and_condition(
+        node: nodes.NodeNG,
+        other_if: nodes.If,
+        other_if_test: nodes.NodeNG,
+        other_node: nodes.NodeNG,
+        ancestor: nodes.If | nodes.IfExp,
+    ) -> bool:
+        """Return True if ``ancestor`` guards ``node`` with an ``and`` condition
+        that implies ``other_if_test`` with no intervening reassignments.
+        """
+        if not (
+            isinstance(ancestor.test, nodes.BoolOp)
+            and ancestor.test.op == "and"
+            and other_if.frame() is ancestor.frame()
+            and other_if.lineno < ancestor.lineno
+            and any(
+                stmt is other_node or stmt.parent_of(other_node)
+                for stmt in other_if.body
+            )
+        ):
+            return False
+
+        in_body = (
+            any(stmt is node or stmt.parent_of(node) for stmt in ancestor.body)
+            if isinstance(ancestor, nodes.If)
+            else ancestor.body is node or ancestor.body.parent_of(node)
+        )
+        all_conjuncts = NamesConsumer._flatten_and_conjuncts(ancestor.test)
+        if in_body:
+            guard_conjuncts = all_conjuncts
+        elif ancestor.test.parent_of(node):
+            use_idx = next(
+                idx
+                for idx, conjunct in enumerate(all_conjuncts)
+                if conjunct is node or conjunct.parent_of(node)
+            )
+            guard_conjuncts = all_conjuncts[:use_idx]
+        else:
+            return False
+
+        required = {
+            c.as_string() for c in NamesConsumer._flatten_and_conjuncts(other_if_test)
+        }
+        available = {c.as_string() for c in guard_conjuncts}
+        if not required.issubset(available):
+            return False
+
+        return not NamesConsumer._has_intervening_reassignment(
+            other_if_test, other_if, ancestor
+        )
+
+    @staticmethod
+    def _node_guarded_by_same_test(
+        node: nodes.NodeNG,
+        other_if: nodes.If,
+        other_node: nodes.NodeNG,
+    ) -> bool:
         """Identify if `node` is guarded by an equivalent test as `other_if`.
 
-        Two tests are equivalent if their string representations are identical
-        or if their inferred values consist only of constants and those constants
-        are identical, and the if test guarding `node` is not a Name.
+        Two tests are equivalent if their string representations are identical,
+        if `node` is guarded by an `and`-ed condition implying `other_if`'s test
+        with no intervening reassignments, or if their inferred values consist
+        only of constants and those constants are identical, and the if test
+        guarding `node` is not a Name.
         """
         if isinstance(other_if.test, nodes.NamedExpr):
             other_if_test = other_if.test.target
@@ -847,6 +1102,10 @@ scope_type : {self.scope_type}
             if not isinstance(ancestor, (nodes.If, nodes.IfExp)):
                 continue
             if ancestor.test.as_string() == other_if_test_as_string:
+                return True
+            if NamesConsumer._guarded_by_and_condition(
+                node, other_if, other_if_test, other_node, ancestor
+            ):
                 return True
             if isinstance(ancestor.test, nodes.Name):
                 continue
@@ -865,8 +1124,8 @@ scope_type : {self.scope_type}
 
         return False
 
-    @staticmethod
     def _uncertain_nodes_in_except_blocks(
+        self,
         found_nodes: list[nodes.NodeNG],
         node: nodes.NodeNG,
         node_statement: _base_nodes.Statement,
@@ -911,6 +1170,7 @@ scope_type : {self.scope_type}
                 and isinstance(node_statement.parent, (nodes.For, nodes.While))
                 and closest_try_except.parent.parent_of(node_statement)
             ):
+                self.consumed_via_else_continue[node.name] = closest_try_except.parent
                 continue
 
             if try_block_returns or else_block_returns or else_block_exits:
@@ -1422,8 +1682,12 @@ class VariablesChecker(BaseChecker):
                     )
                     break
 
+    visit_asyncfor = visit_for
+
     def leave_for(self, node: nodes.For) -> None:
         self._store_type_annotation_names(node)
+
+    leave_asyncfor = leave_for
 
     def visit_module(self, node: nodes.Module) -> None:
         """Visit module : update consumption analysis variable
@@ -1454,7 +1718,6 @@ class VariablesChecker(BaseChecker):
         """Leave module: check globals."""
         assert len(self._to_consume) == 1
 
-        self._check_metaclasses(node)
         not_consumed = self._to_consume.pop().to_consume
         # attempt to check for __all__ if defined
         if "__all__" in node.locals:
@@ -1472,6 +1735,7 @@ class VariablesChecker(BaseChecker):
 
     def visit_classdef(self, node: nodes.ClassDef) -> None:
         """Visit class: update consumption analysis variable."""
+        self._check_metaclass(node)
         self._to_consume.append(NamesConsumer(node, "class"))
 
     def leave_classdef(self, node: nodes.ClassDef) -> None:
@@ -1567,13 +1831,24 @@ class VariablesChecker(BaseChecker):
                 and not self._allowed_redefined_builtin(name)
                 and not self._should_ignore_redefined_builtin(stmt)
             ):
+                if (
+                    isinstance(stmt, nodes.AssignName)
+                    and isinstance(stmt.parent, nodes.Arguments)
+                    and isinstance(node.parent, nodes.ClassDef)
+                ):
+                    overridden = overridden_method(node.parent, node.name)
+                    if (
+                        overridden is not None
+                        and name in overridden.argnames()
+                        and name
+                        not in {arg.name for arg in overridden.args.posonlyargs}
+                    ):
+                        continue
                 # do not print Redefining builtin for additional builtins
                 self.add_message("redefined-builtin", args=name, node=stmt)
 
     def leave_functiondef(self, node: nodes.FunctionDef) -> None:
         """Leave function: check function's locals are consumed."""
-        self._check_metaclasses(node)
-
         if node.type_comment_returns:
             self._store_type_annotation_node(node.type_comment_returns)
         if node.type_comment_args:
@@ -1597,14 +1872,21 @@ class VariablesChecker(BaseChecker):
         if is_method and node.is_abstract():
             return
 
-        global_names = _flattened_scope_names(node.nodes_of_class(nodes.Global))
-        nonlocal_names = _flattened_scope_names(node.nodes_of_class(nodes.Nonlocal))
+        # Collect everything in one walk of the function instead of three.
+        global_names: set[str] = set()
+        nonlocal_names: set[str] = set()
         comprehension_target_names: set[str] = set()
-
-        for comprehension_scope in node.nodes_of_class(nodes.ComprehensionScope):
-            for generator in comprehension_scope.generators:
-                for name in utils.find_assigned_names_recursive(generator.target):
-                    comprehension_target_names.add(name)
+        for child in node.nodes_of_class(
+            (nodes.Global, nodes.Nonlocal, nodes.ComprehensionScope)
+        ):
+            if isinstance(child, nodes.Global):
+                global_names.update(child.names)
+            elif isinstance(child, nodes.Nonlocal):
+                nonlocal_names.update(child.names)
+            else:
+                for generator in child.generators:
+                    for name in utils.find_assigned_names_recursive(generator.target):
+                        comprehension_target_names.add(name)
 
         for name, stmts in not_consumed.items():
             self._check_is_unused(
@@ -1844,6 +2126,13 @@ class VariablesChecker(BaseChecker):
         base_scope_type: str,
     ) -> tuple[VariableVisitConsumerAction, list[nodes.NodeNG] | None]:
         """Checks a consumer for conditions that should trigger messages."""
+        if (
+            exempting_scope := current_consumer.consumed_via_else_continue.get(
+                node.name
+            )
+        ) is not None and not exempting_scope.parent_of(node):
+            current_consumer.restore_for_recheck(node.name)
+
         # If the name has already been consumed, only check it's not a loop
         # variable used outside the loop.
         if node.name in current_consumer.consumed:
@@ -1855,6 +2144,7 @@ class VariablesChecker(BaseChecker):
                 self._check_late_binding_closure(node)
                 return (VariableVisitConsumerAction.RETURN, None)
 
+        uncertain_count = len(current_consumer.consumed_uncertain.get(node.name, ()))
         found_nodes = current_consumer.get_next_to_consume(node)
         if found_nodes is None:
             return (VariableVisitConsumerAction.CONTINUE, None)
@@ -1984,12 +2274,25 @@ class VariablesChecker(BaseChecker):
                     and utils.get_node_first_ancestor_of_type(stmt, nodes.FunctionDef)
                     or isinstance(stmt, nodes.TypeAlias)
                 ):
-                    self.add_message(
-                        "used-before-assignment",
-                        args=node.name,
-                        node=node,
-                        confidence=HIGH,
-                    )
+                    # The definition found comes after the use, but an earlier
+                    # one that may not have executed could still bind the name.
+                    # If that path reports nothing (e.g. for a shadowed builtin,
+                    # which a later assignment makes local), keep the error.
+                    if not (
+                        any(
+                            (n.lineno, n.col_offset) < (node.lineno, node.col_offset)
+                            for n in current_consumer.consumed_uncertain.get(
+                                node.name, []
+                            )[uncertain_count:]
+                        )
+                        and self._report_unfound_name_definition(node, current_consumer)
+                    ):
+                        self.add_message(
+                            "used-before-assignment",
+                            args=node.name,
+                            node=node,
+                            confidence=HIGH,
+                        )
                     return (VariableVisitConsumerAction.RETURN, found_nodes)
 
             elif base_scope_type == "lambda":
@@ -2174,7 +2477,7 @@ class VariablesChecker(BaseChecker):
         "unbalanced-tuple-unpacking",
         "unpacking-non-sequence",
         "self-cls-assignment",
-        "unbalanced_dict_unpacking",
+        "unbalanced-dict-unpacking",
     )
     def visit_assign(self, node: nodes.Assign) -> None:
         """Check unbalanced tuple unpacking for assignments and unpacking
@@ -2211,6 +2514,8 @@ class VariablesChecker(BaseChecker):
 
     def leave_with(self, node: nodes.With) -> None:
         self._store_type_annotation_names(node)
+
+    leave_asyncwith = leave_with
 
     def visit_arguments(self, node: nodes.Arguments) -> None:
         for annotation in node.type_comment_args:
@@ -2291,6 +2596,9 @@ class VariablesChecker(BaseChecker):
         maybe_before_assign = True
         annotation_return = False
         use_outer_definition = False
+        def_in_class_body = _is_def_in_class_body(defstmt, frame)
+        if def_in_class_body:
+            defframe = frame
         if frame is not defframe:
             maybe_before_assign = _detect_global_scope(node, frame, defframe)
         elif defframe.parent is None:
@@ -2311,7 +2619,9 @@ class VariablesChecker(BaseChecker):
                 isinstance(frame, nodes.FunctionDef)
                 or isinstance(node.frame(), nodes.Lambda)
             ) and _assigned_locally(node)
-            if not forbid_lookup and defframe.root().lookup(node.name)[1]:
+            if not forbid_lookup and _has_outer_binding(
+                node.name, defframe, frame if def_in_class_body else None
+            ):
                 maybe_before_assign = False
                 use_outer_definition = stmt == defstmt and not isinstance(
                     defnode, nodes.Comprehension
@@ -2424,6 +2734,17 @@ class VariablesChecker(BaseChecker):
                         a is defnode.value for a in node.node_ancestors()
                     )
                 elif (
+                    isinstance(defnode, nodes.NamedExpr)
+                    and frame is defframe
+                    and defframe.parent_of(stmt)
+                    and stmt is defstmt
+                    and _is_assigned_in_comprehension_condition(node, defnode)
+                ):
+                    # Assigned in the condition of a comprehension and used in
+                    # its element, which is evaluated afterwards:
+                    # [y for x in data if (y := f(x))]
+                    maybe_before_assign = False
+                elif (
                     isinstance(defframe, nodes.ClassDef)
                     and defnode in defframe.type_params
                 ):
@@ -2532,7 +2853,18 @@ class VariablesChecker(BaseChecker):
                 # Local refs are ordered, so we break.
                 #     print(var)
                 #     var = 1  # <- irrelevant
-                if defstmt_frame == node_frame and ref_node.lineno > node.lineno:
+                # EXCEPTION: a comprehension condition runs before its element
+                #     [var for x in data if (var := x)]
+                if (
+                    defstmt_frame == node_frame
+                    and ref_node.lineno > node.lineno
+                    and not (
+                        isinstance(ref_node.parent, nodes.NamedExpr)
+                        and _is_assigned_in_comprehension_condition(
+                            node, ref_node.parent
+                        )
+                    )
+                ):
                     break
 
                 # If the parent of the local reference is anything but an AnnAssign
@@ -2644,13 +2976,17 @@ class VariablesChecker(BaseChecker):
 
     # pylint: disable-next=too-many-branches,too-many-statements
     def _loopvar_name(self, node: nodes.Name) -> None:
+        scope = node.scope()
+        # Annotations and defaults in the signature of a function are evaluated
+        # outside of its body, so they cannot use a loop variable.
+        if self._defined_in_function_definition(node, scope):
+            return
         # filter variables according to node's scope
         astmts = [s for s in node.lookup(node.name)[1] if hasattr(s, "assign_type")]
         # If this variable usage exists inside a function definition
         # that exists in the same loop,
         # the usage is safe because the function will not be defined either if
         # the variable is not defined.
-        scope = node.scope()
         if isinstance(scope, (nodes.Lambda, nodes.FunctionDef)) and any(
             asmt.scope().parent_of(scope) for asmt in astmts
         ):
@@ -2828,16 +3164,15 @@ class VariablesChecker(BaseChecker):
         argnames = node.argnames()
         # Care about functions with unknown argument (builtins)
         if name in argnames:
-            if node.name == "__new__":
-                is_init_def = False
-                # Look for the `__init__` method in all the methods of the same class.
-                for n in node.parent.get_children():
-                    is_init_def = hasattr(n, "name") and (n.name == "__init__")
-                    if is_init_def:
-                        break
-                # Ignore unused arguments check for `__new__` if `__init__` is defined.
-                if is_init_def:
-                    return
+            if (
+                node.name == "__new__"
+                and isinstance(node.parent, nodes.ClassDef)
+                and any(
+                    isinstance(initializer, nodes.FunctionDef)
+                    for initializer in node.parent.locals.get("__init__", ())
+                )
+            ):
+                return
             self._check_unused_arguments(name, node, stmt, argnames, nonlocal_names)
         else:
             if stmt.parent and isinstance(
@@ -2949,7 +3284,7 @@ class VariablesChecker(BaseChecker):
             return
 
         # Don't check function stubs created only for type information
-        if utils.is_overload_stub(node):
+        if utils.is_overload_stub(node) or utils.is_in_stub_file(node):
             return
 
         # Don't check protocol classes
@@ -3048,6 +3383,10 @@ class VariablesChecker(BaseChecker):
                 return
             case nodes.Attribute():
                 self._store_type_annotation_node(type_annotation.expr)
+                return
+            case nodes.BinOp():
+                self._store_type_annotation_node(type_annotation.left)
+                self._store_type_annotation_node(type_annotation.right)
                 return
             case nodes.Subscript():
                 pass
@@ -3149,13 +3488,20 @@ class VariablesChecker(BaseChecker):
         match value_node:
             case nodes.Const(value=str() | bytes()):
                 return len(value_node.value)
-            case nodes.Subscript():
-                step = value_node.slice.step or 1
-                splice_range = (
-                    value_node.slice.upper.value - value_node.slice.lower.value
+            case nodes.Subscript(
+                slice=nodes.Slice(
+                    lower=nodes.Const(value=int() as lower),
+                    upper=nodes.Const(value=int() as upper),
+                    step=None | nodes.Const(value=int()) as step_node,
                 )
-                # RUF046 says the return of 'math.ceil' is always an int, mypy doesn't see it
-                return math.ceil(splice_range / step)  # type: ignore[no-any-return]
+            ):
+                # Only int bounds and an int or missing step are supported;
+                # anything else falls through to the default below.
+                step = 1 if step_node is None else step_node.value
+                if step == 0:
+                    return 1
+                splice_range = upper - lower
+                return math.ceil(splice_range / step)
         return 1
 
     @staticmethod
@@ -3274,7 +3620,9 @@ class VariablesChecker(BaseChecker):
                 del not_consumed[elt_name]
                 continue
 
-            if elt_name not in node.locals:
+            # A module level ``__getattr__`` (PEP 562) can serve names that are not
+            # defined statically, so a name missing from the locals may still exist.
+            if elt_name not in node.locals and "__getattr__" not in node.locals:
                 if not node.package:
                     self.add_message(
                         "undefined-all-variable", args=(elt_name,), node=elt
@@ -3407,79 +3755,83 @@ class VariablesChecker(BaseChecker):
             )
         del self._to_consume
 
-    def _check_metaclasses(self, node: nodes.Module | nodes.FunctionDef) -> None:
-        """Update consumption analysis for metaclasses."""
-        consumed: list[tuple[NamesConsumer, str, list[nodes.NodeNG]]] = []
+    def _check_metaclass(self, klass: nodes.ClassDef) -> None:
+        """Update consumption analysis for the names used in the metaclass of klass.
 
-        for child_node in node.get_children():
-            if isinstance(child_node, nodes.ClassDef):
-                consumed.extend(self._check_classdef_metaclasses(child_node, node))
-
-        # Mark the consumed items properly so they move from to_consume
-        # to consumed, avoiding unused-import/unused-variable false positives
-        # while still allowing subsequent references to resolve.
-        for consumer, name, found_nodes in consumed:
-            if name in consumer.to_consume:
-                consumer.mark_as_consumed(name, found_nodes)
-
-    def _check_classdef_metaclasses(
-        self,
-        klass: nodes.ClassDef,
-        parent_node: nodes.Module | nodes.FunctionDef,
-    ) -> list[tuple[NamesConsumer, str, list[nodes.NodeNG]]]:
+        ``metaclass=`` is not a child of the class node, so these names are not
+        visited like the ones of the bases and of the other class keywords.
+        """
         if not klass._metaclass:
             # Skip if this class doesn't use explicitly a metaclass, but inherits it from ancestors
-            return []
+            return
 
-        consumed: list[tuple[NamesConsumer, str, list[nodes.NodeNG]]] = []
         metaclass = klass.metaclass()
-        name = ""
-        match klass._metaclass:
-            case nodes.Name(name=name):
-                # bind name
-                pass
-            case nodes.Attribute(expr=attr):
-                while isinstance(attr, nodes.Attribute):
-                    attr = attr.expr
-                if isinstance(attr, nodes.Name):
-                    name = attr.name
-            case nodes.Call(func=nodes.Name(name=name)):
-                # bind name
-                pass
-            case _ if metaclass:
-                name = metaclass.root().name
+        undefined: set[str] = set()
+        for name_node in klass._metaclass.nodes_of_class(nodes.Name):
+            name = name_node.name
+            if (
+                not self._is_bound_in_metaclass(klass, name_node)
+                and not self._consume_metaclass_name(klass, name_node)
+                and not metaclass
+                and name not in undefined
+                and not (
+                    name in nodes.Module.scope_attrs
+                    or utils.is_builtin(name)
+                    or name in self.linter.config.additional_builtins
+                )
+            ):
+                undefined.add(name)
+                self.add_message("undefined-variable", node=klass, args=(name,))
 
-        found = False
-        name = METACLASS_NAME_TRANSFORMS.get(name, name)
-        if name:
-            # check enclosing scopes starting from most local
-            for to_consume in self._to_consume[::-1]:
-                scope_locals = to_consume.to_consume
-                found_nodes = scope_locals.get(name, [])
-                for found_node in found_nodes:
-                    if found_node.lineno <= klass.lineno:
-                        consumed.append((to_consume, name, found_nodes))
-                        found = True
-                        break
-            # Check parent scope
-            nodes_in_parent_scope = parent_node.locals.get(name, [])
-            for found_node_parent in nodes_in_parent_scope:
-                if found_node_parent.lineno <= klass.lineno:
-                    found = True
-                    break
-        if (
-            name
-            and not found
-            and not metaclass
-            and not (
-                name in nodes.Module.scope_attrs
-                or utils.is_builtin(name)
-                or name in self.linter.config.additional_builtins
+    def _is_bound_in_metaclass(
+        self, klass: nodes.ClassDef, name_node: nodes.Name
+    ) -> bool:
+        """Return whether a lambda or a comprehension of the metaclass of klass binds
+        the name, like the parameter of ``(lambda meta: meta)``.
+        """
+        return any(
+            isinstance(scope, (nodes.Lambda, nodes.ComprehensionScope))
+            and name_node.name in scope.locals
+            and self._in_lambda_or_comprehension_body(name_node, scope.parent)
+            for scope in itertools.takewhile(
+                lambda node: node is not klass, name_node.node_ancestors()
             )
-        ):
-            self.add_message("undefined-variable", node=klass, args=(name,))
+        )
 
-        return consumed
+    def _consume_metaclass_name(
+        self, klass: nodes.ClassDef, name_node: nodes.Name
+    ) -> bool:
+        """Mark the definition of a name used in the metaclass of klass as consumed.
+
+        Return whether the name is defined.
+        """
+        name = name_node.name
+        # The class statement runs in the innermost scope, after the definitions
+        # preceding it, and can use any definition of an enclosing scope. A class
+        # body is not visible from the functions defined in it, nor from the body
+        # of a lambda or of a comprehension.
+        innermost = self._to_consume[-1]
+        in_nested_scope = self._in_lambda_or_comprehension_body(name_node, klass)
+        for consumer in reversed(self._to_consume):
+            if consumer.scope_type == "class" and (
+                consumer is not innermost or in_nested_scope
+            ):
+                continue
+            definitions = consumer.node.locals.get(name, [])
+            if consumer is innermost:
+                definitions = [
+                    definition
+                    for definition in definitions
+                    # A binding without a line number (e.g. a synthetic or
+                    # builtin node such as ``__annotations__``) cannot be
+                    # ordered against the class definition.
+                    if definition.lineno is None or definition.lineno <= klass.lineno
+                ]
+            if definitions:
+                if name in consumer.to_consume:
+                    consumer.mark_as_consumed(name, consumer.to_consume[name])
+                return True
+        return False
 
     def visit_subscript(self, node: nodes.Subscript) -> None:
         inferred_slice = utils.safe_infer(node.slice)
@@ -3540,8 +3892,8 @@ class VariablesChecker(BaseChecker):
             parent = parent.parent
         if isinstance(parent, nodes.Subscript):
             origin = next(parent.get_children(), None)
-            if origin is not None and utils.is_typing_member(
-                origin, ("Annotated", "Literal")
+            if origin is not None and utils.is_module_member(
+                origin, "typing.Annotated", "typing.Literal"
             ):
                 return
 

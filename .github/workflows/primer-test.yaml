@@ -8,7 +8,7 @@ on:
     paths:
       - "pylint/**"
       - "tests/primer/**"
-      - "requirements*"
+      - "pyproject.toml"
       - ".github/workflows/primer-test.yaml"
     branches:
       - main
@@ -30,17 +30,19 @@ jobs:
     timeout-minutes: 5
     strategy:
       matrix:
-        python-version: &matrix-python-version ["3.10", "3.11", "3.12", "3.13", "3.14"]
+        python-version: &matrix-python-version ["3.11", "3.12", "3.13", "3.14", "3.15"]
     outputs:
       python-key: ${{ steps.generate-python-key.outputs.key }}
     steps:
       - &checkout
         name: Check out code from GitHub
-        uses: actions/checkout@v6.0.2
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - &setup-python
         name: Set up Python ${{ matrix.python-version }}
         id: python
-        uses: actions/setup-python@v6.2.0
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: ${{ matrix.python-version }}
           allow-prereleases: true
@@ -49,12 +51,10 @@ jobs:
         id: generate-python-key
         run: >-
           echo "key=${{ env.KEY_PREFIX }}-${{ env.CACHE_VERSION }}-${{
-            hashFiles('pyproject.toml', 'requirements_test.txt',
-          'requirements_test_min.txt', 'requirements_test_pre_commit.txt') }}" >>
-          $GITHUB_OUTPUT
+            hashFiles('pyproject.toml') }}" >> $GITHUB_OUTPUT
       - name: Restore Python virtual environment
         id: cache-venv
-        uses: actions/cache@v5.0.5
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: venv
           key: >-
@@ -66,7 +66,7 @@ jobs:
           python -m venv venv
           . venv/bin/activate
           python -m pip install --upgrade pip
-          pip install --upgrade --requirement requirements_test.txt
+          pip install --upgrade ".[testutils,spelling]" --group test --group dev
 
   pytest-primer-stdlib:
     name: run on stdlib / ${{ matrix.python-version }} / Linux
@@ -81,7 +81,7 @@ jobs:
       - *setup-python
       - name: Restore Python virtual environment
         id: cache-venv
-        uses: actions/cache/restore@v5.0.5
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: venv
           fail-on-cache-miss: true
@@ -92,4 +92,4 @@ jobs:
         run: |
           . venv/bin/activate
           pip install . --no-deps
-          pytest -m primer_stdlib --primer-stdlib -n auto -vv --benchmark-disable
+          pytest -m primer_stdlib --primer-stdlib -n auto -vv

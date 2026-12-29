@@ -1,0 +1,3 @@
+deprecated-method:10:0:10:26::Using deprecated method makeSuite():UNDEFINED
+deprecated-method:11:0:11:26::Using deprecated method findTestCases():UNDEFINED
+deprecated-method:12:0:12:41::Using deprecated method getTestCaseNames():UNDEFINED

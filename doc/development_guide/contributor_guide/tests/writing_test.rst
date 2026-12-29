@@ -100,6 +100,9 @@ underscores). This file should then be placed in the ``test/functional/n`` sub-d
 
 Some additional notes:
 
+- Some test files use Windows line endings on purpose, and git does not normalize line
+  endings under ``tests/functional`` (see ``.gitattributes``). Keep the line endings of the
+  file you edit.
 - If the checker is part of an extension the test should go in ``test/functional/ext/extension_name``
 - If the test is a regression test it should go in ``test/r/regression`` or ``test/r/regression_02``.
   The file name should start with ``regression_``.

@@ -12,6 +12,7 @@ from collections.abc import Sequence
 from pylint import constants
 from pylint.config.arguments_manager import _ArgumentsManager
 from pylint.config.arguments_provider import _ArgumentsProvider
+from pylint.exceptions import InvalidArgsError
 from pylint.lint import discover_package_path
 from pylint.lint.utils import augmented_sys_path
 from pylint.pyreverse import writer
@@ -330,6 +331,13 @@ class Run(_ArgumentsManager, _ArgumentsProvider):
     name = "pyreverse"
 
     def __init__(self, args: Sequence[str]) -> None:
+        # Everything after the first "--" is a module or package, never an option
+        positional_args: Sequence[str] = ()
+        if "--" in args:
+            separator_index = args.index("--")
+            positional_args = args[separator_index + 1 :]
+            args = args[:separator_index]
+
         # Immediately exit if user asks for version
         if "--version" in args:
             print("pyreverse is included in pylint:")
@@ -341,7 +349,7 @@ class Run(_ArgumentsManager, _ArgumentsProvider):
 
         # Parse options
         insert_default_options()
-        self.args = self._parse_command_line_configuration(args)
+        self.args = [*self._parse_command_line_configuration(args), *positional_args]
 
         if self.config.output_format not in DIRECTLY_SUPPORTED_FORMATS:
             check_graphviz_availability()
@@ -368,7 +376,11 @@ class Run(_ArgumentsManager, _ArgumentsProvider):
             )
             linker = Linker(project, tag=True)
             handler = DiadefsHandler(self.config, self.args)
-            diadefs = handler.get_diadefs(project, linker)
+            try:
+                diadefs = handler.get_diadefs(project, linker)
+            except InvalidArgsError as exc:
+                print(f"pyreverse: error: {exc}", file=sys.stderr)
+                return 1
         writer.DiagramWriter(self.config).write(diadefs)
         return 0
 

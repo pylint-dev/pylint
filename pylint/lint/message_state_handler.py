@@ -11,7 +11,6 @@ from typing import TYPE_CHECKING
 from pylint import exceptions, interfaces
 from pylint.constants import (
     MSG_TYPES,
-    MSG_TYPES_LONG,
     MessageDisableReason,
 )
 from pylint.interfaces import HIGH
@@ -26,6 +25,9 @@ from pylint.utils.pragma_parser import (
 
 if TYPE_CHECKING:
     from pylint.lint.pylinter import PyLinter
+
+
+CONTROL_PRAGMAS = frozenset({"disable", "disable-next", "enable"})
 
 
 class _MessageStateHandler:
@@ -99,14 +101,8 @@ class _MessageStateHandler:
 
         # msgid is a category?
         category_id = msgid.upper()
-        if category_id not in MSG_TYPES:
-            category_id_formatted = MSG_TYPES_LONG.get(category_id)
-        else:
-            category_id_formatted = category_id
-        if category_id_formatted is not None:
-            for _msgid in self.linter.msgs_store._msgs_by_category[
-                category_id_formatted
-            ]:
+        if category_id in MSG_TYPES:
+            for _msgid in self.linter.msgs_store._msgs_by_category[category_id]:
                 message_definitions.extend(
                     self._get_messages_to_set(_msgid, enable, ignore_unknown)
                 )
@@ -254,15 +250,17 @@ class _MessageStateHandler:
         print("\nNon-emittable messages with current interpreter:")
         for msg_def in non_emittable:
             print(f"  {msg_def.symbol} ({msg_def.msgid})")
-        print("")
+        print()
 
     def _get_message_state_scope(
         self,
         msgid: str,
-        line: int | None,
-        confidence: interfaces.Confidence,
+        line: int | None = None,
+        confidence: interfaces.Confidence | None = None,
     ) -> MessageDisableReason | None:
-        """Return the scope at which the message was disabled / filtered."""
+        """Returns the scope at which a message was enabled/disabled."""
+        if confidence is None:
+            confidence = interfaces.UNDEFINED
         if confidence.name not in self.linter.config.confidence:
             return MessageDisableReason.CONFIDENCE
         try:
@@ -346,7 +344,7 @@ class _MessageStateHandler:
 
         See func_block_disable_msg.py test case for expected behaviour.
         """
-        control_pragmas = {"disable", "disable-next", "enable"}
+        self._pragma_lineno = {}
         prev_line = None
         saw_newline = True
         seen_newline = True
@@ -391,7 +389,7 @@ class _MessageStateHandler:
                         )
                     for msgid in pragma_repr.messages:
                         # Add the line where a control pragma was encountered.
-                        if pragma_repr.action in control_pragmas:
+                        if pragma_repr.action in CONTROL_PRAGMAS:
                             self._pragma_lineno[msgid] = start[0]
 
                         if (pragma_repr.action, msgid) == ("disable", "all"):
