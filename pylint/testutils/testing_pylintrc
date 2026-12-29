@@ -1,6 +1,11 @@
 # A bare minimum pylintrc used for the functional tests that don't specify
 # their own settings.
 
+[MAIN]
+
+# Every fix is tested in the '.fixed' file of a test, the unsafe ones too
+unsafe-fixes=yes
+
 [MESSAGES CONTROL]
 
 disable=

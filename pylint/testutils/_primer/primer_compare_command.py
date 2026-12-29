@@ -10,6 +10,7 @@ from pylint.reporters.json_reporter import JSONMessage
 from pylint.testutils._primer.comparator import (
     ChangedMessage,
     Comparator,
+    format_fix,
     message_diff,
 )
 from pylint.testutils._primer.primer_command import PrimerCommand
@@ -29,6 +30,8 @@ def _format_messages(
         body += (
             f"{count}) {msg['symbol']}:\n*{msg['message']}*\n" f"{source_link(msg)}\n"
         )
+        if fix := format_fix(msg):
+            body += f"{fix}\n"
     return body
 
 

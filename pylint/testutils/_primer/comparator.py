@@ -26,6 +26,35 @@ class ChangedMessage(NamedTuple):
 
 _LOCATION_KEYS = {"line", "column", "endLine", "endColumn"}
 
+FIX_PREVIEW_KEY = "fixPreview"
+"""Key the primer adds to a message with a fix: the diff of the lines it changes."""
+_FIX_KEYS = {"fix", FIX_PREVIEW_KEY}
+
+
+def format_fix(msg: JSONMessage, state: str = "") -> str:
+    """Describe the fix of a message, with the diff of the code it changes.
+
+    ``state`` is put first, like ``New`` in "New unsafe fix: ...".
+    """
+    fix = msg.get("fix")
+    if fix is None:
+        return ""
+    title = " ".join(filter(None, (state, fix["applicability"], "fix")))
+    preview = msg.get(FIX_PREVIEW_KEY, "")
+    return (
+        f"{title[0].upper()}{title[1:]}: {fix['description']}\n"
+        f"```diff\n{preview}\n```"
+    )
+
+
+def _fix_diff(old: JSONMessage, new: JSONMessage) -> str:
+    """Summarize how the fix of a message changed between the two runs."""
+    if old.get("fix") is None:
+        return format_fix(new, "new")
+    if new.get("fix") is None:
+        return format_fix(old, "removed")
+    return f"{format_fix(old, 'previous')}\n\n{format_fix(new, 'new')}"
+
 
 class PackageDiff(NamedTuple):
     """Per-package outcome of comparing a main run against a PR run."""
@@ -301,10 +330,13 @@ def message_diff(change: ChangedMessage) -> str:
     # Location: combine line/column/endLine/endColumn into one sentence.
     if changed_keys & _LOCATION_KEYS:
         parts.append(f"Moved from {format_span(old)} to {format_span(new)}.")
+    # The fix is shown as the diff of the code it changes, not as raw edits.
+    if changed_keys & _FIX_KEYS:
+        parts.append(_fix_diff(old, new))
 
     # Other fields (typically ``message`` or ``type``). ``get`` guards against
     # a field existing on only one side (e.g. the PR changed the JSON schema).
-    for key in sorted(changed_keys - _LOCATION_KEYS):
+    for key in sorted(changed_keys - _LOCATION_KEYS - _FIX_KEYS):
         old_val = old.get(key)
         new_val = new.get(key)
         if (
