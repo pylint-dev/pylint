@@ -221,7 +221,10 @@ class SpecialMethodsChecker(BaseChecker):
             # The expected number of parameters can be any value from this
             # tuple, although the user should implement the method
             # to take all of them in consideration.
-            emit = mandatory not in expected_params
+            fewest, most = expected_params
+            emit = mandatory > most or (
+                current_params < fewest and not node.args.vararg
+            )
             # mypy thinks that expected_params has type tuple[int, int] | int | None
             # But at this point it must be 'tuple[int, int]' because of the type check
             expected_params = f"between {expected_params[0]} or {expected_params[1]}"  # type: ignore[assignment]
