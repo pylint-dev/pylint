@@ -1017,6 +1017,10 @@ Refactoring checker Messages
 :impossible-comparison (R1739): *This comparison always evaluates to False*
   Emitted when a boolean condition contains a chain of comparisons that is
   logically contradictory and can never be true (e.g. ``a > b and b > a``).
+:consider-narrowing-parameter (R1740): *Parameter '%s' is only used as '%s.%s'; consider accepting the attribute value directly*
+  Emitted when a function or method parameter is only ever used to access a
+  single attribute, meaning the function could accept that attribute's value
+  directly and reduce coupling with the caller.
 :unnecessary-negation (C0117): *Consider changing "%s" to "%s"*
   Used when a boolean expression contains an unneeded negation, e.g. when two
   negation operators cancel each other out.

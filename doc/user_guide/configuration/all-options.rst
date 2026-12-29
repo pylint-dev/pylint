@@ -1658,6 +1658,15 @@ Standard Checkers
 
 ``Refactoring`` **Checker**
 ---------------------------
+.. _ignored-function-names-option:
+
+--ignored-function-names
+""""""""""""""""""""""""
+*Regular expression matching names of functions or methods whose signature is imposed by a convention or a protocol (for example visitor callbacks such as '(visit|leave)_.*'), and that 'consider-narrowing-parameter' should not be raised for.*
+
+**Default:** ``""``
+
+
 .. _max-nested-blocks-option:
 
 --max-nested-blocks
@@ -1697,6 +1706,8 @@ Standard Checkers
 .. code-block:: toml
 
    [tool.pylint.refactoring]
+   ignored-function-names = ""
+
    max-nested-blocks = 5
 
    never-returning-functions = ["sys.exit", "argparse.parse_error"]
