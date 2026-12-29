@@ -1485,6 +1485,31 @@ a.py:1:4: E0001: Parsing failed: 'invalid syntax (a, line 1)' (syntax-error)"""
             [directory, "--recursive=y", f"--ignore-paths={ignore_path_value}"], code=0
         )
 
+    def test_ignore_path_escaped_in_rcfile(self, tmp_path: Path) -> None:
+        """Test an escaped dot in ignore-paths.
+
+        Reported in https://github.com/pylint-dev/pylint/issues/5398.
+        """
+        migrations = tmp_path / "accounts" / "migrations"
+        migrations.mkdir(parents=True)
+        (migrations / "initial.py").write_text("import os\n", encoding="utf-8")
+        (tmp_path / "accounts" / "views.py").write_text("import os\n", encoding="utf-8")
+        rcfile = tmp_path / "pylintrc"
+        rcfile.write_text(
+            "[MAIN]\nignore-paths=.*/migrations/.*\\.py\n", encoding="utf-8"
+        )
+        self._test_output(
+            [
+                str(tmp_path),
+                f"--rcfile={rcfile}",
+                "--recursive=y",
+                "--disable=all",
+                "--enable=unused-import",
+            ],
+            expected_output="views.py:1:0: W0611: Unused import os (unused-import)",
+            unexpected_output="initial.py",
+        )
+
     def test_recursive_current_dir(self) -> None:
         with _test_sys_path():
             # pytest is including directory HERE/regrtest_data to sys.path which causes
