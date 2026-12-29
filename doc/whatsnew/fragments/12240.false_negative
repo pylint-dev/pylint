@@ -1,0 +1,4 @@
+Fix a false negative in ``duplicate-code`` where a repeat was missed depending on the
+order of the files.
+
+Closes #12240
