@@ -1386,7 +1386,7 @@ Standard Checkers
 
 --allow-any-import-level
 """"""""""""""""""""""""
-*List of modules that can be imported at any level, not just the top level one.*
+*List of modules that can be imported at any level, not just the top level one. This only affects import-outside-toplevel, not wrong-import-position.*
 
 **Default:**  ``()``
 

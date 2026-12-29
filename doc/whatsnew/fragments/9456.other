@@ -1,0 +1,4 @@
+Clarify that ``allow-any-import-level`` only affects ``import-outside-toplevel``, not
+``wrong-import-position``.
+
+Closes #9456
