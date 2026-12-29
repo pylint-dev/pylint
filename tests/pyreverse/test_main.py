@@ -366,3 +366,18 @@ def test_version_info(
     out, _ = capsys.readouterr()
     assert "pyreverse is included in pylint" in out
     assert test_full_version in out
+
+
+@pytest.mark.parametrize(
+    "args",
+    [
+        ["--", TEST_DATA_DIR],
+        ["--module-names=yes", "--", TEST_DATA_DIR],
+        ["--", "--version", TEST_DATA_DIR],
+    ],
+)
+@mock.patch("pylint.pyreverse.main.sys.exit", new=mock.MagicMock())
+def test_modules_after_separator(args: list[str]) -> None:
+    """The ``--`` separator is not a module, and what follows it is not an option."""
+    runner = main.Run(args)
+    assert runner.args == args[args.index("--") + 1 :]
