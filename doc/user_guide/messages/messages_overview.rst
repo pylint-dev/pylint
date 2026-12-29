@@ -393,6 +393,7 @@ All messages in the warning category:
    warning/using-positional-only-args-in-unsupported-version
    warning/while-used
    warning/wildcard-import
+   warning/wrong-docstring-type
    warning/wrong-exception-operation
 
 All renamed messages in the warning category:

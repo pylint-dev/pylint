@@ -1,0 +1,4 @@
+Add the optional ``enforce-docstring-type`` setting to ``docparams`` to report
+``wrong-docstring-type`` when a docstring uses a different style.
+
+Closes #8023

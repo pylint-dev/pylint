@@ -2413,6 +2413,15 @@ Extensions
 **Default:**  ``default``
 
 
+.. _enforce-docstring-type-option:
+
+--enforce-docstring-type
+""""""""""""""""""""""""
+*Require a particular style for recognizable docstrings. By default, accept all supported styles.*
+
+**Default:**  ``default``
+
+
 
 .. raw:: html
 
@@ -2434,6 +2443,9 @@ Extensions
 
    # Possible choices: ['sphinx', 'epytext', 'google', 'numpy', 'default']
    default-docstring-type = "default"
+
+   # Possible choices: ['sphinx', 'epytext', 'google', 'numpy', 'default']
+   enforce-docstring-type = "default"
 
 
 

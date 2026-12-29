@@ -134,6 +134,12 @@ class DocstringParameterChecker(BaseChecker):
             "missing-any-param-doc",
             "Please add parameter and/or type documentation.",
         ),
+        "W9024": (
+            "Expected %s docstring style, found %s",
+            "wrong-docstring-type",
+            "Used when the detected docstring style differs from the one "
+            "specified by enforce-docstring-type.",
+        ),
     }
 
     options = (
@@ -191,10 +197,51 @@ class DocstringParameterChecker(BaseChecker):
                 "the specified docstring type will be used.",
             },
         ),
+        (
+            "enforce-docstring-type",
+            {
+                "type": "choice",
+                "default": "default",
+                "metavar": "<docstring type>",
+                "choices": list(utils.DOCSTRING_TYPES),
+                "help": "Require a particular style for recognizable docstrings. "
+                "By default, accept all supported styles.",
+            },
+        ),
     )
 
     constructor_names = {"__init__", "__new__"}
     not_needed_param_in_docstring = {"self", "cls"}
+
+    def _check_docstring_type(
+        self, node: nodes.FunctionDef | nodes.ClassDef, doc: Docstring
+    ) -> None:
+        expected = self.linter.config.enforce_docstring_type
+        if (
+            expected != "default"
+            and doc.detected_style
+            and doc.detected_style != expected
+        ):
+            self.add_message(
+                "wrong-docstring-type",
+                node=node,
+                args=(expected, doc.detected_style),
+                confidence=HIGH,
+            )
+
+    @checker_utils.only_required_for_messages("wrong-docstring-type")
+    def visit_classdef(self, node: nodes.ClassDef) -> None:
+        if self.linter.config.enforce_docstring_type == "default" or not node.doc_node:
+            return
+        if self._skip_docstring_check(node):
+            return
+        self._check_docstring_type(node, utils.docstringify(node.doc_node))
+
+    def _skip_docstring_check(self, node: nodes.FunctionDef | nodes.ClassDef) -> bool:
+        no_docstring_rgx = self.linter.config.no_docstring_rgx
+        if no_docstring_rgx and re.match(no_docstring_rgx, node.name):
+            return True
+        return self._is_shorter_than_min_length(node)
 
     def visit_functiondef(self, node: nodes.FunctionDef) -> None:
         """Called for function and method definitions (def).
@@ -210,15 +257,10 @@ class DocstringParameterChecker(BaseChecker):
         )
         self.check_constructor_params_are_not_documented_twice(node, node_doc)
 
-        # skip functions that match the 'no-docstring-rgx' config option
-        no_docstring_rgx = self.linter.config.no_docstring_rgx
-        if no_docstring_rgx and re.match(no_docstring_rgx, node.name):
+        if self._skip_docstring_check(node):
             return
 
-        # skip functions smaller than 'docstring-min-length'
-        if self._is_shorter_than_min_length(node):
-            return
-
+        self._check_docstring_type(node, node_doc)
         self.check_functiondef_params(node, node_doc)
         self.check_functiondef_returns(node, node_doc)
         self.check_functiondef_yields(node, node_doc)
@@ -699,14 +741,10 @@ class DocstringParameterChecker(BaseChecker):
                 confidence=HIGH,
             )
 
-    def _is_shorter_than_min_length(self, node: nodes.FunctionDef) -> bool:
-        """Returns true on functions smaller than 'docstring-min-length'.
-
-        :param node: Node for a function or method definition in the AST
-        :type node: :class:`astroid.nodes.FunctionDef`
-
-        :rtype: bool
-        """
+    def _is_shorter_than_min_length(
+        self, node: nodes.FunctionDef | nodes.ClassDef
+    ) -> bool:
+        """Return whether the definition is shorter than 'docstring-min-length'."""
         node_line_count = checker_utils.get_node_last_lineno(node) - node.lineno
         min_lines = self.linter.config.docstring_min_length
         result = -1 < node_line_count < min_lines

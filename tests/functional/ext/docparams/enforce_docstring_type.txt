@@ -1,0 +1,4 @@
+wrong-docstring-type:15:0:15:15:numpy_style:Expected google docstring style, found numpy:HIGH
+wrong-docstring-type:26:0:26:22:sphinx_style:Expected google docstring style, found sphinx:HIGH
+wrong-docstring-type:48:0:48:18:EpytextStyle:Expected google docstring style, found epytext:HIGH
+missing-class-docstring:63:0:63:18:Undocumented:Missing class docstring:HIGH

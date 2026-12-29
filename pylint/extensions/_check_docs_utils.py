@@ -271,21 +271,25 @@ def docstringify(
     docstring: nodes.Const | None, default_type: str = "default"
 ) -> Docstring:
     best_match = (0, DOCSTRING_TYPES.get(default_type, Docstring)(docstring))
-    for docstring_type in (
-        SphinxDocstring,
-        EpytextDocstring,
-        GoogleDocstring,
-        NumpyDocstring,
-    ):
+    for style, docstring_type in DOCSTRING_TYPES.items():
+        if style == "default":
+            continue
         instance = docstring_type(docstring)
         matching_sections = instance.matching_sections()
         if matching_sections > best_match[0]:
+            instance.detected_style = style
             best_match = (matching_sections, instance)
+        elif matching_sections and matching_sections == best_match[0]:
+            # Keep the first parser on ties, but don't enforce an ambiguous style.
+            best_match[1].detected_style = None
 
     return best_match[1]
 
 
 class Docstring:
+    detected_style: str | None = None
+    """The matched style, or None without a unique match."""
+
     re_for_parameters_see = re.compile(
         r"""
         For\s+the\s+(other)?\s*parameters\s*,\s+see
