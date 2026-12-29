@@ -2,6 +2,10 @@
 # For details: https://github.com/pylint-dev/pylint/blob/main/LICENSE
 # Copyright (c) https://github.com/pylint-dev/pylint/blob/main/CONTRIBUTORS.txt
 
+# Errors to fix: remove a line once the file is clean for it
+# pyright: reportArgumentType=false
+# pyright: reportAttributeAccessIssue=false
+
 from __future__ import annotations
 
 import difflib
@@ -131,7 +135,7 @@ class CodeStyleChecker(BaseChecker):
                         c.isalpha() and c.lower() != "e" for c in node.args[0].value
                     )
                 ):
-                    value = node.args[0].value.lower()
+                    value = node.args[0].value.strip().lower()
                     math_call: str
                     if "nan" in value:
                         math_call = "nan"
