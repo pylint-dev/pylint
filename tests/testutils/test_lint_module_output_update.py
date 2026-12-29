@@ -34,6 +34,7 @@ def lint_module_fixture(
     return inner
 
 
+@pytest.mark.usefixtures("_clear_astroid_cache")
 def test_lint_module_output_update_fail_before(
     lint_module_fixture: Callable[[str], tuple[Path, Path, LintModuleOutputUpdate]],
 ) -> None:
@@ -46,6 +47,7 @@ def test_lint_module_output_update_fail_before(
     assert not expected_output_file.exists()
 
 
+@pytest.mark.usefixtures("_clear_astroid_cache")
 def test_lint_module_output_update_effective(
     lint_module_fixture: Callable[[str], tuple[Path, Path, LintModuleOutputUpdate]],
 ) -> None:

@@ -629,6 +629,13 @@ def test_load_plugin_command_line() -> None:
     sys.path.remove(dummy_plugin_path)
 
 
+@pytest.fixture
+def _unload_copy_dummy() -> Iterator[None]:
+    """Forget the copy_dummy plugin, other tests check that it can't be imported."""
+    yield
+    sys.modules.pop("copy_dummy", None)
+
+
 @pytest.mark.usefixtures("pop_pylintrc")
 def test_load_plugin_path_manipulation_case_6() -> None:
     """Case 6 refers to GitHub issue #7264.
@@ -770,7 +777,7 @@ def test_load_plugin_path_manipulation_case_3() -> None:
         sys.path.remove(home_path)
 
 
-@pytest.mark.usefixtures("pop_pylintrc")
+@pytest.mark.usefixtures("pop_pylintrc", "_unload_copy_dummy")
 def test_load_plugin_pylintrc_order_independent() -> None:
     """Test that the init-hook is called independent of the order in a config file.
 
@@ -832,6 +839,7 @@ def test_load_plugin_pylintrc_order_independent() -> None:
             sys.path.remove(home_path)
 
 
+@pytest.mark.usefixtures("_unload_copy_dummy")
 def test_load_plugin_command_line_before_init_hook() -> None:
     """Check that the order of 'load-plugins' and 'init-hook' doesn't affect execution."""
     dummy_plugin_path = abspath(
@@ -868,6 +876,7 @@ def test_load_plugin_command_line_before_init_hook() -> None:
         sys.path.remove(home_path)
 
 
+@pytest.mark.usefixtures("_unload_copy_dummy")
 def test_load_plugin_command_line_with_init_hook_command_line() -> None:
     dummy_plugin_path = abspath(
         join(REGRTEST_DATA_DIR, "dummy_plugin", "dummy_plugin.py")
