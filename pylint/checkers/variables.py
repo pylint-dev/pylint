@@ -3773,9 +3773,9 @@ class VariablesChecker(BaseChecker):
             and self.linter.is_message_enabled("unused-import", stmt.fromlineno)
         ):
             names = iter(stmt.names)
-            current = next(names, None)
+            current = None
             for token in file_state.get_node_tokens(stmt):
-                if token.string == ",":
+                if token.string in {"import", ","}:
                     current = next(names, None)
                 elif (
                     current == name

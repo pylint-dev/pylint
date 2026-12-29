@@ -1422,3 +1422,25 @@ def test_unused_import_after_editing_a_cached_module(tmp_path: Path) -> None:
         assert [msg.msg for msg in reporter.messages] == [
             "Unused List imported from typing"
         ]
+
+
+def test_unused_import_with_split_header(tmp_path: Path) -> None:
+    """Disabling the module name line must not suppress the first imported name."""
+    path = tmp_path / "split_header.py"
+    path.write_text(
+        "from \\\n"
+        "    typing import (  # pylint: disable=unused-import\n"
+        "    Any,\n    Optional,\n)\n",
+        encoding="utf-8",
+    )
+    reporter = testutils.GenericTestReporter()
+    Run(
+        ["--disable=all", "--enable=unused-import,useless-suppression", str(path)],
+        reporter=reporter,
+        exit=False,
+    )
+    assert [(msg.line, msg.msg) for msg in reporter.messages] == [
+        (1, "Unused Any imported from typing"),
+        (1, "Unused Optional imported from typing"),
+        (2, "Useless suppression of 'unused-import'"),
+    ]
