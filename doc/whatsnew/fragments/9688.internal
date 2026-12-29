@@ -1,0 +1,4 @@
+``pytest --remaster`` now rewrites the expected output of a functional test even when
+its expected messages are wrong too, so both are fixed in a single run.
+
+Closes #9688
