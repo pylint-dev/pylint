@@ -4,18 +4,22 @@
 
 from __future__ import annotations
 
+import argparse
 import copy
 import os
 import re
+import string
 from collections.abc import Iterator
 from contextlib import contextmanager
 from pathlib import Path
+from unittest.mock import patch
 
 import pytest
 from astroid import modutils
 
 import pylint.lint.expand_modules as expand_modules_module
 from pylint.checkers import BaseChecker
+from pylint.config.argument import _regexp_paths_csv_transfomer
 from pylint.lint.expand_modules import (
     _canonical_case_path,
     _is_case_insensitive_fs,
@@ -465,6 +469,125 @@ class TestExpandModules(CheckerTestCase):
         }
         assert {k for k, v in modules.items() if not v["isignored"]} == expected_keys
         assert not errors
+
+
+@pytest.mark.parametrize(
+    "ignore_paths,path,expected",
+    [
+        # A backslash escapes a dot
+        (r".*/migrations/.*\.py", "apps/accounts/migrations/0001.py", True),
+        (r".*/migrations/.*\.py", "apps/accounts/migrations/0001xpy", False),
+        (r".*/migrations/.*\.py", "apps/views.py", False),
+        (r".*_pb2\.py", "a/foo_pb2.py", True),
+        (r".*_pb2\.py", "a/foo_pb2xpy", False),
+        (r"^.*\.pyi$", "a/foo.pyi", True),
+        (r"^.*\.pyi$", "a/foopyi", False),
+        (r"^\.tox/.*", ".tox/x.py", True),
+        (r"^\.tox/.*", "atox/x.py", False),
+        (r"^\.local/.*$", ".local/x.py", True),
+        (r"^.*/\.ignore_dir", "a/.ignore_dir/x.py", True),
+        (r".*/v[0-9]\.py", "a/v1.py", True),
+        # Each item of the list is handled on its own
+        (r"tests\.*,src/.*\.pyi", "src/a.pyi", True),
+        (r"tests\.*,src/.*\.pyi", "tests/a.py", True),
+        (r"tests\.*,src/.*\.pyi", "tests_util.py", False),
+        # A slash is the delimiter of the current system, also in a character class
+        (r"^[^/]+\.py$", "a.py", True),
+        (r"^[^/]+\.py$", "src/a.py", False),
+        (r"^(?!src/).*\.py$", "tests/a.py", True),
+        (r"^(?!src/).*\.py$", "src/a.py", False),
+        (r".*[\\/]mig[\\/].*\.py", "a/mig/x.py", True),
+        (r"a\/b\.py", "a/b.py", True),
+        # So is an escaped backslash
+        (r".*\\migrations\\.*\.py", "a/migrations/x.py", True),
+        (r".*\\migrations\\.*\.py", "a/migrations/xpy", False),
+        (r"^[^\\]+\.py$", "a.py", True),
+        (r"^[^\\]+\.py$", "src/a.py", False),
+        (r"^(?!src\\).*\.py$", "src/a.py", False),
+        (r".*[/\.]git/.*", "a/.git/x.py", True),
+        (r".*[/\.]git/.*", "digit/x.py", False),
+        # Before any other character a backslash is only a delimiter
+        (r".*[/\]migrations[/\].*[.]py$", "a/migrations/x.py", True),
+        (r".*[/\]migrations[/\].*[.]py$", "main.py", False),
+        (r".*[/\]migrations[/\].*[.]py$", "app/views.py", False),
+        (r".*[\]migrations[\].*[.]py$", "main.py", False),
+        (r".*[/\]tests[/\]test_[a-z]+[.]py", "src/main.py", False),
+        (r"(.*\)?tests\(unit|e2e)", "tests/unit/x.py", True),
+        (r"(.*\)?tests\(unit|e2e)", "e2e.py", False),
+        (r"dir\(a|b)", "dir/a/x.py", True),
+        (r"dir\(a\)", "dir(a)/x.py", False),
+        (r"tests\-*", "tests_util.py", False),
+        (r"dir\1", "dir/1/x.py", True),
+        (r".*\bin|.*/bin", "a/bin/x.py", True),
+        (r".*\bin|.*/bin", "src/index.py", False),
+        (r".*\Build|.*/Build", "build/x.py", False),
+        (r".*\Scripts|.*/Scripts", "myscripts.py", False),
+        (r".*\Data|.*/Data", "app/metadata.py", False),
+        (r".*\web|.*/web", "app/debug.py", False),
+        (r".*\_build|.*/_build", "tests/test_build.py", False),
+        (r"app/.*\Data", "app/metadata.py", False),
+        (r"src\d", "src1/x.py", False),
+        (r"foo\b", "foo.py", False),
+        (r".*/v\d\.py", "a/v1.py", False),
+        (r".*/a\\\d\.py", "a/a/1.py", False),
+        (r".*\ignore\.*", "a/ignore/x.py", True),
+        (r".*\ignore\.*", "a/ignored/x.py", False),
+        (r".*\west", "a/west/x.py", True),
+        (r".*\west", "tests/x.py", False),
+        # So is a backslash before a dot that is repeated or optional
+        (r"tests\.*", "tests/x.py", True),
+        (r"tests\.*", "tests_util.py", False),
+        (r"tests\.+", "tests.py", False),
+        (r"tests\.?", "tests_util.py", False),
+        (r"^p/tests\.*|^p/tests/.*", "p/tests/t.py", True),
+        (r"^p/tests\.*|^p/tests/.*", "p/tests_util.py", False),
+        (r"src/foo\.*", "src/foo/x.py", True),
+        (r"src/foo\.*", "src/foobar.py", False),
+        (r"src/foo\.+", "src/foo.py", False),
+        (r"src/foo\.?", "src/foobar.py", False),
+        (r"dir\\.*", "dir/x.py", True),
+        (r"dir\\.*", "dirx.py", False),
+        # Then an escaped dot in the same pattern is not used either
+        (r"app\tests\conftest\.py", "app/tests/conftest.py", False),
+        (r".*\tests/.*\.py", "a/tests/x.py", False),
+        # The pattern is only valid when the backslash is a delimiter
+        (r"[/-\./d].*", "d/x.py", True),
+        # There is no backslash
+        (".*/lint/.*", "a/lint/b.py", True),
+        (".*/lint/.*", "a/linter/b.py", False),
+    ],
+)
+@pytest.mark.parametrize("sep", ["/", "\\"])
+def test_ignore_paths_backslash(
+    ignore_paths: str, path: str, expected: bool, sep: str
+) -> None:
+    """A backslash in ignore-paths is an escape character or a Windows delimiter.
+
+    Regression test for https://github.com/pylint-dev/pylint/issues/5398
+    """
+    with patch("os.sep", sep):
+        patterns = list(_regexp_paths_csv_transfomer(ignore_paths))
+    assert _is_in_ignore_list_re(path.replace("/", sep), patterns) is expected
+
+
+def test_ignore_paths_without_backslash() -> None:
+    """There is nothing to escape, so no other pattern is added."""
+    patterns = _regexp_paths_csv_transfomer(".*/lint/.*")
+    assert [pattern.pattern for pattern in patterns] == [r".*\\lint\\.*|.*/lint/.*"]
+
+
+@pytest.mark.parametrize("char", string.ascii_letters + string.digits + "_-$")
+def test_ignore_paths_backslash_before_other_character(char: str) -> None:
+    """The backslash is only a delimiter, so no other pattern is added."""
+    ignore_paths = [rf".*\{char}", rf"app/.*\{char}\.py", rf".*\{char}|.*/{char}"]
+    assert len(_regexp_paths_csv_transfomer(",".join(ignore_paths))) == 3
+
+
+@pytest.mark.parametrize("ignore_paths", [r"tests\**", r"a\.b**"])
+def test_ignore_paths_invalid(ignore_paths: str) -> None:
+    """An invalid pattern is still an error."""
+    with pytest.raises(argparse.ArgumentTypeError, match="multiple repeat"):
+        _regexp_paths_csv_transfomer(ignore_paths)
 
 
 def _pretend_case_insensitive_host(monkeypatch: pytest.MonkeyPatch) -> None:

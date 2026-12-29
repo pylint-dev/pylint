@@ -120,6 +120,29 @@ def _regexp_csv_transfomer(value: str) -> Sequence[Pattern[str]]:
     return patterns
 
 
+# Any single backslash, except before a slash or a dot. Before a dot that is repeated
+# or optional ('tests\.*') it is one too, as an escape it would match 'tests_util.py'.
+_WINDOWS_DELIMITER_RGX = re.compile(r"(?<!\\)(?:\\\\)*\\(?!\\|/|\.(?![*+?]))")
+
+
+def _escaped_path_regex(pattern: str) -> Pattern[str] | None:
+    """Compile a path pattern in which a backslash escapes a dot.
+
+    Return ``None`` if there is none or if a backslash can be a Windows delimiter.
+    """
+    if r"\." not in pattern or _WINDOWS_DELIMITER_RGX.search(pattern):
+        return None
+    # Only use the delimiter of this system, '[^/]' excludes nothing with the other one.
+    # A delimiter can be '/', '\/' or '\\', an escaped dot is kept.
+    pattern = re.sub(
+        r"(\\\.)|\\?/|\\\\", lambda match: match[1] or re.escape(os.sep), pattern
+    )
+    try:
+        return re.compile(pattern)
+    except re.error:
+        return None
+
+
 def _regexp_paths_csv_transfomer(value: str) -> Sequence[Pattern[str]]:
     """Transforms a comma separated list of regular expressions paths."""
     patterns: list[Pattern[str]] = []
@@ -131,6 +154,9 @@ def _regexp_paths_csv_transfomer(value: str) -> Sequence[Pattern[str]]:
                 + pathlib.PureWindowsPath(pattern).as_posix()
             )
         )
+        escaped_pattern = _escaped_path_regex(pattern)
+        if escaped_pattern is not None:
+            patterns.append(escaped_pattern)
     return patterns
 
 
