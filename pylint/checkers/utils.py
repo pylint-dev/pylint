@@ -2416,12 +2416,16 @@ def _calls_terminating_func(node: nodes.Call) -> bool:
     except (StopIteration, astroid.InferenceError):
         return False
 
+    has_annotated_terminator = False
+    has_other_target = False
     for inferred in inferred_funcs:
         if isinstance(inferred, nodes.ClassDef):
             # Instantiating a class never terminates, even if the class is
             # ``_sitebuiltins.Quitter`` (``exit``/``quit`` are instances of it).
+            has_other_target = True
             continue
         if hasattr(inferred, "qname") and inferred.qname() in TERMINATING_FUNCS_QNAMES:
+            # Inference can also yield Uninferable for platform-specific exits.
             return True
         match inferred:
             case astroid.BoundMethod(_proxied=astroid.UnboundMethod(_proxied=p)):
@@ -2448,8 +2452,10 @@ def _calls_terminating_func(node: nodes.Call) -> bool:
                 # See #9751
             )
         ):
-            return True
-    return False
+            has_annotated_terminator = True
+        else:
+            has_other_target = True
+    return has_annotated_terminator and not has_other_target
 
 
 def _never_completes(node: nodes.NodeNG) -> bool:
