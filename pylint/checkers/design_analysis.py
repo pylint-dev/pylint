@@ -2,9 +2,6 @@
 # For details: https://github.com/pylint-dev/pylint/blob/main/LICENSE
 # Copyright (c) https://github.com/pylint-dev/pylint/blob/main/CONTRIBUTORS.txt
 
-# Errors to fix: remove a line once the file is clean for it
-# pyright: reportOperatorIssue=false
-
 """Check for signs of poor design."""
 
 from __future__ import annotations
@@ -572,7 +569,7 @@ class MisdesignChecker(BaseChecker):
         # init branch and returns counters
         self._returns.append(0)
         # check number of arguments
-        pos_args = node.args.posonlyargs + node.args.args
+        pos_args = node.args.posonlyargs + (node.args.args or [])
         if node.type in {"method", "classmethod"}:
             pos_args = pos_args[1:]
         args = pos_args + node.args.kwonlyargs
