@@ -1,0 +1,4 @@
+Retain the order of keyword arguments and unpacked mappings in ``use-dict-literal`` suggestions.
+For example, ``dict(**base, last=2)`` now produces ``{**base, "last": 2}``.
+
+Refs #12276
