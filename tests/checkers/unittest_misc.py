@@ -130,6 +130,7 @@ class TestEncoding(CheckerTestCase):
             self.checker.process_module(module)
 
     def test_process_module_with_stream(self) -> None:
-        module = astroid.parse("a = 1\n")
+        module = astroid.parse('a = "é"\n')
+        module.file_encoding = "ascii"
         with self.assertNoMessages():
             self.checker.process_module(module)
