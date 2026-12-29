@@ -268,7 +268,12 @@ def remove_successive(all_couples: CplIndexToCplLines_T) -> None:
      (23, 79): ([15, 19], [45, 49])}
     """
     couple: LineSetStartCouple
-    for couple in tuple(all_couples.keys()):
+    # Ascending order, so that the first couple of a run is reached before the rest
+    for couple in sorted(
+        all_couples, key=lambda c: (c.fst_lineset_index, c.snd_lineset_index)
+    ):
+        if couple not in all_couples:
+            continue
         to_remove = []
         test = couple.increment(Index(1))
         while test in all_couples:
