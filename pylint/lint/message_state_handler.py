@@ -43,6 +43,7 @@ class _MessageStateHandler:
             if len(v) == 3 or v[3].get("default_enabled", True)
         }
         self._msgs_state: dict[str, bool] = {}
+        self._locally_enabled: set[str] = set()
         self._options_methods = {
             "enable": self.enable,
             "disable": self.disable,
@@ -71,6 +72,12 @@ class _MessageStateHandler:
             assert isinstance(line, int)  # should always be int inside module scope
 
             self.linter.file_state.set_msg_status(msg, line, enable, scope)
+            if (
+                enable
+                and not self._msgs_state.get(msg.msgid, True)
+                and msg.may_be_emitted(self.linter.config.py_version)
+            ):
+                self._locally_enabled.add(msg.msgid)
             if not enable and msg.symbol != "locally-disabled":
                 self.linter.add_message(
                     "locally-disabled", line=line, args=(msg.symbol, msg.msgid)
@@ -277,7 +284,9 @@ class _MessageStateHandler:
         change.
         """
         if line is None:
-            return self._msgs_state.get(msgid, True)
+            # Checker and visitor selection must include messages enabled anywhere
+            # in this module. The line-specific state still controls emission.
+            return self._msgs_state.get(msgid, True) or msgid in self._locally_enabled
         try:
             return self.linter.file_state._module_msgs_state[msgid][line]
         except KeyError:

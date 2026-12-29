@@ -268,6 +268,70 @@ def test_enable_message_category(initialized_linter: PyLinter) -> None:
     assert linter.is_message_enabled("C0202", line=1)
 
 
+def test_locally_enable_category(linter: PyLinter, tmp_path: Path) -> None:
+    """A file can enable a whole checker disabled by configuration (#3436)."""
+    linter.disable("C")
+    first = tmp_path / "first.py"
+    disabled = tmp_path / "disabled.py"
+    last = tmp_path / "last.py"
+    source = "def example():\n    return 1\n"
+    for module in (first, last):
+        module.write_text("# pylint: enable=C\n" + source, encoding="utf-8")
+    disabled.write_text(source, encoding="utf-8")
+
+    linter.check([str(first), str(disabled), str(last)])
+
+    assert [(m.module, m.symbol) for m in linter.reporter.messages] == [
+        ("first", "missing-module-docstring"),
+        ("first", "missing-function-docstring"),
+        ("last", "missing-module-docstring"),
+        ("last", "missing-function-docstring"),
+    ]
+    assert linter.stats.undocumented["function"] == 2
+    assert linter.stats.statement == 6
+    assert not linter.is_message_enabled("missing-function-docstring")
+
+
+def test_locally_enable_visitor(linter: PyLinter, tmp_path: Path) -> None:
+    """Enable a visitor on a checker already running for other messages."""
+    linter.disable("missing-function-docstring")
+    linter.disable("empty-docstring")
+    module = tmp_path / "partial.py"
+    module.write_text(
+        '"""Example."""\n'
+        "def before():\n    return 1\n"
+        "# pylint: enable=missing-function-docstring\n"
+        "def after():\n    return 2\n",
+        encoding="utf-8",
+    )
+
+    linter.check([str(module)])
+
+    assert [(m.line, m.symbol) for m in linter.reporter.messages] == [
+        (5, "missing-function-docstring")
+    ]
+
+
+def test_locally_enable_raw_and_token_checkers(
+    linter: PyLinter, tmp_path: Path
+) -> None:
+    linter.disable("all")
+    module = tmp_path / "example.py"
+    module.write_text(
+        "# pylint: enable=use-symbolic-message-instead,trailing-whitespace\n"
+        "# pylint: disable=C0103\n"
+        "value = 1  \n",
+        encoding="utf-8",
+    )
+
+    linter.check([str(module)])
+
+    assert [(m.line, m.symbol) for m in linter.reporter.messages] == [
+        (2, "use-symbolic-message-instead"),
+        (3, "trailing-whitespace"),
+    ]
+
+
 def test_message_state_scope(initialized_linter: PyLinter) -> None:
     class FakeConfig(argparse.Namespace):
         confidence = ["HIGH"]
