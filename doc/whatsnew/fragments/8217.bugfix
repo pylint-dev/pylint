@@ -1,0 +1,4 @@
+Omit command-line-only options such as ``--enable-all-extensions`` and ``--verbose``
+from the output of ``--generate-rcfile``.
+
+Refs #8217
