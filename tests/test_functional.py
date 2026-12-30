@@ -38,10 +38,29 @@ TEST_WITH_EXPECTED_DEPRECATION = [
 ]
 
 
+# These files assign attributes on builtins or on the standard library. astroid adds the
+# assignments to its cached modules, so the tests running after them would see them.
+TEST_CHANGING_THE_ASTROID_CACHE = [
+    "not_callable_inference_error",
+    "recursion_error_940",
+    "regression_11356",
+    "regression_11932",
+    "unused_private_member",
+]
+
+
 @pytest.fixture
-def revert_stateful_config_changes(linter: PyLinter) -> Iterator[PyLinter]:
+def revert_stateful_config_changes(
+    linter: PyLinter, test_file: FunctionalTestFile
+) -> Iterator[PyLinter]:
     yield linter
-    # Revert any stateful configuration changes.
+    if test_file.base in TEST_CHANGING_THE_ASTROID_CACHE:
+        MANAGER.clear_cache()
+    # Revert any stateful configuration changes: PyLinter.open() copies these options
+    # to the astroid manager, and pyreverse or astroid would use them in later tests.
+    MANAGER.brain["always_load_extensions"] = False
+    MANAGER.brain["extension_package_whitelist"] = set()
+    MANAGER.brain["max_inferable_values"] = 100
     MANAGER.brain["module_denylist"] = set()
     MANAGER.brain["prefer_stubs"] = False
 
