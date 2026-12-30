@@ -640,6 +640,14 @@ def test_add_message_at_location_without_file(linter: PyLinter) -> None:
     assert location.path == "configuration"
 
 
+def test_add_message_at_location_without_args(linter: PyLinter) -> None:
+    linter.set_reporter(testutils.GenericTestReporter())
+    linter.open()
+    linter.set_current_module("current_module", "/fake/current.py")
+    linter.add_message_at_location("trailing-whitespace", lineno=1)
+    assert linter.reporter.messages[0].msg == "Trailing whitespace"
+
+
 def test_add_message_at_location_skips_disabled(linter: PyLinter) -> None:
     linter.set_reporter(testutils.GenericTestReporter())
     linter.open()
