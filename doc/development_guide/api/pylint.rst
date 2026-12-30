@@ -26,7 +26,7 @@ can't be done using only pylint's command line options. Here's the basic example
 
     from pylint.lint import Run
 
-    Run(argv=["--disable=line-too-long", "myfile.py"])
+    Run(args=["--disable=line-too-long", "myfile.py"])
 
 With ``Run`` it is possible to invoke pylint programmatically with a
 reporter initialized with a custom stream:
