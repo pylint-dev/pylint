@@ -1,0 +1,3 @@
+Remove the pyright suppression from ``pylint.extensions.typing``.
+
+Refs #12223
