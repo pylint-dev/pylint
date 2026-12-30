@@ -11,9 +11,10 @@ from __future__ import annotations
 import difflib
 from typing import TYPE_CHECKING, TypeGuard, cast
 
-from astroid import nodes
+from astroid import bases, nodes
 
 from pylint.checkers import BaseChecker, utils
+from pylint.checkers.stdlib import PATHLIB_MODULE
 from pylint.checkers.utils import only_required_for_messages, safe_infer
 from pylint.interfaces import INFERENCE
 
@@ -22,6 +23,14 @@ if TYPE_CHECKING:
 
 
 _KeyTuple = tuple[type[nodes.NodeNG], str]
+_PATH_CLASSES = {
+    "Path",
+    "PosixPath",
+    "WindowsPath",
+    "PurePath",
+    "PurePosixPath",
+    "PureWindowsPath",
+}
 
 
 class CodeStyleChecker(BaseChecker):
@@ -89,6 +98,12 @@ class CodeStyleChecker(BaseChecker):
             "to 4 times faster than a float call (after the initial import of math). "
             "This check also catches typos in float calls as a side effect.",
         ),
+        "R6107": (
+            "Pass the path directly to open() without converting it to str",
+            "redundant-str-on-path",
+            "Emitted when a pathlib path is converted to a string for open(). "
+            "Since Python 3.6, open() accepts path objects directly.",
+        ),
     }
     options = (
         (
@@ -116,7 +131,9 @@ class CodeStyleChecker(BaseChecker):
             or self.linter.config.max_line_length
         )
 
-    @only_required_for_messages("prefer-typing-namedtuple", "consider-math-not-float")
+    @only_required_for_messages(
+        "prefer-typing-namedtuple", "consider-math-not-float", "redundant-str-on-path"
+    )
     def visit_call(self, node: nodes.Call) -> None:
         if self._py36_plus:
             called = safe_infer(node.func)
@@ -126,6 +143,8 @@ class CodeStyleChecker(BaseChecker):
                 self.add_message(
                     "prefer-typing-namedtuple", node=node, confidence=INFERENCE
                 )
+            elif called.qname() == "_io.open":
+                self._check_redundant_str_on_path(node)
             elif called.qname() == "builtins.float":
                 if (
                     node.args
@@ -152,6 +171,42 @@ class CodeStyleChecker(BaseChecker):
                         args=(minus, math_call, node.as_string()),
                         confidence=INFERENCE,
                     )
+
+    def _check_redundant_str_on_path(self, node: nodes.Call) -> None:
+        try:
+            file_arg = utils.get_argument_from_call(node, position=0, keyword="file")
+        except utils.NoSuchArgumentError:
+            return
+        if (
+            not isinstance(file_arg, nodes.Call)
+            or len(file_arg.args) != 1
+            or file_arg.keywords
+        ):
+            return
+
+        # Functions with the same signature may accept different file types.
+        if not all(
+            isinstance(func, nodes.FunctionDef) and func.qname() == "_io.open"
+            for func in utils.infer_all(node.func)
+        ):
+            return
+        converters = utils.infer_all(file_arg.func)
+        if not converters or not all(
+            isinstance(converter, nodes.ClassDef)
+            and converter.qname() == "builtins.str"
+            for converter in converters
+        ):
+            return
+        paths = utils.infer_all(file_arg.args[0])
+        if paths and all(
+            isinstance(path, bases.Instance)
+            and path.root().name in PATHLIB_MODULE
+            and path.name in _PATH_CLASSES
+            for path in paths
+        ):
+            self.add_message(
+                "redundant-str-on-path", node=file_arg, confidence=INFERENCE
+            )
 
     @only_required_for_messages("consider-using-namedtuple-or-dataclass")
     def visit_dict(self, node: nodes.Dict) -> None:
