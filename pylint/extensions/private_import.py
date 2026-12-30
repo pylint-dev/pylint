@@ -209,7 +209,8 @@ class PrivateImportChecker(BaseChecker):
         all_used_type_annotations: dict[str, bool],
     ) -> list[str]:
         """Handles the possibility of an annotation either being a Name, i.e. just type,
-        a Subscript e.g. `Optional[type]`, an Attribute, e.g. `pylint.lint.linter`,
+        a Subscript e.g. `Optional[type]`, an Attribute, e.g. `pylint.lint.linter`,.
+
         or a union, e.g. `type | None`.
         """
         match node:
