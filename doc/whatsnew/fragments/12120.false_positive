@@ -1,0 +1,5 @@
+Fix a false positive for ``unnecessary-dunder-call`` when a dunder method is looked up
+on ``type(obj)`` or ``obj.__class__`` and the class can't be inferred, for example
+``type(self).__gt__(self, other)``.
+
+Refs #12120
