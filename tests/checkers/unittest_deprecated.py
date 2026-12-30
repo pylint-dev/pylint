@@ -187,6 +187,12 @@ class TestDeprecatedChecker(CheckerTestCase):
         with self.assertNoMessages():
             self.checker.visit_call(node)
 
+    def test_bare_attribute_is_not_a_deprecated_method(self) -> None:
+        node = astroid.extract_node("obj.method()")
+        assert isinstance(node.func, astroid.nodes.Attribute)
+        with self.assertNoMessages():
+            self.checker.check_deprecated_method(node, node.func)
+
     def test_function_deprecated_arg(self) -> None:
         # Tests raising error when calling function with deprecated argument
         node = astroid.extract_node("""
