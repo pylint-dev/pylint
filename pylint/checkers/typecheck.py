@@ -1693,7 +1693,12 @@ accessed. Python regular expressions are accepted.",
         already_filled_positionals = getattr(called, "filled_positionals", 0)
         already_filled_keywords = getattr(called, "filled_keywords", {})
 
-        keyword_args += list(already_filled_keywords)
+        # A keyword given in the call replaces the one stored in the partial
+        keyword_args += [
+            keyword
+            for keyword in already_filled_keywords
+            if keyword not in call_site.keyword_arguments
+        ]
         num_positional_args += implicit_args + already_filled_positionals
 
         # Decrement `num_positional_args` by 1 when a function call is assigned to a class attribute
