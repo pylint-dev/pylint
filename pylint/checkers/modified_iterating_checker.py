@@ -2,10 +2,6 @@
 # For details: https://github.com/pylint-dev/pylint/blob/main/LICENSE
 # Copyright (c) https://github.com/pylint-dev/pylint/blob/main/CONTRIBUTORS.txt
 
-# Errors to fix: remove a line once the file is clean for it
-# pyright: reportArgumentType=false
-# pyright: reportAttributeAccessIssue=false
-
 from __future__ import annotations
 
 from typing import TYPE_CHECKING
@@ -102,15 +98,21 @@ class ModifiedIterationChecker(checkers.BaseChecker):
             )
 
     @staticmethod
-    def _is_node_expr_that_calls_attribute_name(node: nodes.NodeNG) -> bool:
+    def _get_attribute_call(
+        node: nodes.NodeNG,
+    ) -> tuple[nodes.Attribute, nodes.Name] | None:
         match node:
-            case nodes.Expr(value=nodes.Call(func=nodes.Attribute(expr=nodes.Name()))):
-                return True
-        return False
+            case nodes.Expr(
+                value=nodes.Call(
+                    func=nodes.Attribute(expr=nodes.Name() as expr) as func
+                )
+            ):
+                return func, expr
+        return None
 
     @staticmethod
     def _common_cond_list_set(
-        node: nodes.Expr,
+        expr: nodes.Name,
         iter_obj: nodes.Name | nodes.Attribute,
         infer_val: nodes.List | nodes.Set,
     ) -> bool:
@@ -119,45 +121,57 @@ class ModifiedIterationChecker(checkers.BaseChecker):
             if isinstance(iter_obj, nodes.Attribute)
             else iter_obj.name
         )
-        return (infer_val == utils.safe_infer(iter_obj)) and (  # type: ignore[no-any-return]
-            node.value.func.expr.name == iter_obj_name
+        return bool(infer_val == utils.safe_infer(iter_obj)) and (
+            expr.name == iter_obj_name
         )
 
     @staticmethod
-    def _is_node_assigns_subscript_name(node: nodes.NodeNG) -> bool:
+    def _get_subscript_assign(
+        node: nodes.NodeNG,
+    ) -> tuple[nodes.Subscript, nodes.Name] | None:
         match node:
-            case nodes.Assign(targets=[nodes.Subscript(value=nodes.Name()), *_]):
-                return True
-        return False
+            case nodes.Assign(
+                targets=[nodes.Subscript(value=nodes.Name() as value) as subscript, *_]
+            ):
+                return subscript, value
+        return None
 
     def _modified_iterating_list_cond(
         self, node: nodes.NodeNG, iter_obj: nodes.Name | nodes.Attribute
     ) -> bool:
-        if not self._is_node_expr_that_calls_attribute_name(node):
+        attr_call = self._get_attribute_call(node)
+        if attr_call is None:
             return False
-        infer_val = utils.safe_infer(node.value.func.expr)
+        func, expr = attr_call
+        infer_val = utils.safe_infer(expr)
         if not isinstance(infer_val, nodes.List):
             return False
         return (
-            self._common_cond_list_set(node, iter_obj, infer_val)
-            and node.value.func.attrname in _LIST_MODIFIER_METHODS
+            self._common_cond_list_set(expr, iter_obj, infer_val)
+            and func.attrname in _LIST_MODIFIER_METHODS
         )
 
     def _modified_iterating_dict_cond(
         self, node: nodes.NodeNG, iter_obj: nodes.Name | nodes.Attribute
     ) -> bool:
-        if not self._is_node_assigns_subscript_name(node):
+        subscript_assign = self._get_subscript_assign(node)
+        if subscript_assign is None:
             return False
+        subscript, target_value = subscript_assign
         # Do not emit when merely updating the same key being iterated
         if (
             isinstance(iter_obj, nodes.Name)
-            and iter_obj.name == node.targets[0].value.name
-            and isinstance(iter_obj.parent.target, nodes.AssignName)
-            and isinstance(node.targets[0].slice, nodes.Name)
-            and iter_obj.parent.target.name == node.targets[0].slice.name
+            and iter_obj.name == target_value.name
+            and isinstance(iter_obj.parent, nodes.For)
         ):
-            return False
-        infer_val = utils.safe_infer(node.targets[0].value)
+            for_target = iter_obj.parent.target
+            if (
+                isinstance(for_target, nodes.AssignName)
+                and isinstance(subscript.slice, nodes.Name)
+                and for_target.name == subscript.slice.name
+            ):
+                return False
+        infer_val = utils.safe_infer(target_value)
         if not isinstance(infer_val, nodes.Dict):
             return False
         if infer_val != utils.safe_infer(iter_obj):
@@ -166,23 +180,25 @@ class ModifiedIterationChecker(checkers.BaseChecker):
             iter_obj_name = iter_obj.attrname
         else:
             iter_obj_name = iter_obj.name
-        return node.targets[0].value.name == iter_obj_name  # type: ignore[no-any-return]
+        return bool(target_value.name == iter_obj_name)
 
     def _modified_iterating_set_cond(
         self, node: nodes.NodeNG, iter_obj: nodes.Name | nodes.Attribute
     ) -> bool:
-        if not self._is_node_expr_that_calls_attribute_name(node):
+        attr_call = self._get_attribute_call(node)
+        if attr_call is None:
             return False
-        infer_val = utils.safe_infer(node.value.func.expr)
+        func, expr = attr_call
+        infer_val = utils.safe_infer(expr)
         if not isinstance(infer_val, nodes.Set):
             return False
         return (
-            self._common_cond_list_set(node, iter_obj, infer_val)
-            and node.value.func.attrname in _SET_MODIFIER_METHODS
+            self._common_cond_list_set(expr, iter_obj, infer_val)
+            and func.attrname in _SET_MODIFIER_METHODS
         )
 
     def _deleted_iteration_target_cond(
-        self, node: nodes.DelName, iter_obj: nodes.NodeNG
+        self, node: nodes.NodeNG, iter_obj: nodes.NodeNG
     ) -> bool:
         if not (
             isinstance(node, nodes.DelName)
