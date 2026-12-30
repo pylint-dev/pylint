@@ -723,6 +723,8 @@ class LineSet:
         tree: nodes.Module | None = None,
     ) -> None:
         self.name = name
+        # Set by SimilaritiesChecker, and sent back by the workers in parallel mode
+        self.filepath = ""
         self._real_lines = lines
         self._stripped_lines = stripped_lines(
             lines,
@@ -892,6 +894,7 @@ class SimilaritiesChecker(BaseRawFileChecker, Symilar):
             self.append_stream(
                 self.linter.current_name, stream, node.file_encoding, tree=node
             )
+        self.linesets[-1].filepath = self.linter.current_file or ""
 
     def close(self) -> None:
         """Compute and display similarities on closing (i.e. end of parsing)."""
@@ -909,7 +912,18 @@ class SimilaritiesChecker(BaseRawFileChecker, Symilar):
                 for line in lineset.real_lines[start_line:end_line]:
                     msg.append(line.rstrip())
 
-            self.add_message("R0801", args=(_count_files(couples), "\n".join(msg)))
+            # The message is only reported in one of the modules: always take the
+            # first one in alphabetical order, so that the result is deterministic.
+            reported_in = min(
+                (couple[0] for couple in couples),
+                key=lambda lines: (lines.name, lines.filepath),
+            )
+            self.add_message_at_location(
+                "R0801",
+                module=reported_in.name,
+                filepath=reported_in.filepath,
+                args=(_count_files(couples), "\n".join(msg)),
+            )
             duplicated += num * (len(couples) - 1)
         nb_duplicated_lines = int(duplicated)
         percent_duplicated_lines = _percent_duplicated(duplicated, total)

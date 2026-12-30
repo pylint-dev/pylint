@@ -309,11 +309,8 @@ class TestSymilarCodeChecker:
         assert not runner.linter.stats.by_msg
 
     @staticmethod
-    @pytest.mark.xfail(
-        reason="duplicate-code is attributed to the last checked module, see #2368",
-        strict=True,
-    )
-    def test_duplicate_code_module_attribution() -> None:
+    @pytest.mark.parametrize("jobs", [1, 2])
+    def test_duplicate_code_module_attribution(jobs: int) -> None:
         """R0801 should be attributed to a module with duplicates, not the last-checked one.
 
         Regression test for https://github.com/pylint-dev/pylint/issues/2368
@@ -330,6 +327,7 @@ class TestSymilarCodeChecker:
                 "--disable=all",
                 "--enable=duplicate-code",
                 "--min-similarity-lines=4",
+                f"--jobs={jobs}",
             ],
             reporter=reporter,
             exit=False,
@@ -346,6 +344,8 @@ class TestSymilarCodeChecker:
                 f"R0801 attributed to {msg.module!r} which is not in "
                 f"the involved modules {involved}"
             )
+            # The path must be the one of that module.
+            assert msg.abspath == join(path, f"{msg.module.rpartition('.')[2]}.py")
 
     def test_conditional_imports(self) -> None:
         """Tests enabling ignore-imports with conditional imports works correctly."""
