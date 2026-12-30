@@ -1,0 +1,4 @@
+redefined-builtin:16:36:16:40:not_in_dunder_all_but_a_builtin:Redefining built-in 'open':UNDEFINED
+redefined-outer-name:21:4:21:14:in_dunder_all:Redefining name 'rgb_to_yiq' from outer scope (line 3):UNDEFINED
+redefined-outer-name:26:4:26:11:no_dunder_all:Redefining name 'S_ISDIR' from outer scope (line 4):UNDEFINED
+redefined-outer-name:31:4:31:13:also_defined_in_this_module:Redefining name 'ONE_SIXTH' from outer scope (line 35):UNDEFINED

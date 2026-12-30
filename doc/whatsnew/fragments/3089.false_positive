@@ -1,0 +1,4 @@
+Fix a false positive for ``redefined-outer-name`` when the outer name comes from a
+wildcard import of a module that leaves the name out of its ``__all__``.
+
+Closes #3089
