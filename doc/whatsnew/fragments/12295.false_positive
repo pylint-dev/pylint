@@ -1,0 +1,4 @@
+Fix a false positive for ``class-variable-slots-conflict`` when a class lists
+``__dict__`` or ``__weakref__`` in ``__slots__`` and also defines it.
+
+Refs #12295
