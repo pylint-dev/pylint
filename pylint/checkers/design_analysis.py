@@ -14,6 +14,7 @@ from typing import TYPE_CHECKING
 from astroid import bases, nodes, objects
 from astroid.brain.brain_attrs import ATTRS_NAMES
 from astroid.exceptions import AttributeInferenceError
+from astroid.typing import InferenceResult
 
 from pylint.checkers import BaseChecker
 from pylint.checkers.utils import (
@@ -281,7 +282,7 @@ def _count_boolean_expressions(bool_op: nodes.BoolOp) -> int:
     return nb_bool_expr
 
 
-def _is_property_or_descriptor(node: nodes.NodeNG) -> bool:
+def _is_property_or_descriptor(node: InferenceResult) -> bool:
     """Check if ``node`` binds a property or a descriptor."""
     if isinstance(node.parent, (nodes.Assign, nodes.AnnAssign)) and (
         node.parent.value is None
@@ -305,7 +306,7 @@ def _count_methods_in_class(node: nodes.ClassDef, needed: int) -> int:
     """Count the public methods, properties and descriptors, stopping at ``needed``."""
     methods: set[str] = set()
     # The last binding of each other name, in the first class that binds it.
-    attributes: dict[str, nodes.NodeNG] = {}
+    attributes: dict[str, InferenceResult] = {}
     for klass in (node, *node.ancestors()):
         for name, bindings in klass.locals.items():
             if name.startswith("_"):
