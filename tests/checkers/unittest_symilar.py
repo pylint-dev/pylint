@@ -171,6 +171,12 @@ TOTAL lines=35 duplicates=0 percent=0.00
 """.strip()
 
 
+def test_ignore_signatures_includes_decorators() -> None:
+    lines = ["@decorator\n", "async def f():\n", "    return 42\n"]
+    lineset = LineSet("a.py", lines, ignore_signatures=True)
+    assert [line.text for line in lineset.stripped_lines] == ["return 42"]
+
+
 def test_ignore_signatures_class_methods_fail() -> None:
     output = StringIO()
     with redirect_stdout(output), pytest.raises(SystemExit) as ex:
@@ -514,6 +520,12 @@ def test_report_similarities_builds_table() -> None:
     symilar.report_similarities(section, stats, None)
     assert len(section.children) == 1
     assert isinstance(section.children[0], Table)
+
+
+def test_process_module_without_source(linter: PyLinter) -> None:
+    checker = symilar.SimilaritiesChecker(linter)
+    checker.process_module(astroid.nodes.Module(name="no_source"))
+    assert not checker.linesets
 
 
 def test_process_module_warns_when_current_name_is_none(tmp_path: Path) -> None:
