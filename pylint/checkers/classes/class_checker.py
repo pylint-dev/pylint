@@ -1992,6 +1992,10 @@ a metaclass class method.",
                     )
                     continue
 
+            if inferred.value in {"__dict__", "__weakref__"}:
+                # These two only enable the feature, Python allows defining them too.
+                continue
+
             # Check if we have a conflict with a class variable.
             match class_variable := node.locals.get(inferred.value):
                 case [nodes.NodeNG(parent=nodes.AnnAssign(value=None))]:
