@@ -193,9 +193,9 @@ if give_me_none():
 
 
 attr = 'test'  # pylint: disable=invalid-name
-class T:  # pylint: disable=invalid-name, too-few-public-methods, undefined-variable
+class T:  # pylint: disable=invalid-name, too-few-public-methods
     '''Issue #8754, no crash from unexpected assignment between attribute and variable'''
-    T.attr = attr
+    T.attr = attr  # pylint: disable=undefined-variable
 
 
 if outer():

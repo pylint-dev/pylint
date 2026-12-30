@@ -35,7 +35,8 @@ print(DOG.identity["name"])
 
 
 # Regression test for https://github.com/pylint-dev/pylint/issues/9515
-class Parents():  # pylint: disable=missing-class-docstring, missing-function-docstring
+class Parents():
+    # pylint: disable=missing-class-docstring, missing-function-docstring
     name: str
     age: int
     children_name: typing.Optional[list[str]] = None

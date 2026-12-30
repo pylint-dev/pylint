@@ -1,0 +1,4 @@
+Limit a ``pylint: disable`` on a class definition line to that line, even when
+the class has no explicit base classes.
+
+Closes #10199

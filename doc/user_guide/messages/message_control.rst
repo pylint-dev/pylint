@@ -81,7 +81,10 @@ The pragma controls can disable / enable:
             print(self.blip)
 
 
-* If the violation occurs on a block starting line, then it applies only to that line
+* An inline pragma on the opening line of a block applies only to that line.
+  This includes the ``class`` line, even when the class has no explicit bases.
+  To disable a check throughout a class, put the pragma on its own line at
+  the start of the class body.
 
 .. sourcecode:: python
 

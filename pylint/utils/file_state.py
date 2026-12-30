@@ -108,9 +108,11 @@ class FileState:
             original_lineno = lineno
             if first > lineno or last < lineno:
                 continue
-            # Set state for all lines for this block, if the
-            # warning is applied to nodes.
-            if msg.scope == WarningScope.NODE:
+            # A base expression can consume a header pragma during the child
+            # traversal. Give it the same scope when the class handles it.
+            if isinstance(node, nodes.ClassDef) and lineno == first:
+                first_ = last_ = lineno
+            elif msg.scope == WarningScope.NODE:
                 first_, last_ = node.block_range(lineno)
                 # pylint: disable=useless-suppression
                 # For block nodes first_ is their definition line. For example, we
