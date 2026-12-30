@@ -302,12 +302,7 @@ def _is_property_or_descriptor(node: nodes.NodeNG) -> bool:
 
 
 def _count_methods_in_class(node: nodes.ClassDef, needed: int) -> int:
-    """Count the public methods of a class, inherited ones included.
-
-    ``name = property(func)`` and ``name = Descriptor()`` give the class the
-    same interface as a method decorated with ``@property``, so they count too.
-    Counting them stops at ``needed``.
-    """
+    """Count the public methods, properties and descriptors, stopping at ``needed``."""
     methods: set[str] = set()
     # The last binding of each other name, in the first class that binds it.
     attributes: dict[str, nodes.NodeNG] = {}

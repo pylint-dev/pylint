@@ -142,3 +142,8 @@ class MethodsAndData:
 
     def third(self):
         return self
+
+
+class StaticAndClassMethods:
+    first = staticmethod(_getter)
+    second = classmethod(_getter)
