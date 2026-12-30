@@ -2,9 +2,6 @@
 # For details: https://github.com/pylint-dev/pylint/blob/main/LICENSE
 # Copyright (c) https://github.com/pylint-dev/pylint/blob/main/CONTRIBUTORS.txt
 
-# Errors to fix: remove a line once the file is clean for it
-# pyright: reportArgumentType=false
-
 """Base class defining the interface for a printer."""
 
 from __future__ import annotations
@@ -115,16 +112,17 @@ class Printer(ABC):
         arguments: list[nodes.AssignName] = method.args.args[first_arg:]
 
         annotations = dict(zip(arguments, method.args.annotations[first_arg:]))
+        annotation_labels: dict[nodes.AssignName, str] = {}
         for arg in arguments:
             annotation_label = ""
             ann = annotations.get(arg)
             if ann:
                 annotation_label = get_annotation_label(ann)
-            annotations[arg] = annotation_label
+            annotation_labels[arg] = annotation_label
 
         return [
             f"{arg.name}: {ann}" if ann else f"{arg.name}"
-            for arg, ann in annotations.items()
+            for arg, ann in annotation_labels.items()
         ]
 
     def generate(self, outputfile: str) -> None:
