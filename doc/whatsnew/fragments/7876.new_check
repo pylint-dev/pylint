@@ -1,0 +1,4 @@
+Add ``replace-if-with-loop`` (R1740). An ``if`` statement that only checks that an
+iterable is not empty before a ``for`` loop over the same iterable is unnecessary.
+
+Closes #7876
