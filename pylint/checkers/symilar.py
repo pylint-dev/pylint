@@ -2,12 +2,6 @@
 # For details: https://github.com/pylint-dev/pylint/blob/main/LICENSE
 # Copyright (c) https://github.com/pylint-dev/pylint/blob/main/CONTRIBUTORS.txt
 
-# Errors to fix: remove a line once the file is clean for it
-# pyright: reportArgumentType=false
-# pyright: reportAttributeAccessIssue=false
-# pyright: reportOptionalContextManager=false
-# pyright: reportOptionalOperand=false
-
 """A similarities / code duplication command line tool and pylint checker.
 
 The algorithm is based on comparing the hash value of n successive lines of a file.
@@ -615,42 +609,29 @@ def stripped_lines(
         if ignore_imports:
             ignore_lines.update(
                 chain.from_iterable(
-                    range(node.lineno, (node.end_lineno or node.lineno) + 1)
+                    range(node.fromlineno, node.tolineno + 1)
                     for node in tree.nodes_of_class((nodes.Import, nodes.ImportFrom))
                 )
             )
         if ignore_signatures:
 
             def _get_functions(
-                functions: list[nodes.NodeNG], tree: nodes.NodeNG
-            ) -> list[nodes.NodeNG]:
-                """Recursively get all functions including nested in the classes from
-                the.
-
-                tree.
-                """
+                tree: nodes.Module | nodes.ClassDef | nodes.FunctionDef,
+            ) -> Generator[nodes.FunctionDef]:
+                """Yield functions, including methods and nested functions."""
                 for node in tree.body:
-                    if isinstance(node, (nodes.FunctionDef, nodes.AsyncFunctionDef)):
-                        functions.append(node)
+                    if isinstance(node, nodes.FunctionDef):
+                        yield node
+                    if isinstance(node, (nodes.ClassDef, nodes.FunctionDef)):
+                        yield from _get_functions(node)
 
-                    if isinstance(
-                        node,
-                        (nodes.ClassDef, nodes.FunctionDef, nodes.AsyncFunctionDef),
-                    ):
-                        _get_functions(functions, node)
-
-                return functions
-
-            functions = _get_functions([], tree)
-            ignore_lines.update(
-                chain.from_iterable(
-                    range(
-                        func.lineno,
-                        func.body[0].lineno if func.body else func.tolineno + 1,
-                    )
-                    for func in functions
+            for func in _get_functions(tree):
+                # FunctionDef.fromlineno excludes decorators from the signature.
+                start = (
+                    func.decorators.fromlineno if func.decorators else func.fromlineno
                 )
-            )
+                stop = func.body[0].fromlineno if func.body else func.tolineno + 1
+                ignore_lines.update(range(start, stop))
 
     comment_starts = _comment_starts(lines) if ignore_comments else None
     strippedlines = []
@@ -888,7 +869,10 @@ class SimilaritiesChecker(BaseRawFileChecker, Symilar):
                 DeprecationWarning,
                 stacklevel=2,
             )
-        with node.stream() as stream:
+        stream = node.stream()
+        if stream is None:
+            return
+        with stream:
             self.append_stream(
                 self.linter.current_name, stream, node.file_encoding, tree=node
             )
