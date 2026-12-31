@@ -86,3 +86,13 @@ def type_of_literals_positives(a):
     type(a) != type({})  # [unidiomatic-typecheck]
     type(a) == type("")  # [unidiomatic-typecheck]
     type(a) != type("")  # [unidiomatic-typecheck]
+
+
+def qualified_type_on_left(value):
+    import builtins  # pylint: disable=import-outside-toplevel
+
+    builtins.int is type(value)  # [unidiomatic-typecheck]
+    builtins.int is not type(value)  # [unidiomatic-typecheck]
+    builtins.int == type(value)  # [unidiomatic-typecheck]
+    builtins.int != type(value)  # [unidiomatic-typecheck]
+    builtins.int == abs(value)

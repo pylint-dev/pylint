@@ -1,0 +1,4 @@
+Fix a false negative for ``unidiomatic-typecheck`` when a qualified name appears
+on the left of a comparison, such as ``builtins.int == type(value)``.
+
+Closes #12317
