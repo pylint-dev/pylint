@@ -663,29 +663,32 @@ class ImportsChecker(DeprecatedMixin, BaseChecker):
             | nodes.Comprehension
             | nodes.IfExp
             | nodes.Assign
+            | nodes.AnnAssign
             | nodes.AssignAttr
         ),
     ) -> None:
         # Track non-import nodes at module level
         if not isinstance(node.parent, nodes.Module):
             return
-        if isinstance(node, nodes.Assign):
+        if isinstance(node, nodes.AnnAssign) and node.value is None:
+            return
+        if isinstance(node, (nodes.Assign, nodes.AnnAssign)):
+            targets = node.targets if isinstance(node, nodes.Assign) else [node.target]
             # Add compatibility for module level dunder names
             # https://www.python.org/dev/peps/pep-0008/#module-level-dunder-names
             valid_targets = [
                 isinstance(target, nodes.AssignName)
                 and target.name.startswith("__")
                 and target.name.endswith("__")
-                for target in node.targets
+                for target in targets
             ]
             if all(valid_targets):
                 return
 
         self._non_import_nodes.append(node)
 
-    visit_assignattr = visit_assign = visit_ifexp = visit_comprehension = visit_expr = (
-        compute_first_non_import_node
-    )
+    visit_annassign = visit_assign = visit_assignattr = compute_first_non_import_node
+    visit_ifexp = visit_comprehension = visit_expr = compute_first_non_import_node
 
     def visit_functiondef(
         self,

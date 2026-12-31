@@ -1,0 +1,4 @@
+Fix a false negative for ``wrong-import-position`` after module-level annotated
+assignments with a value.
+
+Closes #12313
