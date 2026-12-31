@@ -185,6 +185,28 @@ def github_issue_4215():
     if len(undefined_var2[0]):  # [undefined-variable]
         pass
 
+def github_issue_12324(seq, other):
+    items = [1, 2]
+    match seq:
+        case 1 if len(items):  # [use-implicit-booleaness-not-len]
+            pass
+        case 2 if other and len(items):  # [use-implicit-booleaness-not-len]
+            pass
+        case 3 if len(items) > 1:  # Should be fine
+            pass
+        case 4 if other(len(items)):  # Should be fine
+            pass
+        case 5:
+            other = len(items)  # Should be fine
+
+    _ = [x for x in seq if len(items) if x > 0]  # [use-implicit-booleaness-not-len]
+    _ = [x for x in seq if len(items) and x > 0]  # [use-implicit-booleaness-not-len]
+    _ = [x for x in seq if x > 0 if x or len(items)]  # [use-implicit-booleaness-not-len]
+    _ = [x for x in seq if x < len(items)]  # Should be fine
+    _ = [x for x in seq if x and len(items) > 1]  # Should be fine
+    _ = [x + 1 for x in other or len(items)]  # Should be fine
+    _ = [x and len(items) for x in seq]  # Should be fine
+
 # pylint: disable=len-as-condition
 
 if len('TEST'):

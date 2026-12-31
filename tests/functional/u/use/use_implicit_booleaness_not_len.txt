@@ -23,3 +23,8 @@ use-implicit-booleaness-not-len:130:11:130:43:github_issue_1879:Do not use `len(
 use-implicit-booleaness-not-len:171:11:171:42:github_issue_1879:Do not use `len(SEQUENCE)` without comparison to determine if a sequence is empty:INFERENCE
 undefined-variable:183:11:183:24:github_issue_4215:Undefined variable 'undefined_var':UNDEFINED
 undefined-variable:185:11:185:25:github_issue_4215:Undefined variable 'undefined_var2':UNDEFINED
+use-implicit-booleaness-not-len:191:18:191:28:github_issue_12324:Do not use `len(SEQUENCE)` without comparison to determine if a sequence is empty:INFERENCE
+use-implicit-booleaness-not-len:193:28:193:38:github_issue_12324:Do not use `len(SEQUENCE)` without comparison to determine if a sequence is empty:INFERENCE
+use-implicit-booleaness-not-len:202:27:202:37:github_issue_12324:Do not use `len(SEQUENCE)` without comparison to determine if a sequence is empty:INFERENCE
+use-implicit-booleaness-not-len:203:27:203:37:github_issue_12324:Do not use `len(SEQUENCE)` without comparison to determine if a sequence is empty:INFERENCE
+use-implicit-booleaness-not-len:204:41:204:51:github_issue_12324:Do not use `len(SEQUENCE)` without comparison to determine if a sequence is empty:INFERENCE

@@ -20,3 +20,6 @@ assert x != False  # [singleton-comparison]
 if x == True:  # [singleton-comparison]
     pass
 z = bool(x == True)  # [singleton-comparison]
+match x:
+    case 42 if x == True:  # [singleton-comparison]
+        pass
