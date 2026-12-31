@@ -1,0 +1,4 @@
+Fix a false positive for ``used-before-assignment`` when the bound of a :pep:`695` type
+parameter refers to a class that is defined later.
+
+Closes #11115
