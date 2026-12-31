@@ -1192,12 +1192,13 @@ class ImportsChecker(DeprecatedMixin, BaseChecker):
             if mod == k or mod.startswith(f"{k}.")
         ]
 
-        # if we have matches, add message
+        # if we have matches, add message for the most specific one
         if matches:
+            longest_match = max(matches, key=len)
             self.add_message(
                 "preferred-module",
                 node=node,
-                args=(self.preferred_modules[matches[0]], matches[0]),
+                args=(self.preferred_modules[longest_match], longest_match),
             )
 
     def _check_import_as_rename(self, node: ImportNode) -> None:

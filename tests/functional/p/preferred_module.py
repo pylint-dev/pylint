@@ -13,3 +13,8 @@ from os.path import join  # [preferred-module]
 import reprlib
 import requests
 import ree
+from json import loads  # [preferred-module]
+from json import decoder  # [preferred-module]
+from json import dumps, decoder as json_decoder  # [preferred-module]
+from json.decoder import JSONDecoder  # [preferred-module]
+import json.encoder  # [preferred-module]

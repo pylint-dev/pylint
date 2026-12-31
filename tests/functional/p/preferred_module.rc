@@ -1,2 +1,2 @@
 [IMPORTS]
-preferred-modules=json:ujson,re:regex,os.path:pathlib
+preferred-modules=json:ujson,json.decoder:orjson,re:regex,os.path:pathlib
