@@ -63,11 +63,9 @@ def try_except_finally_nested_try_finally_in_try():
 
 
 def try_except_finally_nested_in_finally():
-    """Until Pylint comes to a consensus on requiring all except handlers to
-    define a name, raise, or return (https://github.com/pylint-dev/pylint/issues/5524),
-    Pylint assumes statements in try blocks succeed when accessed *after*
-    except or finally blocks and fail when accessed *in* except or finally
-    blocks.)
+    """Access after an inner try/except/finally emits
+    possibly-used-before-assignment when the except handler does not define
+    the name, raise, or return.
     """
     try:
         outer_times = 1
@@ -78,7 +76,7 @@ def try_except_finally_nested_in_finally():
             pass
         finally:
             print(outer_times)  # [used-before-assignment]
-        print(inner_times)  # see docstring: might emit in a future version
+        print(inner_times)  # [possibly-used-before-assignment]
 
 
 def try_except_finally_nested_in_finally_2():
