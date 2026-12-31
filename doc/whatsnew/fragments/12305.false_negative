@@ -1,0 +1,4 @@
+Fix a false negative for ``unnecessary-lambda-assignment`` when a lambda is
+assigned to an annotated name at module or function scope.
+
+Closes #12305

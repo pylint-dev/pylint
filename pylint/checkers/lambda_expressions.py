@@ -81,6 +81,19 @@ class LambdaExpressionChecker(BaseChecker):
                             confidence=HIGH,
                         )
 
+    def visit_annassign(self, node: nodes.AnnAssign) -> None:
+        """A class field can use a lambda as a default, e.g. in a dataclass."""
+        if (
+            isinstance(node.target, nodes.AssignName)
+            and isinstance(node.value, nodes.Lambda)
+            and not isinstance(node.frame(), nodes.ClassDef)
+        ):
+            self.add_message(
+                "unnecessary-lambda-assignment",
+                node=node.value,
+                confidence=HIGH,
+            )
+
     def visit_namedexpr(self, node: nodes.NamedExpr) -> None:
         match node:
             case nodes.NamedExpr(
