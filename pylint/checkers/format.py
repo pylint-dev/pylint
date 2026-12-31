@@ -449,6 +449,10 @@ class FormatChecker(BaseTokenChecker, BaseRawFileChecker):
                 else:
                     self.new_line(TokenWrapper(tokens), idx - 1, idx)
 
+            # Only real newline tokens end a line outside a string literal.
+            if tok_type in (tokenize.NEWLINE, tokenize.NL) and string:
+                self.check_trailing_whitespace_ending(line, line_num)
+
             match tok_type:
                 case tokenize.NEWLINE:
                     # a program statement, or ENDMARKER, will eventually follow,
@@ -716,7 +720,6 @@ class FormatChecker(BaseTokenChecker, BaseRawFileChecker):
 
         Check if lines have:
         - a final newline
-        - no trailing white-space
         - less than a maximum number of characters
         """
         # we're first going to do a rough check whether any lines in this set
@@ -734,12 +737,6 @@ class FormatChecker(BaseTokenChecker, BaseRawFileChecker):
         for offset, line in enumerate(split_lines):
             if not line.endswith("\n"):
                 self.add_message("missing-final-newline", line=lineno + offset)
-                continue
-            # We don't test for trailing whitespaces in strings
-            # See https://github.com/pylint-dev/pylint/issues/6936
-            # and https://github.com/pylint-dev/pylint/issues/3822
-            if tokens.type(line_start) != tokenize.STRING:
-                self.check_trailing_whitespace_ending(line, lineno + offset)
 
         # This check is purposefully simple and doesn't rstrip since this is running
         # on every line you're checking it's advantageous to avoid doing a lot of work

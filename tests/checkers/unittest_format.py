@@ -14,6 +14,7 @@ import astroid
 from pylint import lint, reporters
 from pylint.checkers.base.basic_checker import BasicChecker
 from pylint.checkers.format import FormatChecker
+from pylint.interfaces import HIGH
 from pylint.testutils import CheckerTestCase, MessageTest, _tokenize_str
 
 
@@ -138,6 +139,28 @@ print('Hello world!')
 
 class TestCheckSpace(CheckerTestCase):
     CHECKER_CLASS = FormatChecker
+
+    def test_trailing_whitespace_after_one_line_docstring(self) -> None:
+        code = (
+            '"""Doc""" \n'
+            "class C:\n"
+            '    """Doc"""\t\n'
+            "    def method(self):\n"
+            '        """Doc""" \n'
+        )
+        with self.assertAddsMessages(
+            MessageTest("trailing-whitespace", line=1, col_offset=9, confidence=HIGH),
+            MessageTest("trailing-whitespace", line=3, col_offset=13, confidence=HIGH),
+            MessageTest("trailing-whitespace", line=5, col_offset=17, confidence=HIGH),
+        ):
+            self.checker.process_tokens(_tokenize_str(code))
+
+    def test_trailing_whitespace_inside_adjacent_multiline_string(self) -> None:
+        code = '"first" """second \nline""" \n'
+        with self.assertAddsMessages(
+            MessageTest("trailing-whitespace", line=2, col_offset=7, confidence=HIGH)
+        ):
+            self.checker.process_tokens(_tokenize_str(code))
 
     def test_encoding_token(self) -> None:
         """Make sure the encoding token doesn't change the checker's behavior.
