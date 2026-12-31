@@ -480,6 +480,44 @@ def _has_mangled_attribute(owner: astroid.Instance | nodes.ClassDef, name: str) 
     return False
 
 
+def _mangle_private_name(name: str, klass: nodes.ClassDef | None) -> str:
+    """Return the private name as Python spells it in the body of the class."""
+    class_name = klass.name.lstrip("_") if klass else ""
+    return f"_{class_name}{name}" if class_name else name
+
+
+def _is_unreachable_private_name(
+    node: nodes.Attribute | nodes.AssignAttr | nodes.DelAttr,
+    owner: InferenceResult,
+    definitions: list[InferenceResult],
+) -> bool:
+    """Check if mangling makes the definitions unreachable from the accessing node.
+
+    Astroid stores private names as they are written in the source, but Python
+    mangles them with the name of the class whose body contains them.
+    """
+    name = node.attrname
+    if not name.startswith("__") or name.endswith("__"):
+        return False
+    if not isinstance(owner, (astroid.Instance, nodes.ClassDef)):
+        return False
+    cls = owner._proxied if isinstance(owner, astroid.Instance) else owner
+    accessing_class = utils.node_frame_class(node)
+    if accessing_class is cls:
+        return False
+    accessed_name = _mangle_private_name(name, accessing_class)
+    classes = {cls, *cls.ancestors()}
+    for definition in definitions:
+        defining_class = utils.node_frame_class(definition.parent)
+        # Only trust definitions written in the owner or its ancestors.
+        if (
+            defining_class not in classes
+            or _mangle_private_name(name, defining_class) == accessed_name
+        ):
+            return False
+    return True
+
+
 def _emit_no_member(
     node: nodes.Attribute | nodes.AssignAttr | nodes.DelAttr,
     owner: InferenceResult,
@@ -1256,6 +1294,8 @@ accessed. Python regular expressions are accepted.",
 
             try:
                 attr_nodes = owner.getattr(node.attrname)
+                if _is_unreachable_private_name(node, owner, attr_nodes):
+                    raise astroid.NotFoundError
             except (AttributeError, astroid.DuplicateBasesError):
                 continue
             except astroid.InferenceError:

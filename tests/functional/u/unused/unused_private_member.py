@@ -42,7 +42,7 @@ class HasUnusedInClass():
     def __my_print(self, string):
         print(self.__another_secret + string)
         another_obj = AnotherClass()
-        another_obj.__test()  # this class's test should still be unused
+        another_obj.__test()  # [no-member] # this class's test should still be unused
 
     def hey(self):  # Will not trigger as it does not begin with __
         self.__my_print("!")

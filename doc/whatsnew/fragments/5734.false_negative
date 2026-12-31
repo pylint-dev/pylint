@@ -1,0 +1,4 @@
+Fix a false negative for ``no-member`` when a private attribute is accessed without its mangled
+name from outside of the class that defines it.
+
+Closes #5734
