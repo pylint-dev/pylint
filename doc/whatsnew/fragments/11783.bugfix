@@ -1,0 +1,4 @@
+``too-many-statements`` no longer counts the function definition itself as a statement, so a
+function with exactly ``max-statements`` statements is accepted.
+
+Closes #11783
