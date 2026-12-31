@@ -404,9 +404,9 @@ class ComparisonChecker(_BasicChecker):
             left = node.left
             if _is_one_arg_pos_call(left):
                 self._check_type_x_is_y(node=node, left=left, right=right)
-            elif isinstance(left, (nodes.Name, nodes.Attribute)) and _is_one_arg_pos_call(
-                right
-            ):
+            elif isinstance(
+                left, (nodes.Name, nodes.Attribute)
+            ) and _is_one_arg_pos_call(right):
                 # transforming Y == type(x) case to type(x) == Y
                 self._check_type_x_is_y(node=node, left=right, right=left)
 
