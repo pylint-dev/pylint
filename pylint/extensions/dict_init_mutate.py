@@ -2,9 +2,6 @@
 # For details: https://github.com/pylint-dev/pylint/blob/main/LICENSE
 # Copyright (c) https://github.com/pylint-dev/pylint/blob/main/CONTRIBUTORS.txt
 
-# Errors to fix: remove a line once the file is clean for it
-# pyright: reportArgumentType=false
-
 """Check for use of dictionary mutation after initialization."""
 
 from __future__ import annotations
@@ -73,16 +70,15 @@ class DictInitMutateChecker(BaseChecker):
             case _:
                 return
 
-        match node.next_sibling():
+        next_sibling = node.next_sibling()
+        match next_sibling:
             case nodes.Assign(
                 targets=[nodes.Subscript(value=nodes.Name(name=name), slice=key_node)],
                 value=val_node,
             ) if name == dict_name and not _references_name(
                 dict_name, key_node, val_node
             ):
-                suggestion = self._build_suggestion(
-                    dict_name, dict_node, node.next_sibling()
-                )
+                suggestion = self._build_suggestion(dict_name, dict_node, next_sibling)
                 self.add_message(
                     "dict-init-mutate",
                     node=node,
