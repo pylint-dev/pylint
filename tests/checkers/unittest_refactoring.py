@@ -7,8 +7,12 @@ import os
 from io import StringIO
 from pathlib import Path
 
+import astroid
 import pytest
 
+from pylint.checkers.refactoring.implicit_booleaness_checker import (
+    ImplicitBooleanessChecker,
+)
 from pylint.reporters.text import TextReporter
 from pylint.testutils._run import _Run as Run
 
@@ -72,3 +76,16 @@ def test_long_comparison_chain_does_not_crash(tmp_path: Path) -> None:
             reporter=TextReporter(output),
         )
     assert "Fatal error" not in output.getvalue()
+
+
+def test_instance_has_bool_without_attribute_lookup() -> None:
+    """A bare name has no astroid attribute lookup of its own."""
+    node = astroid.extract_node("value")
+    assert not isinstance(node, list)
+    assert not ImplicitBooleanessChecker.instance_has_bool(node)
+
+
+def test_instance_has_bool_on_function() -> None:
+    """Preserve lookup of attributes assigned to function objects."""
+    node = astroid.parse("def f(): pass\nf.__bool__ = lambda: True").body[0]
+    assert ImplicitBooleanessChecker.instance_has_bool(node)
