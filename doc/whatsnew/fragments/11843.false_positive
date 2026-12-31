@@ -1,0 +1,4 @@
+Fix a false positive for ``missing-type-doc`` when a function has a positional-only parameter
+without an annotation before an annotated parameter.
+
+Closes #11843
