@@ -1,1 +1,2 @@
 missing-class-docstring:5:0:5:11:Klass:Missing class docstring:HIGH
+missing-class-docstring:9:0:9:29:StartsWithStrMethodCall:Missing class docstring:HIGH

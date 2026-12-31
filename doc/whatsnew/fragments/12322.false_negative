@@ -1,0 +1,5 @@
+Fix a false negative for ``missing-module-docstring``, ``missing-class-docstring`` and
+``missing-function-docstring`` when the body starts with a call to a string method other
+than ``str.format``, such as ``OPTIONS.index(option)``.
+
+Closes #12322
