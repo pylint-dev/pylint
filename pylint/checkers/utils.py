@@ -28,7 +28,7 @@ from collections import defaultdict
 from collections.abc import Callable, Iterable, Iterator
 from functools import lru_cache, partial
 from re import Match
-from typing import TYPE_CHECKING, TypeVar
+from typing import TYPE_CHECKING, TypeGuard, TypeVar
 
 import astroid
 import astroid.exceptions
@@ -2414,7 +2414,7 @@ def is_module_ignored(
     return False
 
 
-def is_singleton_const(node: nodes.NodeNG) -> bool:
+def is_singleton_const(node: nodes.NodeNG) -> TypeGuard[nodes.Const]:
     return isinstance(node, nodes.Const) and any(
         node.value is value for value in SINGLETON_VALUES
     )

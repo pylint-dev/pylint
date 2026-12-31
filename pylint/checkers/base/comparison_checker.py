@@ -2,12 +2,10 @@
 # For details: https://github.com/pylint-dev/pylint/blob/main/LICENSE
 # Copyright (c) https://github.com/pylint-dev/pylint/blob/main/CONTRIBUTORS.txt
 
-# Errors to fix: remove a line once the file is clean for it
-# pyright: reportAttributeAccessIssue=false
-
 """Comparison checker from the basic checker."""
 
 import math
+from typing import TypeGuard
 
 import astroid
 from astroid import nodes
@@ -22,7 +20,7 @@ TYPECHECK_COMPARISON_OPERATORS = frozenset(("is", "is not", "==", "!="))
 TYPE_QNAME = "builtins.type"
 
 
-def _is_one_arg_pos_call(call: nodes.NodeNG) -> bool:
+def _is_one_arg_pos_call(call: nodes.NodeNG) -> TypeGuard[nodes.Call]:
     """Is this a call with exactly 1 positional argument ?"""
     return isinstance(call, nodes.Call) and len(call.args) == 1 and not call.keywords
 
@@ -411,7 +409,7 @@ class ComparisonChecker(_BasicChecker):
                 self._check_type_x_is_y(node=node, left=right, right=left)
 
     def _check_type_x_is_y(
-        self, node: nodes.Compare, left: nodes.NodeNG, right: nodes.NodeNG
+        self, node: nodes.Compare, left: nodes.Call, right: nodes.NodeNG
     ) -> None:
         """Check for expressions like type(x) == Y."""
         left_func = utils.safe_infer(left.func)
