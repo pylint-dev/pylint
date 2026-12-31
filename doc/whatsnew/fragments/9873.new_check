@@ -1,0 +1,3 @@
+Add ``implicit-reimport`` (W0417), emitted when ``import package`` is redundant because an unaliased ``import package.submodule`` in the same block already binds ``package``.
+
+Closes #9873
