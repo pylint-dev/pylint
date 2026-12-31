@@ -80,12 +80,11 @@ class NoSelfUseChecker(BaseChecker):
         """
         if node.is_method():
             first = self._first_attrs.pop()
-            if first is None:
+            if first is None or not self._meth_could_be_func:
                 self._meth_could_be_func = self._meth_could_be_func_stack.pop()
                 return
             if (
-                self._meth_could_be_func
-                and node.type == "method"
+                node.type == "method"
                 and node.name not in PYMETHODS
                 and not node.is_abstract()
                 and (class_node := nodes.get_wrapping_class(node)) is not None
