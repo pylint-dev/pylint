@@ -1,0 +1,4 @@
+Fix a false positive for ``reimported`` when a relative import, as in
+``from . import json as my_json``, has the same name as an earlier absolute import.
+
+Closes #11353

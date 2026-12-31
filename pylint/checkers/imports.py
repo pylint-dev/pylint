@@ -96,11 +96,7 @@ def _get_first_import(
     alias: str | None,
 ) -> tuple[nodes.Import | nodes.ImportFrom | None, str | None]:
     """Return the node where [base.]<name> is imported or None if not found."""
-    if level:
-        prefix = "." * level
-        fullname = f"{prefix}{base + '.' if base else ''}{name}"
-    else:
-        fullname = f"{base}.{name}" if base else name
+    fullname = f"{base}.{name}" if base else name
 
     first = None
     found = False
@@ -112,7 +108,8 @@ def _get_first_import(
         if first.scope() is node.scope() and first.fromlineno > node.fromlineno:
             continue
         if isinstance(first, nodes.Import):
-            if any(fullname == iname[0] for iname in first.names):
+            # ``import x`` is absolute, so it never repeats a relative import
+            if not level and any(fullname == iname[0] for iname in first.names):
                 found = True
                 break
             for imported_name, imported_alias in first.names:
