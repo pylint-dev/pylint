@@ -1,0 +1,4 @@
+Fix a false positive for ``bad-string-format-type`` when a ``%-format`` takes its width or
+precision from an argument, as in ``"%-*s" % (5, "a")``.
+
+Closes #11713
