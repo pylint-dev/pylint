@@ -64,6 +64,7 @@ class Bar(Foo):
 """
 
 
+@pytest.mark.usefixtures("_clear_astroid_cache")
 @pytest.mark.parametrize(
     ("suffix", "expected"),
     [(".pyi", []), (".py", ["super-init-not-called"])],

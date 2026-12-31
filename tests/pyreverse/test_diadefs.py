@@ -206,9 +206,11 @@ class TestDefaultDiadefGenerator:
         """
         # XXX should be catching pyreverse environment problem but doesn't
         # pyreverse doesn't extract the relations but this test ok
-        project = get_project("data")
-        handler = DiadefsHandler(default_config, default_args)
-        diadefs = handler.get_diadefs(project, Linker(project, tag=True))
+        # The path is relative to the tests directory, like the one of PROJECT.
+        with _test_cwd(TESTS):
+            project = get_project("data")
+            handler = DiadefsHandler(default_config, default_args)
+            diadefs = handler.get_diadefs(project, Linker(project, tag=True))
         cd = diadefs[1]
         relations = _process_relations(cd.relationships)
         assert relations == self._should_rels
@@ -564,7 +566,9 @@ def test_regression_dataclasses_inference(
     HANDLER: DiadefsHandler, get_project: GetProjectCallable
 ) -> None:
     project_path = Path("regrtest_data") / "dataclasses_pyreverse"
-    path = get_project(str(project_path))
+    # The path is relative to the tests directory, like the one of PROJECT.
+    with _test_cwd(TESTS):
+        path = get_project(str(project_path))
 
     cdg = ClassDiadefGenerator(Linker(path), HANDLER)
     special = "regrtest_data.dataclasses_pyreverse.InventoryItem"

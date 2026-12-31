@@ -83,15 +83,14 @@ class NoSelfUseChecker(BaseChecker):
             if first is None:
                 self._meth_could_be_func = self._meth_could_be_func_stack.pop()
                 return
-            class_node = nodes.get_wrapping_class(node)
             if (
                 self._meth_could_be_func
-                and class_node is not None
                 and node.type == "method"
                 and node.name not in PYMETHODS
+                and not node.is_abstract()
+                and (class_node := nodes.get_wrapping_class(node)) is not None
                 and not (
-                    node.is_abstract()
-                    or overrides_a_method(class_node, node.name)
+                    overrides_a_method(class_node, node.name)
                     or decorated_with_property(node)
                     or _has_bare_super_call(node)
                     or is_protocol_class(class_node)

@@ -9,12 +9,14 @@ import re
 import warnings
 from io import StringIO
 from os.path import abspath, dirname, join
+from pathlib import Path
 from typing import TextIO
 
 import pytest
 
 from pylint.reporters.text import TextReporter
 from pylint.testutils._run import _Run as Run
+from pylint.testutils.reporter_for_tests import GenericTestReporter
 from pylint.testutils.utils import _patch_streams
 
 HERE = abspath(dirname(__file__))
@@ -113,6 +115,30 @@ class TestSymilarCodeChecker:
                 "--jobs=2",
             ],
             expected_output=expected_output,
+        )
+
+    @pytest.mark.parametrize("order", [("one", "two"), ("two", "one")])
+    def test_duplicate_code_does_not_depend_on_file_order(
+        self, tmp_path: Path, order: tuple[str, str]
+    ) -> None:
+        """A chunk repeated in one file must not hide a longer repeat."""
+        chunk = "beta = call(2\n)\ndelta = call(4)\nomega = call(5)\n"
+        (tmp_path / "one.py").write_text(
+            f"{chunk}first = 1\nsecond = 2\nalpha = call(1)\n{chunk}last = 9\nend = 10\n",
+            encoding="utf-8",
+        )
+        (tmp_path / "two.py").write_text(
+            f"other = 0\nalpha = call(1)\n{chunk}last = 9\nstop = 11\n",
+            encoding="utf-8",
+        )
+        self._test_output(
+            [
+                *(str(tmp_path / f"{name}.py") for name in order),
+                "--disable=all",
+                "--enable=duplicate-code",
+                "--min-similarity-lines=4",
+            ],
+            expected_output="alpha = call(1)",
         )
 
     def test_duplicate_code_raw_strings_disable_file(self) -> None:
@@ -281,6 +307,45 @@ class TestSymilarCodeChecker:
             exit=False,
         )
         assert not runner.linter.stats.by_msg
+
+    @staticmethod
+    @pytest.mark.xfail(
+        reason="duplicate-code is attributed to the last checked module, see #2368",
+        strict=True,
+    )
+    def test_duplicate_code_module_attribution() -> None:
+        """R0801 should be attributed to a module with duplicates, not the last-checked one.
+
+        Regression test for https://github.com/pylint-dev/pylint/issues/2368
+        """
+        path = join(DATA, "2368")
+        reporter = GenericTestReporter()
+        # Pass files explicitly with the unrelated module last, so that current_name
+        # points to a file without duplication when close() fires.
+        Run(
+            [
+                join(path, "databaselib.py"),
+                join(path, "projectlib.py"),
+                join(path, "xmlgen.py"),
+                "--disable=all",
+                "--enable=duplicate-code",
+                "--min-similarity-lines=4",
+            ],
+            reporter=reporter,
+            exit=False,
+        )
+        messages = reporter.messages
+        assert messages, "Expected at least one R0801 message"
+        for msg in messages:
+            assert msg.symbol == "duplicate-code"
+            # The message text contains "=={module_name}:[start:end]" for each
+            # involved module. The message's own .module must be one of them,
+            # but not the unrelated module.
+            involved = re.findall(r"==(\S+?):\[", msg.msg)
+            assert msg.module in involved, (
+                f"R0801 attributed to {msg.module!r} which is not in "
+                f"the involved modules {involved}"
+            )
 
     def test_conditional_imports(self) -> None:
         """Tests enabling ignore-imports with conditional imports works correctly."""

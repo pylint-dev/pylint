@@ -71,7 +71,6 @@ dev = [
 test = [
   "coverage[toml]~=7.10",
   "pytest-cov>=6.2,<8",
-  "pytest-xdist~=3.8",
   "six",
   "tox>=4.22",
   { include-group = "test-min" },
@@ -114,6 +113,7 @@ test-min = [
   "pytest-codspeed>=5.0.4,<6",
   "pytest-remaster~=0.3.0",
   "pytest-timeout~=2.4",
+  "pytest-xdist~=3.8",
   "requests",
   "setuptools; python_version>='3.12'",
   "towncrier>=24.8,<27",
