@@ -83,10 +83,10 @@ class NoSelfUseChecker(BaseChecker):
             if first is None:
                 self._meth_could_be_func = self._meth_could_be_func_stack.pop()
                 return
-            class_node = node.parent.frame()
-            assert isinstance(class_node, nodes.ClassDef)  # Checked by is_method().
+            class_node = nodes.get_wrapping_class(node)
             if (
                 self._meth_could_be_func
+                and class_node is not None
                 and node.type == "method"
                 and node.name not in PYMETHODS
                 and not (
