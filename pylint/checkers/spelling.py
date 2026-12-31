@@ -2,6 +2,10 @@
 # For details: https://github.com/pylint-dev/pylint/blob/main/LICENSE
 # Copyright (c) https://github.com/pylint-dev/pylint/blob/main/CONTRIBUTORS.txt
 
+# Errors to fix: remove a line once the file is clean for it
+# pyright: reportCallIssue=false
+# pyright: reportOptionalOperand=false
+
 """Checker for spelling errors in comments and docstrings."""
 
 from __future__ import annotations
@@ -17,10 +21,8 @@ from pylint.checkers import BaseTokenChecker
 from pylint.checkers.utils import only_required_for_messages
 
 if TYPE_CHECKING:
-    from pylint.lint import PyLinter
-
-try:
     import enchant
+    import enchant.errors
     from enchant.tokenize import (
         Chunker,
         EmailFilter,
@@ -30,33 +32,45 @@ try:
         get_tokenizer,
     )
 
+    from pylint.lint import PyLinter
+
     PYENCHANT_AVAILABLE = True
-except ImportError:  # pragma: no cover
-    enchant = None
-    PYENCHANT_AVAILABLE = False
+else:
+    try:
+        import enchant
+        from enchant.tokenize import (
+            Chunker,
+            EmailFilter,
+            Filter,
+            URLFilter,
+            WikiWordFilter,
+            get_tokenizer,
+        )
 
-    class EmailFilter:  # type: ignore[no-redef]
-        ...
+        PYENCHANT_AVAILABLE = True
+    except ImportError:  # pragma: no cover
+        enchant = None
+        PYENCHANT_AVAILABLE = False
 
-    class URLFilter:  # type: ignore[no-redef]
-        ...
+        class EmailFilter: ...
 
-    class WikiWordFilter:  # type: ignore[no-redef]
-        ...
+        class URLFilter: ...
 
-    class Filter:  # type: ignore[no-redef]
-        def _skip(self, word: str) -> bool:
-            raise NotImplementedError
+        class WikiWordFilter: ...
 
-    class Chunker:  # type: ignore[no-redef]
-        pass
+        class Filter:
+            def _skip(self, word: str) -> bool:
+                raise NotImplementedError
 
-    def get_tokenizer(
-        tag: str | None = None,  # pylint: disable=unused-argument
-        chunkers: list[Chunker] | None = None,  # pylint: disable=unused-argument
-        filters: list[Filter] | None = None,  # pylint: disable=unused-argument
-    ) -> Filter:
-        return Filter()
+        class Chunker:
+            pass
+
+        def get_tokenizer(  # pylint: disable=unused-argument
+            tag: str | None = None,
+            chunkers: list[type[Chunker]] | None = None,
+            filters: list[type[Filter]] | None = None,
+        ) -> Filter:
+            return Filter()
 
 
 def _get_enchant_dicts() -> list[tuple[Any, enchant.ProviderDesc]]:
@@ -185,6 +199,35 @@ class ForwardSlashChunker(Chunker):  # type: ignore[misc]
         raise StopIteration()
 
 
+# Words matching any of these filters are not spell checked.
+_WORD_FILTERS: tuple[type[Filter], ...] = (
+    EmailFilter,
+    URLFilter,
+    WikiWordFilter,
+    WordsWithDigitsFilter,
+    WordsWithUnderscores,
+    CamelCasedWord,
+    SphinxDirectives,
+)
+
+
+class _AnyWordFilter(Filter):  # type: ignore[misc]
+    """Skip a word if any of ``_WORD_FILTERS`` would skip it.
+
+    Each ``Filter`` given to ``get_tokenizer`` wraps the tokenizer in another
+    layer that runs for every word. The filters above only skip words and never
+    split them, so a single layer that asks each of them gives the same words
+    at a fraction of the cost.
+    """
+
+    def __init__(self, tokenizer: Any) -> None:
+        super().__init__(tokenizer)
+        self._skips = tuple(filter_(tokenizer)._skip for filter_ in _WORD_FILTERS)
+
+    def _skip(self, word: str) -> bool:
+        return any(skip(word) for skip in self._skips)
+
+
 CODE_FLANKED_IN_BACKTICK_REGEX = re.compile(r"(\s|^)(`{1,2})([^`]+)(\2)([^`]|$)")
 
 
@@ -209,14 +252,12 @@ class SpellingChecker(BaseTokenChecker):
     name = "spelling"
     msgs = {
         "C0401": (
-            "Wrong spelling of a word '%s' in a comment:\n%s\n"
-            "%s\nDid you mean: '%s'?",
+            "Wrong spelling of a word '%s' in a comment:\n%s\n%s%s",
             "wrong-spelling-in-comment",
             "Used when a word in comment is not spelled correctly.",
         ),
         "C0402": (
-            "Wrong spelling of a word '%s' in a docstring:\n%s\n"
-            "%s\nDid you mean: '%s'?",
+            "Wrong spelling of a word '%s' in a docstring:\n%s\n%s%s",
             "wrong-spelling-in-docstring",
             "Used when a word in docstring is not spelled correctly.",
         ),
@@ -304,6 +345,7 @@ class SpellingChecker(BaseTokenChecker):
         # "param" appears in docstring in param description and
         # "pylint" appears in comments in pylint pragmas.
         self.ignore_list.extend(["param", "pylint"])
+        self._ignored_words = frozenset(self.ignore_list)
 
         self.ignore_comment_directive_list = [
             w.strip()
@@ -316,6 +358,10 @@ class SpellingChecker(BaseTokenChecker):
             )
         else:
             self.spelling_dict = enchant.Dict(dict_name)
+        # The same words come up again and again in a code base, so remember
+        # what the dictionary said about each one.
+        self._known_words: dict[str, bool] = {}
+        self._suggestions: dict[str, list[str]] = {}
 
         if self.linter.config.spelling_store_unknown_words:
             self.unknown_words: set[str] = set()
@@ -323,15 +369,7 @@ class SpellingChecker(BaseTokenChecker):
         self.tokenizer = get_tokenizer(
             dict_name,
             chunkers=[ForwardSlashChunker],
-            filters=[
-                EmailFilter,
-                URLFilter,
-                WikiWordFilter,
-                WordsWithDigitsFilter,
-                WordsWithUnderscores,
-                CamelCasedWord,
-                SphinxDirectives,
-            ],
+            filters=[_AnyWordFilter],
         )
         self.initialized = True
 
@@ -363,7 +401,7 @@ class SpellingChecker(BaseTokenChecker):
             lower_cased_word = word.casefold()
 
             # Skip words from ignore list.
-            if word in self.ignore_list or lower_cased_word in self.ignore_list:
+            if word in self._ignored_words or lower_cased_word in self._ignored_words:
                 continue
 
             # Strip starting u' from unicode literals and r' from raw strings.
@@ -373,14 +411,14 @@ class SpellingChecker(BaseTokenChecker):
 
             # If it is a known word, then continue.
             try:
-                if self.spelling_dict.check(lower_cased_word):
+                if self._is_known_word(lower_cased_word):
                     # The lower cased version of word passed spell checking
                     continue
 
                 # If we reached this far, it means there was a spelling mistake.
                 # Let's retry with the original work because 'unicode' is a
                 # spelling mistake but 'Unicode' is not
-                if self.spelling_dict.check(word):
+                if self._is_known_word(word):
                     continue
             except enchant.errors.Error:
                 self.add_message(
@@ -400,8 +438,9 @@ class SpellingChecker(BaseTokenChecker):
                     self.unknown_words.add(lower_cased_word)
             else:
                 # Present up to N suggestions.
-                suggestions = self.spelling_dict.suggest(word)
-                del suggestions[self.linter.config.max_spelling_suggestions :]
+                suggestions = self._get_suggestions(word)[
+                    : self.linter.config.max_spelling_suggestions
+                ]
                 line_segment = line[word_start_at:]
                 match = re.search(rf"(\W|^)({word})(\W|$)", line_segment)
                 if match:
@@ -414,8 +453,22 @@ class SpellingChecker(BaseTokenChecker):
                     col += 1
                 indicator = (" " * col) + ("^" * len(word))
                 all_suggestion = "' or '".join(suggestions)
-                args = (word, original_line, indicator, f"'{all_suggestion}'")
+                if suggestions:
+                    all_suggestion = f"\nDid you mean: ''{all_suggestion}''?"
+                args = (word, original_line, indicator, all_suggestion)
                 self.add_message(msgid, line=line_num, args=args)
+
+    def _is_known_word(self, word: str) -> bool:
+        known = self._known_words.get(word)
+        if known is None:
+            known = self._known_words[word] = self.spelling_dict.check(word)
+        return known
+
+    def _get_suggestions(self, word: str) -> list[str]:
+        suggestions = self._suggestions.get(word)
+        if suggestions is None:
+            suggestions = self._suggestions[word] = self.spelling_dict.suggest(word)
+        return suggestions
 
     def process_tokens(self, tokens: list[tokenize.TokenInfo]) -> None:
         if not self.initialized:

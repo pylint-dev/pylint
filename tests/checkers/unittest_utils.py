@@ -167,7 +167,13 @@ def test_inherit_from_std_ex_recursive_definition() -> None:
       datetime.datetime = First
       datetime.datetime = Second
       """)
-    assert not utils.inherit_from_std_ex(node)
+    try:
+        assert not utils.inherit_from_std_ex(node)
+    finally:
+        # astroid adds the two assignments to datetime.datetime above to the
+        # cached datetime module: clear the cache so that the tests running
+        # after this one in the same process don't infer First and Second.
+        astroid.MANAGER.clear_cache()
 
 
 def test_get_node_last_lineno_simple() -> None:
@@ -523,6 +529,28 @@ def test_is_module_member_import_in_a_block() -> None:
     assert utils.is_module_member(code, "sys.version_info") is True
 
 
+def test_is_module_member_relative_import() -> None:
+    """A relative import brings in a local module that only shares the name.
+
+    ``from .sys import version_info`` has the same ``modname`` as the absolute
+    import, only its ``level`` tells them apart.
+    """
+    code = astroid.extract_node("""
+    from sys import version_info
+    from .sys import version_info as local_version_info
+    from ..sys import hexversion
+
+    version_info  #@
+    local_version_info  #@
+    hexversion  #@
+    """)
+    assert isinstance(code, list) and len(code) == 3
+
+    assert utils.is_module_member(code[0], "sys.version_info") is True
+    assert utils.is_module_member(code[1], "sys.version_info") is False
+    assert utils.is_module_member(code[2], "sys.hexversion") is False
+
+
 def test_if_sys_guard() -> None:
     code = astroid.extract_node("""
     import sys
@@ -562,6 +590,103 @@ def test_if_sys_guard() -> None:
 
     assert isinstance(code[5], nodes.If)
     assert utils.is_sys_guard(code[5]) is False
+
+
+def test_if_sys_guard_alternative_spellings() -> None:
+    """A version guard is recognized however the version is spelled."""
+    code = astroid.extract_node("""
+    import sys
+    import sys as system
+    from sys import version_info
+    from sys import version_info as vi
+    from sys import hexversion
+    from six import PY2
+
+    if version_info >= (3, 8):  #@
+        pass
+
+    if vi[:2] >= (3, 8):  #@
+        pass
+
+    if system.version_info >= (3, 8):  #@
+        pass
+
+    if sys.version_info.major >= 3:  #@
+        pass
+
+    if (3, 8) <= sys.version_info:  #@
+        pass
+
+    if hexversion >= 0x030800F0:  #@
+        pass
+
+    if sys.version_info >= (3, 8) and sys.platform == "linux":  #@
+        pass
+
+    if not sys.version_info >= (3, 8):  #@
+        pass
+
+    if PY2:  #@
+        pass
+    """)
+    assert isinstance(code, list) and len(code) == 9
+
+    for guard in code:
+        assert isinstance(guard, nodes.If)
+        assert utils.is_sys_guard(guard) is True, guard.as_string()
+
+
+def test_if_sys_guard_lookalikes() -> None:
+    """Something that merely reads like a version check is not a guard."""
+    code = astroid.extract_node("""
+    import os
+    import sys
+    import os as compat
+    from django import VERSION as version_info
+
+    if sys.some_other_function > (3, 8):  #@
+        pass
+
+    if version_info >= (3, 8):  #@
+        pass
+
+    if compat.PY2:  #@
+        pass
+
+    if os.version_info >= (3, 8):  #@
+        pass
+
+    if os.getenv("PY2"):  #@
+        pass
+
+    if sys.platform == "linux":  #@
+        pass
+    """)
+    assert isinstance(code, list) and len(code) == 6
+
+    for not_a_guard in code:
+        assert isinstance(not_a_guard, nodes.If)
+        assert utils.is_sys_guard(not_a_guard) is False, not_a_guard.as_string()
+
+
+def test_if_sys_guard_shadowed_sys() -> None:
+    """A local class named sys reads exactly like the module and is not it."""
+    code = astroid.extract_node("""
+    class sys:
+        version_info = (3, 12)
+        hexversion = 0x030C00F0
+
+    if sys.version_info >= (3, 8):  #@
+        pass
+
+    if sys.hexversion >= 0x030800F0:  #@
+        pass
+    """)
+    assert isinstance(code, list) and len(code) == 2
+
+    for not_a_guard in code:
+        assert isinstance(not_a_guard, nodes.If)
+        assert utils.is_sys_guard(not_a_guard) is False, not_a_guard.as_string()
 
 
 def test_if_platform_guard() -> None:
@@ -791,6 +916,31 @@ def test_is_reassigned_after_current_with_assignname() -> None:
     assert utils.is_reassigned_after_current(third_assign_name, "x") is False
 
 
+def test_is_reassigned_before_or_after_current() -> None:
+    tree = astroid.parse("""
+    x = 1
+    x = 2
+    y = 3
+    def func():
+        y = 4
+    """)
+    first_x, second_x, only_y = (assign.targets[0] for assign in tree.body[:3])
+    assert isinstance(first_x, nodes.AssignName)
+    assert isinstance(second_x, nodes.AssignName)
+    assert isinstance(only_y, nodes.AssignName)
+
+    # Reassigned after, and reassigned before
+    assert utils.is_reassigned_before_or_after_current(first_x, "x") is True
+    assert utils.is_reassigned_before_or_after_current(second_x, "x") is True
+    # The other ``y`` is in a different scope, and a node never counts itself
+    assert utils.is_reassigned_before_or_after_current(only_y, "y") is False
+    for target in (first_x, second_x, only_y):
+        assert utils.is_reassigned_before_or_after_current(target, target.name) is (
+            utils.is_reassigned_before_current(target, target.name)
+            or utils.is_reassigned_after_current(target, target.name)
+        )
+
+
 def test_is_reassigned_with_node_no_lineno() -> None:
     tree = astroid.parse("""
     x = 1
@@ -827,6 +977,31 @@ def test_is_terminating_func_unittest_fail() -> None:
     assert result is True
 
 
+def test_is_terminating_func_inside_generator_expression() -> None:
+    node = astroid.extract_node("""
+    import sys
+    (sys.exit(item) for item in [1, 2])  #@
+    """)
+    assert utils.is_terminating_func(node.elt) is False
+
+
+def test_is_terminating_func_in_first_iterable_of_generator_expression() -> None:
+    node = astroid.extract_node("""
+    import sys
+    (item for item in sys.exit(1))  #@
+    """)
+    assert utils.is_terminating_func(node.generators[0].iter) is True
+
+
+def test_is_terminating_func_in_first_iterable_of_nested_generator_expression() -> None:
+    node = astroid.extract_node("""
+    import sys
+    (item for item in (other for other in sys.exit(1)))  #@
+    """)
+    inner_call = node.generators[0].iter.generators[0].iter
+    assert utils.is_terminating_func(inner_call) is True
+
+
 def test_is_terminating_func_ignored_overload_noreturn() -> None:
     node = astroid.extract_node("""
     from typing import Literal, NoReturn, overload
@@ -858,6 +1033,24 @@ def test_is_terminating_func_overload_with_noreturn_implementation() -> None:
 """)
     result = utils.is_terminating_func(node)
     assert result is True
+
+
+def test_is_terminating_func_inside_compound_lambda() -> None:
+    lambda_node = astroid.extract_node("""
+    import sys
+    lambda sig, frame: [print("Aborted"), sys.exit(1)]  #@
+    """)
+    call_node = lambda_node.body.elts[1]
+    assert utils.is_terminating_func(call_node) is False
+
+
+def test_is_terminating_func_inside_lambda_default_arg() -> None:
+    lambda_node = astroid.extract_node("""
+    import sys
+    lambda x=sys.exit(1): 1  #@
+    """)
+    call_node = lambda_node.args.defaults[0]
+    assert utils.is_terminating_func(call_node) is True
 
 
 def test_safe_mro_returns_the_ancestors_of_a_usable_class() -> None:

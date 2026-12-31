@@ -215,7 +215,7 @@ Standard Checkers
 
 --ignore-paths
 """"""""""""""
-*Add files or directories matching the regular expressions patterns to the ignore-list. The regex matches against paths and can be in Posix or Windows format. Because '\\' represents the directory delimiter on Windows systems, it can't be used as an escape character.*
+*Add files or directories matching the regular expressions patterns to the ignore-list. The regex matches against paths and can be in Posix or Windows format. A backslash is the directory delimiter of Windows systems. It can only be used as an escape character in front of a dot.*
 
 **Default:**  ``[]``
 
@@ -398,7 +398,7 @@ Standard Checkers
 
 --py-version
 """"""""""""
-*Minimum Python version to use for version dependent checks. Will default to the version used to run pylint.*
+*Minimum Python version to use for version dependent checks. Will default to the lower bound ('>=' or '~=') of 'requires-python' in the configuration file given with --rcfile, or without --rcfile in the pyproject.toml closest to the current working directory. When there is no such lower bound to read, it defaults to the version used to run pylint.*
 
 **Default:**  ``sys.version_info[:2]``
 
@@ -803,7 +803,7 @@ Standard Checkers
 
 --no-docstring-rgx
 """"""""""""""""""
-*Regular expression which should only match function or class names that do not require a docstring.*
+*Regular expression matching function or class names that do not require a docstring. For matching functions, the docparams extension also skips all its checks, even when a docstring is present.*
 
 **Default:**  ``re.compile('^_')``
 
@@ -1529,7 +1529,7 @@ Standard Checkers
 
 --logging-format-style
 """"""""""""""""""""""
-*The type of string formatting that logging methods do. `old` means using % formatting, `new` is for `{}` formatting.*
+*The string formatting style Pylint expects in logging calls. `old` means using % formatting, `new` is for `{}` formatting.*
 
 **Default:**  ``old``
 
@@ -2339,7 +2339,7 @@ Extensions
 
 --valid-magic-values
 """"""""""""""""""""
-*List of valid magic values that `magic-value-compare` will not detect. Supports integers, floats, negative numbers, for empty string enter ``''``, for backslash values just use one backslash e.g \n.*
+*List of valid magic values that `magic-value-compare` will not detect. Supports integers, floats, negative numbers, for empty string enter ``''``, for backslash values just use one backslash e.g \\n.*
 
 **Default:**  ``(0, -1, 1, '', '__main__')``
 

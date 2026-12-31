@@ -2,6 +2,9 @@
 # For details: https://github.com/pylint-dev/pylint/blob/main/LICENSE
 # Copyright (c) https://github.com/pylint-dev/pylint/blob/main/CONTRIBUTORS.txt
 
+# Errors to fix: remove a line once the file is clean for it
+# pyright: reportArgumentType=false
+
 """Checks for magic values instead of literals."""
 
 from __future__ import annotations
@@ -102,7 +105,12 @@ class MagicValueChecker(BaseChecker):
 
     @staticmethod
     def _parse_rcfile_magic_numbers(parsed_val: str) -> float | str:
-        parsed_val = parsed_val.encode().decode("unicode_escape")
+        try:
+            parsed_val = parsed_val.encode().decode("unicode_escape")
+        except UnicodeDecodeError:
+            # A malformed escape (e.g. a trailing backslash or a truncated
+            # \x / \u escape) is kept literally instead of crashing pylint.
+            pass
 
         if parsed_val.startswith("'") and parsed_val.endswith("'"):
             return parsed_val[1:-1]
@@ -110,7 +118,7 @@ class MagicValueChecker(BaseChecker):
         is_number = regex_match(r"[-+]?\d+(\.0*)?$", parsed_val)
         return float(parsed_val) if is_number else parsed_val
 
-    @utils.only_required_for_messages("magic-comparison")
+    @utils.only_required_for_messages("magic-value-comparison")
     def visit_compare(self, node: nodes.Compare) -> None:
         self._check_constants_comparison(node)
 

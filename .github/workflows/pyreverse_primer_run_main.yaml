@@ -11,7 +11,7 @@ on:
       - "tests/primer/pyreverse_primer.py"
       - "tests/primer/test_primer_stdlib.py"
       - "tests/pyreverse/**"
-      - "requirements*"
+      - "pyproject.toml"
       - ".github/workflows/pyreverse_primer*.yaml"
 
 concurrency:
@@ -38,7 +38,7 @@ jobs:
           persist-credentials: false
       - name: Set up Python ${{ env.DEFAULT_PYTHON }}
         id: python
-        uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: ${{ env.DEFAULT_PYTHON }}
           check-latest: true
@@ -49,16 +49,15 @@ jobs:
           path: venv
           key: >-
             ${{ runner.os }}-${{ steps.python.outputs.python-version }}-${{
-            env.KEY_PREFIX }}-${{ env.CACHE_VERSION }}-${{ hashFiles('pyproject.toml',
-            'requirements_test.txt', 'requirements_test_min.txt',
-            'requirements_test_pre_commit.txt') }}
+            env.KEY_PREFIX }}-${{ env.CACHE_VERSION }}-${{ hashFiles('pyproject.toml')
+            }}
       - name: Create Python virtual environment
         if: steps.cache-venv.outputs.cache-hit != 'true'
         run: |
           python -m venv venv
           . venv/bin/activate
           python -m pip install --upgrade pip
-          pip install --upgrade --requirement requirements_test.txt
+          pip install --upgrade ".[testutils,spelling]" --group test --group dev
       - name: Save Python virtual environment to cache
         if: steps.cache-venv.outputs.cache-hit != 'true'
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -66,9 +65,8 @@ jobs:
           path: venv
           key: >-
             ${{ runner.os }}-${{ steps.python.outputs.python-version }}-${{
-            env.KEY_PREFIX }}-${{ env.CACHE_VERSION }}-${{ hashFiles('pyproject.toml',
-            'requirements_test.txt', 'requirements_test_min.txt',
-            'requirements_test_pre_commit.txt') }}
+            env.KEY_PREFIX }}-${{ env.CACHE_VERSION }}-${{ hashFiles('pyproject.toml')
+            }}
       - name: Get commit string
         id: commitstring
         run: |
@@ -98,7 +96,7 @@ jobs:
             ${{ runner.os }}-${{ env.DEFAULT_PYTHON }}-${{
             steps.commitstring.outputs.commitstring }}-pyreverse-primer
       - name: Upload commit string
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: pyreverse_primer_commitstring
           path:
@@ -109,7 +107,7 @@ jobs:
           pip install . --no-deps
           python tests/primer/pyreverse_primer.py run --type=main
       - name: Upload output
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: pyreverse_primer_output_main
           path:

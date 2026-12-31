@@ -2,6 +2,13 @@
 # For details: https://github.com/pylint-dev/pylint/blob/main/LICENSE
 # Copyright (c) https://github.com/pylint-dev/pylint/blob/main/CONTRIBUTORS.txt
 
+# Errors to fix: remove a line once the file is clean for it
+# pyright: reportArgumentType=false
+# pyright: reportAssignmentType=false
+# pyright: reportAttributeAccessIssue=false
+# pyright: reportOperatorIssue=false
+# pyright: reportOptionalIterable=false
+
 """Pylint plugin for checking in Sphinx, Google, or Numpy style docstrings."""
 
 from __future__ import annotations
@@ -683,10 +690,7 @@ class DocstringParameterChecker(BaseChecker):
         :param node: The node to show the message on.
         """
         if node.is_abstract():
-            try:
-                missing_exceptions.remove("NotImplementedError")
-            except KeyError:
-                pass
+            missing_exceptions.discard("NotImplementedError")
         if missing_exceptions:
             self.add_message(
                 "missing-raises-doc",

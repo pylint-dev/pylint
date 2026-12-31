@@ -8,8 +8,11 @@ from __future__ import annotations
 
 import os
 import shutil
+import subprocess
+import sys
 from collections.abc import Iterator
 from os.path import exists
+from pathlib import Path
 
 import pytest
 from _pytest.fixtures import SubRequest
@@ -17,6 +20,8 @@ from _pytest.fixtures import SubRequest
 from pylint import testutils
 from pylint.checkers import imports, initialize
 from pylint.lint import PyLinter
+
+INPUT_DIR = Path(__file__).parent / "input"
 
 
 @pytest.fixture
@@ -88,8 +93,35 @@ def test_checker_dep_graphs(linter: PyLinter) -> None:
     linter.set_option("import_graph", "import.dot")
     linter.set_option("ext_import_graph", "ext_import.dot")
     linter.set_option("int_import_graph", "int_import.dot")
-    linter.check(["input"])
+    linter.check([str(INPUT_DIR)])
     linter.generate_reports()
     assert exists("import.dot")
     assert exists("ext_import.dot")
     assert exists("int_import.dot")
+
+
+_PRINT_CYCLES = """
+from pylint.graph import get_cycles
+
+# Each module imports the next one and the third one after it.
+graph = {
+    f"module_{i}": {f"module_{(i + 1) % 12}", f"module_{(i + 3) % 12}"}
+    for i in range(12)
+}
+print(get_cycles(graph))
+"""
+
+
+def test_get_cycles_does_not_depend_on_the_hash_seed() -> None:
+    """The same import graph gives the same cycles, whatever the hash seed."""
+    outputs = {
+        subprocess.run(
+            [sys.executable, "-c", _PRINT_CYCLES],
+            env={**os.environ, "PYTHONHASHSEED": seed},
+            check=True,
+            capture_output=True,
+            text=True,
+        ).stdout
+        for seed in ("0", "1", "2", "3")
+    }
+    assert len(outputs) == 1, outputs

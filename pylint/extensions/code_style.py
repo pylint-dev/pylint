@@ -2,6 +2,10 @@
 # For details: https://github.com/pylint-dev/pylint/blob/main/LICENSE
 # Copyright (c) https://github.com/pylint-dev/pylint/blob/main/CONTRIBUTORS.txt
 
+# Errors to fix: remove a line once the file is clean for it
+# pyright: reportArgumentType=false
+# pyright: reportAttributeAccessIssue=false
+
 from __future__ import annotations
 
 import difflib
@@ -15,6 +19,9 @@ from pylint.interfaces import INFERENCE
 
 if TYPE_CHECKING:
     from pylint.lint import PyLinter
+
+
+_KeyTuple = tuple[type[nodes.NodeNG], str]
 
 
 class CodeStyleChecker(BaseChecker):
@@ -128,7 +135,7 @@ class CodeStyleChecker(BaseChecker):
                         c.isalpha() and c.lower() != "e" for c in node.args[0].value
                     )
                 ):
-                    value = node.args[0].value.lower()
+                    value = node.args[0].value.strip().lower()
                     math_call: str
                     if "nan" in value:
                         math_call = "nan"
@@ -186,10 +193,8 @@ class CodeStyleChecker(BaseChecker):
         if len(node.items) > 1 and all(
             isinstance(dict_value, nodes.Dict) for _, dict_value in node.items
         ):
-            KeyTupleT = tuple[type[nodes.NodeNG], str]
-
             # Makes sure all keys are 'Const' string nodes
-            keys_checked: set[KeyTupleT] = set()
+            keys_checked: set[_KeyTuple] = set()
             for _, dict_value in node.items:
                 dict_value = cast(nodes.Dict, dict_value)
                 for key, _ in dict_value.items:
@@ -205,13 +210,13 @@ class CodeStyleChecker(BaseChecker):
                     keys_checked.add(key_tuple)
 
             # Makes sure all subdicts have at least 1 common key
-            key_tuples: list[tuple[KeyTupleT, ...]] = []
+            key_tuples: list[tuple[_KeyTuple, ...]] = []
             for _, dict_value in node.items:
                 dict_value = cast(nodes.Dict, dict_value)
                 key_tuples.append(
                     tuple((type(key), key.as_string()) for key, _ in dict_value.items)
                 )
-            keys_intersection: set[KeyTupleT] = set(key_tuples[0])
+            keys_intersection: set[_KeyTuple] = set(key_tuples[0])
             for sub_key_tuples in key_tuples[1:]:
                 keys_intersection.intersection_update(sub_key_tuples)
             if not keys_intersection:
@@ -281,11 +286,12 @@ class CodeStyleChecker(BaseChecker):
 
             # Build suggestion string. Check length of suggestion
             # does not exceed max-line-length-suggestions
-            test_str = node.test.as_string().replace(
-                node_name.name,
-                f"({node_name.name} := {prev_sibling.value.as_string()})",
-                1,
-            )
+            walrus = f"({node_name.name} := {prev_sibling.value.as_string()})"
+            if isinstance(node.test, nodes.UnaryOp):
+                # Don't replace the name inside the ``not`` keyword
+                test_str = f"not {walrus}"
+            else:
+                test_str = node.test.as_string().replace(node_name.name, walrus, 1)
             suggestion = f"if {test_str}:"
             if (
                 node.col_offset is not None
@@ -345,6 +351,9 @@ class CodeStyleChecker(BaseChecker):
 
     @only_required_for_messages("consider-using-augmented-assign")
     def visit_assign(self, node: nodes.Assign) -> None:
+        if len(node.targets) > 1:
+            # An augmented assignment can only have a single target
+            return
         is_aug, op = utils.is_augmented_assign(node)
         if is_aug:
             self.add_message(

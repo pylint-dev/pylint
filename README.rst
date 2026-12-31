@@ -208,18 +208,30 @@ Please check `the contact information`_.
 
 .. _`the contact information`: https://pylint.readthedocs.io/en/latest/contact.html
 
-.. |tideliftlogo| image:: https://raw.githubusercontent.com/pylint-dev/pylint/main/doc/media/Tidelift_Logos_RGB_Tidelift_Shorthand_On-White.png
+You can support the maintainers of pylint with `GitHub Sponsors`_, using the
+"Sponsor" button of the `pylint repository`_.
+
+.. _GitHub Sponsors: https://github.com/sponsors
+.. _`pylint repository`: https://github.com/pylint-dev/pylint
+
+To report a security vulnerability, please use `GitHub's private vulnerability reporting`_.
+
+.. _`GitHub's private vulnerability reporting`: https://github.com/pylint-dev/pylint/security/advisories/new
+
+Sponsors
+--------
+
+.. |codspeedlogo| image:: https://codspeed.io/codspeed-logo-light.svg
    :width: 200
-   :alt: Tidelift
+   :alt: CodSpeed
+   :target: https://codspeed.io/?utm_source=oss-sponsorship&utm_medium=pylint-dev
 
 .. list-table::
    :widths: 10 100
 
-   * - |tideliftlogo|
-     - Professional support for pylint is available as part of the `Tidelift
-       Subscription`_.  Tidelift gives software development teams a single source for
-       purchasing and maintaining their software, with professional grade assurances
-       from the experts who know it best, while seamlessly integrating with existing
-       tools.
+   * - |codspeedlogo|
+     - `CodSpeed`_ sponsors pylint and astroid with stable benchmark runners, so we
+       can check that performance changes are real improvements and catch
+       regressions.
 
-.. _Tidelift Subscription: https://tidelift.com/subscription/pkg/pypi-pylint?utm_source=pypi-pylint&utm_medium=referral&utm_campaign=readme
+.. _CodSpeed: https://codspeed.io/?utm_source=oss-sponsorship&utm_medium=pylint-dev

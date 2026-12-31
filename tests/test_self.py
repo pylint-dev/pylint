@@ -1412,6 +1412,7 @@ a.py:1:4: E0001: Parsing failed: 'invalid syntax (a, line 1)' (syntax-error)"""
             code=0,
         )
 
+    @pytest.mark.usefixtures("_clear_astroid_cache")
     @pytest.mark.parametrize("ignore_value", ["ignored_subdirectory", "failing.py"])
     def test_ignore_recursive(self, ignore_value: str) -> None:
         """Tests recursive run of linter ignoring directory using --ignore parameter.
@@ -1425,6 +1426,7 @@ a.py:1:4: E0001: Parsing failed: 'invalid syntax (a, line 1)' (syntax-error)"""
             code=0,
         )
 
+    @pytest.mark.usefixtures("_clear_astroid_cache")
     @pytest.mark.parametrize("ignore_pattern_value", ["ignored_.*", "failing.*"])
     def test_ignore_pattern_recursive(self, ignore_pattern_value: str) -> None:
         """Tests recursive run of linter ignoring directory using --ignore-parameter parameter.
@@ -1473,6 +1475,7 @@ a.py:1:4: E0001: Parsing failed: 'invalid syntax (a, line 1)' (syntax-error)"""
                 code=0,
             )
 
+    @pytest.mark.usefixtures("_clear_astroid_cache")
     @pytest.mark.parametrize("ignore_path_value", [".*ignored.*", ".*failing.*"])
     def test_ignore_path_recursive(self, ignore_path_value: str) -> None:
         """Tests recursive run of linter ignoring directory using --ignore-path parameter.
@@ -1483,6 +1486,31 @@ a.py:1:4: E0001: Parsing failed: 'invalid syntax (a, line 1)' (syntax-error)"""
         directory = join(HERE, "regrtest_data", "directory")
         self._runtest(
             [directory, "--recursive=y", f"--ignore-paths={ignore_path_value}"], code=0
+        )
+
+    def test_ignore_path_escaped_in_rcfile(self, tmp_path: Path) -> None:
+        """Test an escaped dot in ignore-paths.
+
+        Reported in https://github.com/pylint-dev/pylint/issues/5398.
+        """
+        migrations = tmp_path / "accounts" / "migrations"
+        migrations.mkdir(parents=True)
+        (migrations / "initial.py").write_text("import os\n", encoding="utf-8")
+        (tmp_path / "accounts" / "views.py").write_text("import os\n", encoding="utf-8")
+        rcfile = tmp_path / "pylintrc"
+        rcfile.write_text(
+            "[MAIN]\nignore-paths=.*/migrations/.*\\.py\n", encoding="utf-8"
+        )
+        self._test_output(
+            [
+                str(tmp_path),
+                f"--rcfile={rcfile}",
+                "--recursive=y",
+                "--disable=all",
+                "--enable=unused-import",
+            ],
+            expected_output="views.py:1:0: W0611: Unused import os (unused-import)",
+            unexpected_output="initial.py",
         )
 
     def test_recursive_current_dir(self) -> None:
@@ -1499,6 +1527,7 @@ a.py:1:4: E0001: Parsing failed: 'invalid syntax (a, line 1)' (syntax-error)"""
                     code=0,
                 )
 
+    @pytest.mark.usefixtures("_clear_astroid_cache")
     def test_ignore_path_recursive_current_dir(self) -> None:
         """Tests that path is normalized before checked that is ignored. GitHub issue #6964."""
         with _test_sys_path():
@@ -1751,6 +1780,90 @@ class TestCallbackOptions:
         content = tomllib.load(bytes_out)
         messages = content["tool"]["pylint"]["messages control"]["disable"]
         assert "useless-suppression" in messages, out
+
+    @staticmethod
+    def _generate_config(flag: str, *args: str) -> str:
+        output_stream = StringIO()
+        with _patch_streams(output_stream):
+            with pytest.raises(SystemExit):
+                with warnings.catch_warnings():
+                    warnings.simplefilter("ignore")
+                    Run(["--rcfile=", *args, flag])
+        return output_stream.getvalue()
+
+    @staticmethod
+    @pytest.mark.parametrize(
+        ("flag", "suffix"),
+        [("--generate-toml-config", ".toml"), ("--generate-rcfile", ".rc")],
+    )
+    def test_generated_config_includes_plugins_from_command_line(
+        flag: str, suffix: str, tmp_path: Path
+    ) -> None:
+        """The plugins given with --load-plugins are written to the generated config.
+
+        Otherwise the options of these plugins are written without the plugins that
+        define them, and pylint rejects its own output.
+        """
+        generated = TestCallbackOptions._generate_config(
+            flag, "--load-plugins=pylint.extensions.mccabe"
+        )
+        assert "max-complexity" in generated
+
+        config_file = tmp_path / f"generated{suffix}"
+        config_file.write_text(generated, encoding="utf-8")
+        # No --load-plugins this time: the generated file has to be enough
+        runner = Run(
+            [join(HERE, "regrtest_data", "empty.py"), f"--rcfile={config_file}"],
+            exit=False,
+        )
+        assert not runner.linter.msg_status, generated
+        assert "pylint.extensions.mccabe" in runner.linter._dynamic_plugins
+
+    @staticmethod
+    def test_generated_toml_config_includes_all_extensions() -> None:
+        """--enable-all-extensions loads the extensions, so the config lists them."""
+        generated = TestCallbackOptions._generate_config(
+            "--generate-toml-config", "--enable-all-extensions"
+        )
+        plugins = tomllib.loads(generated)["tool"]["pylint"]["main"]["load-plugins"]
+        assert "pylint.extensions.mccabe" in plugins
+        assert "pylint.extensions.docparams" in plugins
+
+    @staticmethod
+    def test_generated_toml_config_lists_a_plugin_once(tmp_path: Path) -> None:
+        """A plugin from the config file and the command line is written only once."""
+        rcfile = tmp_path / "pylintrc"
+        rcfile.write_text(
+            "[MAIN]\nload-plugins=pylint.extensions.mccabe\n", encoding="utf-8"
+        )
+        output_stream = StringIO()
+        with _patch_streams(output_stream):
+            with pytest.raises(SystemExit):
+                Run(
+                    [
+                        f"--rcfile={rcfile}",
+                        "--load-plugins=pylint.extensions.mccabe,pylint.extensions.docparams",
+                        "--generate-toml-config",
+                    ]
+                )
+        plugins = tomllib.loads(output_stream.getvalue())["tool"]["pylint"]["main"][
+            "load-plugins"
+        ]
+        assert plugins == ["pylint.extensions.mccabe", "pylint.extensions.docparams"]
+
+    @staticmethod
+    def test_generated_toml_config_without_plugins_has_no_load_plugins() -> None:
+        generated = TestCallbackOptions._generate_config("--generate-toml-config")
+        assert "load-plugins" not in tomllib.loads(generated)["tool"]["pylint"]["main"]
+
+    @staticmethod
+    def test_generated_toml_config_skips_plugins_that_cannot_be_loaded() -> None:
+        generated = TestCallbackOptions._generate_config(
+            "--generate-toml-config",
+            "--load-plugins=pylint.extensions.mccabe,not_a_pylint_plugin",
+        )
+        plugins = tomllib.loads(generated)["tool"]["pylint"]["main"]["load-plugins"]
+        assert plugins == ["pylint.extensions.mccabe"]
 
     @staticmethod
     def test_errors_only() -> None:

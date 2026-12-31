@@ -77,6 +77,8 @@ def test_package(
     assert check(got)
 
 
+# import_assign.py assigns xml.dom, which astroid adds to the cached xml module.
+@pytest.mark.usefixtures("_clear_astroid_cache")
 @pytest.mark.parametrize(
     "file_names",
     [
@@ -89,6 +91,9 @@ def test_crash(finalize_linter: PyLinter, file_names: list[str]) -> None:
     finalize_linter.check(file_names)
 
 
+# enum_members_inference_crash.py assigns ``Enum.EnumType``, which astroid adds to the
+# cached enum module.
+@pytest.mark.usefixtures("_clear_astroid_cache")
 @pytest.mark.parametrize(
     "fname", [x for x in os.listdir(REGR_DATA) if x.endswith("_crash.py")]
 )

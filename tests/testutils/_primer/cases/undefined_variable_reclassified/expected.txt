@@ -1,0 +1,24 @@
+🤖 **Effect of this PR on checked open source code:** 🤖
+
+
+**Effect on [ansible](https://github.com/ansible/ansible):**
+
+Changed messages:
+
+<details>
+
+1) [possibly-used-before-assignment](https://github.com/ansible/ansible/blob/123456789abcdef/lib/ansible/plugins/action/copy.py#L186):
+confidence: `UNDEFINED` → `CONTROL_FLOW`
+
+```diff
+- Undefined variable 'offset'
++ Possibly using variable 'offset' before assignment
+  ^^^^^^^^^^^  ^                  ^^^^^^^^^^^^^^^^^^
+```
+
+messageId: `E0602` → `E0606`
+
+symbol: `undefined-variable` → `possibly-used-before-assignment`
+</details>
+
+*This comment was generated for commit v2.14.2*

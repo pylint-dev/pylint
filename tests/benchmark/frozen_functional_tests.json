@@ -1,0 +1,8 @@
+{
+  "pylint": {
+    "branch": "main",
+    "commit": "70b41b7a88ca64fd6d82b2617f469e19865c8fab",
+    "directories": ["tests/functional"],
+    "url": "https://github.com/pylint-dev/pylint"
+  }
+}

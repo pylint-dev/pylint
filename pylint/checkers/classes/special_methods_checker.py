@@ -2,6 +2,10 @@
 # For details: https://github.com/pylint-dev/pylint/blob/main/LICENSE
 # Copyright (c) https://github.com/pylint-dev/pylint/blob/main/CONTRIBUTORS.txt
 
+# Errors to fix: remove a line once the file is clean for it
+# pyright: reportArgumentType=false
+# pyright: reportOptionalSubscript=false
+
 """Special methods checker and helper function's module."""
 
 from __future__ import annotations
@@ -179,10 +183,13 @@ class SpecialMethodsChecker(BaseChecker):
         if not node.is_method():
             return
 
-        inferred = _safe_infer_call_result(node, node)
-        # Only want to check types that we are able to infer
-        if inferred and node.name in self._protocol_map:
-            self._protocol_map[node.name](node, inferred)
+        # Inferring the return value is expensive, so only do it for the special
+        # methods whose return type is checked.
+        if node.name in self._protocol_map:
+            inferred = _safe_infer_call_result(node, node)
+            # Only want to check types that we are able to infer
+            if inferred:
+                self._protocol_map[node.name](node, inferred)
 
         if node.name in PYMETHODS:
             self._check_unexpected_method_signature(node)

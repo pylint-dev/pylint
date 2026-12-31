@@ -1,0 +1,7 @@
+Fixed a false negative ``cyclic-import`` on macOS, and on other case-insensitive file
+systems, when a class is imported from a package that has a module of the
+same name in lowercase, like ``Base`` and ``base.py``.
+
+Fixed by upgrading astroid to 4.4.2.
+
+Closes #9168

@@ -41,7 +41,7 @@ jobs:
       - &setup-python
         name: Set up Python ${{ env.DEFAULT_PYTHON }}
         id: python
-        uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: ${{ env.DEFAULT_PYTHON }}
           check-latest: true
@@ -49,9 +49,7 @@ jobs:
         id: generate-python-key
         run: >-
           echo "key=${{ env.KEY_PREFIX }}-${{ env.CACHE_VERSION }}-${{
-            hashFiles('pyproject.toml', 'requirements_test.txt',
-          'requirements_test_min.txt', 'requirements_test_pre_commit.txt') }}" >>
-          $GITHUB_OUTPUT
+            hashFiles('pyproject.toml') }}" >> $GITHUB_OUTPUT
       - name: Restore Python virtual environment
         id: cache-venv
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -66,8 +64,7 @@ jobs:
           python -m venv venv
           . venv/bin/activate
           python -m pip install --upgrade pip
-          pip install --upgrade --requirement requirements_test.txt --requirement doc/requirements.txt
-          pip install pre-commit
+          pip install --upgrade ".[testutils,spelling]" --group test --group dev --group docs --group lint
       - name: Generate pre-commit restore key
         id: generate-pre-commit-key
         run: >-
@@ -86,8 +83,8 @@ jobs:
           . venv/bin/activate
           pre-commit install --install-hooks
 
-  pylint:
-    name: pylint
+  pylint-and-pyright:
+    name: pylint and pyright
     runs-on: ubuntu-latest
     timeout-minutes: 10
     needs: [prepare-base]
@@ -121,6 +118,10 @@ jobs:
           pip install . --no-deps
           pip list | grep 'astroid\|pylint'
           pre-commit run --hook-stage manual pylint-with-spelling --all-files
+      - name: Run pyright checks
+        run: |
+          . venv/bin/activate
+          pre-commit run pyright --all-files
 
   spelling:
     name: spelling tests
@@ -135,7 +136,7 @@ jobs:
         run: |
           . venv/bin/activate
           pip install . --no-deps
-          pytest tests/ -k unittest_spelling --benchmark-disable
+          pytest tests/ -k unittest_spelling
 
   documentation:
     name: documentation

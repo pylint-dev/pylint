@@ -2,6 +2,10 @@
 # For details: https://github.com/pylint-dev/pylint/blob/main/LICENSE
 # Copyright (c) https://github.com/pylint-dev/pylint/blob/main/CONTRIBUTORS.txt
 
+# Errors to fix: remove a line once the file is clean for it
+# pyright: reportArgumentType=false
+# pyright: reportOptionalContextManager=false
+
 """Unicode and some other ASCII characters can be used to create programs that run
 much different compared to what a human reader would expect from them.
 
@@ -492,6 +496,10 @@ class UnicodeChecker(checkers.BaseRawFileChecker):
     def _check_bidi_chars(self, line: bytes, lineno: int, codec: str) -> None:
         """Look for Bidirectional Unicode, if we use unicode."""
         if not self._is_unicode(codec):
+            return
+        # In UTF-8 every non-ASCII character is encoded with bytes >= 0x80, so a
+        # pure ASCII line cannot contain one. (Not true of UTF-16/32.)
+        if codec == "utf-8" and line.isascii():
             return
         for dangerous in BIDI_UNICODE:
             if _cached_encode_search(dangerous, codec) in line:

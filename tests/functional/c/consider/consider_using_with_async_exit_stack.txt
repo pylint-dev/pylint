@@ -1,0 +1,1 @@
+consider-using-with:18:12:18:34:open_outside_async_exit_stack:Consider using 'with' for resource-allocating operations:UNDEFINED

@@ -2,6 +2,12 @@
 # For details: https://github.com/pylint-dev/pylint/blob/main/LICENSE
 # Copyright (c) https://github.com/pylint-dev/pylint/blob/main/CONTRIBUTORS.txt
 
+# Errors to fix: remove a line once the file is clean for it
+# pyright: reportArgumentType=false
+# pyright: reportAttributeAccessIssue=false
+# pyright: reportOperatorIssue=false
+# pyright: reportReturnType=false
+
 from __future__ import annotations
 
 import collections
@@ -317,10 +323,16 @@ class ConsiderUsingWithStack:
 
     module_scope: dict[str, nodes.NodeNG] = field(default_factory=dict)
     class_scope: dict[str, nodes.NodeNG] = field(default_factory=dict)
-    function_scope: dict[str, nodes.NodeNG] = field(default_factory=dict)
+    # One stack per function, so that leaving a nested function does not
+    # flush the stack of the function around it.
+    function_scopes: dict[nodes.FunctionDef, dict[str, nodes.NodeNG]] = field(
+        default_factory=dict
+    )
 
     def __iter__(self) -> Iterator[dict[str, nodes.NodeNG]]:
-        yield from (self.function_scope, self.class_scope, self.module_scope)
+        # Innermost function first, where a shadowing name is defined.
+        yield from reversed(self.function_scopes.values())
+        yield from (self.class_scope, self.module_scope)
 
     def get_stack_for_frame(
         self, frame: nodes.FunctionDef | nodes.ClassDef | nodes.Module
@@ -328,15 +340,16 @@ class ConsiderUsingWithStack:
         """Get the stack corresponding to the scope of the given frame."""
         match frame:
             case nodes.FunctionDef():
-                return self.function_scope
+                return self.function_scopes.setdefault(frame, {})
             case nodes.ClassDef():
                 return self.class_scope
         return self.module_scope
 
     def clear_all(self) -> None:
         """Convenience method to clear all stacks."""
-        for stack in self:
-            stack.clear()
+        self.function_scopes.clear()
+        self.class_scope.clear()
+        self.module_scope.clear()
 
 
 class RefactoringChecker(checkers.BaseTokenChecker):
@@ -660,7 +673,7 @@ class RefactoringChecker(checkers.BaseTokenChecker):
 
     def __init__(self, linter: PyLinter) -> None:
         super().__init__(linter)
-        self._return_nodes: dict[str, list[nodes.Return]] = {}
+        self._return_nodes: dict[nodes.FunctionDef, list[nodes.Return]] = {}
         self._consider_using_with_stack = ConsiderUsingWithStack()
         self._init()
         self._never_returning_functions: set[str] = set()
@@ -672,6 +685,7 @@ class RefactoringChecker(checkers.BaseTokenChecker):
         self._reported_swap_nodes: set[nodes.NodeNG] = set()
         self._can_simplify_bool_op: bool = False
         self._consider_using_with_stack.clear_all()
+        self._return_nodes.clear()
 
     def open(self) -> None:
         # do this in open since config not fully initialized in __init__
@@ -780,16 +794,14 @@ class RefactoringChecker(checkers.BaseTokenChecker):
         self.add_message("simplifiable-if-statement", node=node, args=(reduced_to,))
 
     def process_tokens(self, tokens: list[tokenize.TokenInfo]) -> None:
-        # Optimization flag because '_is_trailing_comma' is costly
-        trailing_comma_tuple_enabled_for_file = self.linter.is_message_enabled(
-            "trailing-comma-tuple"
-        )
-        trailing_comma_tuple_enabled_once: bool = trailing_comma_tuple_enabled_for_file
+        # Optimization flag because '_is_trailing_comma' is costly: True if
+        # "trailing-comma-tuple" is enabled for the file, or once a pragma enables it.
+        check_trailing_comma = self.linter.is_message_enabled("trailing-comma-tuple")
         # Process tokens and look for 'if' or 'elif'
         for index, token in enumerate(tokens):
             token_string = token[1]
             if (
-                not trailing_comma_tuple_enabled_once
+                not check_trailing_comma
                 and token_string.startswith("#")
                 # We have at least 1 '#' (one char) at the start of the token
                 and "pylint:" in token_string[1:]
@@ -806,7 +818,7 @@ class RefactoringChecker(checkers.BaseTokenChecker):
                 # we'll start using the costly '_is_trailing_comma' to check if we
                 # need to raise the message. We still won't raise if it's disabled
                 # again due to the usual generic message control handling later.
-                trailing_comma_tuple_enabled_once = True
+                check_trailing_comma = True
             if token_string == "elif":
                 # AST exists by the time process_tokens is called, so
                 # it's safe to assume tokens[index+1] exists.
@@ -816,9 +828,10 @@ class RefactoringChecker(checkers.BaseTokenChecker):
                 # reported by IronPython.
                 self._elifs.extend([token[2], tokens[index + 1][2]])
             elif (
-                trailing_comma_tuple_enabled_for_file
-                or trailing_comma_tuple_enabled_once
-            ) and _is_trailing_comma(tokens, index):
+                check_trailing_comma
+                and token_string == ","
+                and _is_trailing_comma(tokens, index)
+            ):
                 # If "trailing-comma-tuple" is enabled globally we always check _is_trailing_comma
                 # it might be for nothing if there's a local disable, or if the message control is
                 # not enabling 'trailing-comma-tuple', but the alternative is having to check if
@@ -879,6 +892,8 @@ class RefactoringChecker(checkers.BaseTokenChecker):
         for name in node.target.nodes_of_class(nodes.AssignName):
             self._check_redefined_argument_from_local(name)
 
+    visit_asyncfor = visit_for
+
     @utils.only_required_for_messages("redefined-argument-from-local")
     def visit_excepthandler(self, node: nodes.ExceptHandler) -> None:
         if node.name and isinstance(node.name, nodes.AssignName):
@@ -901,6 +916,8 @@ class RefactoringChecker(checkers.BaseTokenChecker):
                 continue
             for name in names.nodes_of_class(nodes.AssignName):
                 self._check_redefined_argument_from_local(name)
+
+    visit_asyncwith = visit_with
 
     def _check_superfluous_else(
         self,
@@ -1145,12 +1162,13 @@ class RefactoringChecker(checkers.BaseTokenChecker):
         self._check_consistent_returns(node)
         # check for single return or return None at the end
         self._check_return_at_the_end(node)
-        self._return_nodes[node.name] = []
+        del self._return_nodes[node]
         # check for context managers that have been created but not used
         self._emit_consider_using_with_if_needed(
-            self._consider_using_with_stack.function_scope
+            self._consider_using_with_stack.function_scopes.pop(node, {})
         )
-        self._consider_using_with_stack.function_scope.clear()
+
+    leave_asyncfunctiondef = leave_functiondef
 
     @utils.only_required_for_messages("consider-using-with")
     def leave_classdef(self, _: nodes.ClassDef) -> None:
@@ -2205,11 +2223,19 @@ class RefactoringChecker(checkers.BaseTokenChecker):
 
     def _check_use_list_literal(self, node: nodes.Call) -> None:
         """Check if empty list is created by using the literal []."""
-        if node.as_string() == "list()":
+        # Same as ``node.as_string() == "list()"``, without rendering every call.
+        if (
+            isinstance(node.func, nodes.Name)
+            and node.func.name == "list"
+            and not node.args
+            and not node.keywords
+        ):
             inferred = utils.safe_infer(node.func)
-            if isinstance(inferred, nodes.ClassDef) and not node.args:
-                if inferred.qname() == "builtins.list":
-                    self.add_message("use-list-literal", node=node)
+            if (
+                isinstance(inferred, nodes.ClassDef)
+                and inferred.qname() == "builtins.list"
+            ):
+                self.add_message("use-list-literal", node=node)
 
     def _check_use_dict_literal(self, node: nodes.Call) -> None:
         """Check if dict is created by using the literal {}."""
@@ -2410,9 +2436,11 @@ class RefactoringChecker(checkers.BaseTokenChecker):
         return condition, true_value, false_value
 
     def visit_functiondef(self, node: nodes.FunctionDef) -> None:
-        self._return_nodes[node.name] = list(
+        self._return_nodes[node] = list(
             node.nodes_of_class(nodes.Return, skip_klass=nodes.FunctionDef)
         )
+
+    visit_asyncfunctiondef = visit_functiondef
 
     def _check_consistent_returns(self, node: nodes.FunctionDef) -> None:
         """Check that all return statements inside a function are consistent.
@@ -2426,12 +2454,12 @@ class RefactoringChecker(checkers.BaseTokenChecker):
         """
         # explicit return statements are those with a not None value
         explicit_returns = [
-            _node for _node in self._return_nodes[node.name] if _node.value is not None
+            _node for _node in self._return_nodes[node] if _node.value is not None
         ]
         if not explicit_returns:
             return
         if len(explicit_returns) == len(
-            self._return_nodes[node.name]
+            self._return_nodes[node]
         ) and self._is_node_return_ended(node):
             return
         self.add_message("inconsistent-return-statements", node=node)
@@ -2487,11 +2515,7 @@ class RefactoringChecker(checkers.BaseTokenChecker):
             # to infer it.
             return True
         exc = utils.safe_infer(node.exc)
-        if (
-            exc is None
-            or isinstance(exc, UninferableBase)
-            or not hasattr(exc, "pytype")
-        ):
+        if exc is None or isinstance(exc, UninferableBase):
             return False
         exc_name = exc.pytype().split(".")[-1]
         handlers = utils.get_exception_handlers(node, exc_name)
@@ -2576,11 +2600,8 @@ class RefactoringChecker(checkers.BaseTokenChecker):
         Returns:
             bool: True if the function never returns, False otherwise.
         """
-        try:
-            if node.qname() in self._never_returning_functions:
-                return True
-        except (TypeError, AttributeError):
-            pass
+        if node.qname() in self._never_returning_functions:
+            return True
 
         try:
             returns: nodes.NodeNG | None = node.returns
@@ -2604,7 +2625,7 @@ class RefactoringChecker(checkers.BaseTokenChecker):
         Per its implementation and PEP8 we can have a "return None" at the end
         of the function body if there are other return statements before that!
         """
-        if len(self._return_nodes[node.name]) != 1:
+        if len(self._return_nodes[node]) != 1:
             return
         if not node.body:
             return
@@ -2690,6 +2711,7 @@ class RefactoringChecker(checkers.BaseTokenChecker):
                         isinstance(node.target, nodes.Tuple)
                         # Ignore 1-tuples: for k, in d.items()
                         and len(node.target.elts) >= 2
+                        and isinstance(node.target.elts[0], nodes.AssignName)
                         and value.name == node.target.elts[0].name
                         and iterating_object_name == subscript.value.as_string()
                     ):

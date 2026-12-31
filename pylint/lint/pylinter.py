@@ -2,6 +2,9 @@
 # For details: https://github.com/pylint-dev/pylint/blob/main/LICENSE
 # Copyright (c) https://github.com/pylint-dev/pylint/blob/main/CONTRIBUTORS.txt
 
+# Errors to fix: remove a line once the file is clean for it
+# pyright: reportArgumentType=false
+
 from __future__ import annotations
 
 import argparse
@@ -460,12 +463,18 @@ class PyLinter(
         for modname in modnames:
             if modname in self._dynamic_plugins and not force:
                 continue
+            already_registered = self._registered_checkers.copy()
             try:
                 module = astroid.modutils.load_module_from_name(modname)
                 module.register(self)
                 self._dynamic_plugins[modname] = module
             except ModuleNotFoundError as mnf_e:
                 self._dynamic_plugins[modname] = mnf_e
+            finally:
+                # Also track checkers registered before ``register`` failed
+                self._registered_dynamic_plugin_checkers |= (
+                    self._registered_checkers - already_registered
+                )
 
     def load_plugin_configuration(self) -> None:
         """Call the configuration hook for plugins.
@@ -488,7 +497,9 @@ class PyLinter(
                 self.add_message(
                     "bad-plugin-value", args=(modname, module_or_error), line=0
                 )
-            elif hasattr(module_or_error, "load_configuration"):
+            elif isinstance(module_or_error, ModuleType) and hasattr(
+                module_or_error, "load_configuration"
+            ):
                 module_or_error.load_configuration(self)
 
         # We re-set all the dictionary values to True here to make sure the dict
@@ -545,7 +556,7 @@ class PyLinter(
         try:
             reporter_class = _load_reporter_by_class(reporter_name)
         except (ImportError, AttributeError, AssertionError) as e:
-            raise exceptions.InvalidReporterError(name) from e
+            raise exceptions.InvalidReporterError(reporter_name) from e
 
         return reporter_class()
 
@@ -596,10 +607,12 @@ class PyLinter(
 
         Leave messages in place as re-registering them is a no-op.
         """
-        for checker_name, checker, _ in checker_collection:
+        for entry in list(checker_collection):
+            checker_name, checker, _ = entry
             self._checkers[checker_name].remove(checker)
             if checker.reports:
                 self.deregister_reports(checker)
+            self._registered_dynamic_plugin_checkers.discard(entry)
 
     def enable_fail_on_messages(self) -> None:
         """Enable 'fail on' msgs.
@@ -1237,7 +1250,7 @@ class PyLinter(
             )
         self.stats.reset_message_count()
 
-    def generate_reports(self, verbose: bool = False) -> int | None:
+    def generate_reports(self, verbose: bool = False) -> float | None:
         """Close the whole package /module, it's time to make reports !
 
         if persistent run, pickle results for later comparison
@@ -1262,11 +1275,11 @@ class PyLinter(
             score_value = None
         return score_value
 
-    def _report_evaluation(self, verbose: bool = False) -> int | None:
+    def _report_evaluation(self, verbose: bool = False) -> float | None:
         """Make the global evaluation report."""
         # check with at least a statement (usually 0 when there is a
         # syntax error preventing pylint from further processing)
-        note = None
+        note: float | None = None
         previous_stats = load_results(self.file_state.base_name)
         if self.stats.statement == 0:
             return note
@@ -1283,17 +1296,23 @@ class PyLinter(
                 "statement": self.stats.statement,
                 "info": self.stats.info,
             }
-            note = eval(evaluation, {}, stats_dict)  # pylint: disable=eval-used
+            evaluated_note: float = eval(  # pylint: disable=eval-used
+                evaluation, {}, stats_dict
+            )
         except Exception as ex:  # pylint: disable=broad-except
             msg = f"An exception occurred while rating: {ex}"
         else:
-            self.stats.global_note = note
-            msg = f"Your code has been rated at {note:.2f}/10"
+            note = evaluated_note
+            self.stats.global_note = evaluated_note
+            msg = f"Your code has been rated at {evaluated_note:.2f}/10"
             if previous_stats:
                 pnote = previous_stats.global_note
                 if pnote is not None:
-                    msg += f" (previous run: {pnote:.2f}/10, {note - pnote:+.2f})"
-            if note < self.config.fail_under:
+                    msg += (
+                        f" (previous run: {pnote:.2f}/10, "
+                        f"{evaluated_note - pnote:+.2f})"
+                    )
+            if evaluated_note < self.config.fail_under:
                 msg += f" -- below fail-under threshold ({self.config.fail_under})"
 
             if verbose:

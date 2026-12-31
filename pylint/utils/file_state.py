@@ -2,6 +2,9 @@
 # For details: https://github.com/pylint-dev/pylint/blob/main/LICENSE
 # Copyright (c) https://github.com/pylint-dev/pylint/blob/main/CONTRIBUTORS.txt
 
+# Errors to fix: remove a line once the file is clean for it
+# pyright: reportArgumentType=false
+
 from __future__ import annotations
 
 import collections
@@ -108,8 +111,6 @@ class FileState:
             # Set state for all lines for this block, if the
             # warning is applied to nodes.
             if msg.scope == WarningScope.NODE:
-                if lineno > firstchildlineno:
-                    state = True
                 first_, last_ = node.block_range(lineno)
                 # pylint: disable=useless-suppression
                 # For block nodes first_ is their definition line. For example, we
@@ -158,6 +159,14 @@ class FileState:
                 if line in lines:  # state change in the same block
                     state = lines[line]
                     original_lineno = line
+                elif (
+                    msg.scope == WarningScope.NODE
+                    and firstchildlineno < lineno
+                    and line < lineno
+                ):
+                    # A pragma after the first statement of its block does not
+                    # apply to the lines before it: keep their current state.
+                    continue
 
                 self._set_message_state_on_line(msg, line, state, original_lineno)
 

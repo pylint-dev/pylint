@@ -2,6 +2,10 @@
 # For details: https://github.com/pylint-dev/pylint/blob/main/LICENSE
 # Copyright (c) https://github.com/pylint-dev/pylint/blob/main/CONTRIBUTORS.txt
 
+# Errors to fix: remove a line once the file is clean for it
+# pyright: reportArgumentType=false
+# pyright: reportAttributeAccessIssue=false
+
 """Checkers for various standard library functions."""
 
 from __future__ import annotations
@@ -285,9 +289,9 @@ DEPRECATED_METHODS: dict[int, DeprecationDict] = {
             "importlib.resources.contents",
             "locale.resetlocale",
             "re.template",
-            "unittest.findTestCases",
-            "unittest.makeSuite",
-            "unittest.getTestCaseNames",
+            "unittest.loader.findTestCases",
+            "unittest.loader.makeSuite",
+            "unittest.loader.getTestCaseNames",
             "unittest.TestLoader.loadTestsFromModule",
             "unittest.TestLoader.loadTestsFromTestCase",
             "unittest.TestLoader.getTestCaseNames",
@@ -309,6 +313,8 @@ DEPRECATED_METHODS: dict[int, DeprecationDict] = {
         },
         (3, 13, 0): {
             "ctypes.SetPointerType",
+            "glob.glob0",
+            "glob.glob1",
             "pathlib.PurePath.is_reserved",
             "platform.java_ver",
             "pydoc.is_package",
@@ -328,6 +334,9 @@ DEPRECATED_METHODS: dict[int, DeprecationDict] = {
             "symtable.Class.get_methods",
             "sys._clear_type_cache",
             "sysconfig.expand_makefile_vars",
+            "tkinter.Variable.trace_variable",
+            "tkinter.Variable.trace_vdelete",
+            "tkinter.Variable.trace_vinfo",
         },
         (3, 15, 0): {
             "http.cookies.BaseCookie.js_output",
@@ -425,10 +434,6 @@ DEPRECATED_CLASSES: dict[tuple[int, int, int], dict[str, set[str]]] = {
         },
     },
     (3, 13, 0): {
-        "glob": {
-            "glob.glob0",
-            "glob.glob1",
-        },
         "http.server": {
             "CGIHTTPRequestHandler",
         },
@@ -447,7 +452,7 @@ DEPRECATED_CLASSES: dict[tuple[int, int, int], dict[str, set[str]]] = {
             "ExecError",
         },
         "typing": {
-            "._UnionGenericAlias",
+            "_UnionGenericAlias",
         },
     },
     (3, 15, 0): {
@@ -492,6 +497,9 @@ DEPRECATED_ATTRIBUTES: DeprecationDict = {
         "tarfile.TarFile.tarfile",
         "traceback.TracebackException.exc_type",
         "typing.AnyStr",
+    },
+    (3, 14, 0): {
+        "pdb.Pdb.curframe_locals",
     },
     (3, 15, 0): {
         "imaplib.IMAP4.file",
@@ -726,7 +734,9 @@ class StdlibChecker(DeprecatedMixin, BaseChecker):
                 self._deprecated_arguments.update(args_list)
         for since_vers, class_list in DEPRECATED_CLASSES.items():
             if since_vers <= sys.version_info:
-                self._deprecated_classes.update(class_list)
+                # A module can be listed for several versions: merge, don't replace
+                for module, classes in class_list.items():
+                    self._deprecated_classes.setdefault(module, set()).update(classes)
         for since_vers, decorator_list in DEPRECATED_DECORATORS.items():
             if since_vers <= sys.version_info:
                 self._deprecated_decorators.update(decorator_list)
@@ -818,11 +828,18 @@ class StdlibChecker(DeprecatedMixin, BaseChecker):
                 if name == COPY_COPY:
                     self._check_shallow_copy_environ(node)
                 elif name in ENV_GETTERS:
-                    self._check_env_function(node, inferred)
+                    self._check_env_function(node, name)
                 elif name == SUBPROCESS_RUN:
                     self._check_for_check_kw_in_run(node)
                 elif name in DEBUG_BREAKPOINTS:
                     self.add_message("forgotten-debug-statement", node=node)
+            elif (
+                isinstance(inferred, astroid.BoundMethod)
+                and inferred.name == "get"
+                and isinstance(inferred.bound, astroid.Instance)
+                and inferred.bound.qname() == OS_ENVIRON
+            ):
+                self._check_env_function(node, "os.environ.get")
             self.check_deprecated_method(node, inferred)
 
     @utils.only_required_for_messages("boolean-datetime")
@@ -853,6 +870,8 @@ class StdlibChecker(DeprecatedMixin, BaseChecker):
             if isinstance(node.parent, nodes.ClassDef):
                 self._check_lru_cache_decorators(node)
             self._check_dispatch_decorators(node)
+
+    visit_asyncfunctiondef = visit_functiondef
 
     def _check_lru_cache_decorators(self, node: nodes.FunctionDef) -> None:
         """Check if instance methods are decorated with functools.lru_cache."""
@@ -1005,7 +1024,7 @@ class StdlibChecker(DeprecatedMixin, BaseChecker):
             confidence = INFERENCE if mode_from_default else HIGH
             try:
                 if open_module in PATHLIB_MODULE:
-                    match node.func.attrname:
+                    match func_name:
                         case "read_text":
                             encoding_arg = utils.get_argument_from_call(
                                 node, position=0, keyword="encoding"
@@ -1039,7 +1058,7 @@ class StdlibChecker(DeprecatedMixin, BaseChecker):
                         "unspecified-encoding", node=node, confidence=confidence
                     )
 
-    def _check_env_function(self, node: nodes.Call, infer: nodes.FunctionDef) -> None:
+    def _check_env_function(self, node: nodes.Call, name: str) -> None:
         env_name_kwarg = "key"
         env_value_kwarg = "default"
         if node.keywords:
@@ -1058,7 +1077,7 @@ class StdlibChecker(DeprecatedMixin, BaseChecker):
                 node=node,
                 message="invalid-envvar-value",
                 call_arg=utils.safe_infer(env_name_arg),
-                infer=infer,
+                name=name,
                 allow_none=False,
             )
 
@@ -1072,7 +1091,7 @@ class StdlibChecker(DeprecatedMixin, BaseChecker):
         if env_value_arg:
             self._check_invalid_envvar_value(
                 node=node,
-                infer=infer,
+                name=name,
                 message="invalid-envvar-default",
                 call_arg=utils.safe_infer(env_value_arg),
                 allow_none=True,
@@ -1081,7 +1100,7 @@ class StdlibChecker(DeprecatedMixin, BaseChecker):
     def _check_invalid_envvar_value(
         self,
         node: nodes.Call,
-        infer: nodes.FunctionDef,
+        name: str,
         message: str,
         call_arg: InferenceResult | None,
         allow_none: bool,
@@ -1089,7 +1108,14 @@ class StdlibChecker(DeprecatedMixin, BaseChecker):
         if call_arg is None or isinstance(call_arg, util.UninferableBase):
             return
 
-        name = infer.qname()
+        if (
+            message == "invalid-envvar-default"
+            and isinstance(node.parent, nodes.Call)
+            and isinstance(node.parent.func, nodes.Name)
+            and node.parent.func.name in {"bool", "float", "int"}
+        ):
+            return
+
         if isinstance(call_arg, nodes.Const):
             emit = False
             match call_arg.value:

@@ -2,6 +2,11 @@
 # For details: https://github.com/pylint-dev/pylint/blob/main/LICENSE
 # Copyright (c) https://github.com/pylint-dev/pylint/blob/main/CONTRIBUTORS.txt
 
+# Errors to fix: remove a line once the file is clean for it
+# pyright: reportArgumentType=false
+# pyright: reportAttributeAccessIssue=false
+# pyright: reportOperatorIssue=false
+
 """Docstring checker from the basic checker."""
 
 from __future__ import annotations
@@ -79,9 +84,10 @@ class DocStringChecker(_BasicChecker):
                 "default": NO_REQUIRED_DOC_RGX,
                 "type": "regexp",
                 "metavar": "<regexp>",
-                "help": "Regular expression which should only match "
-                "function or class names that do not require a "
-                "docstring.",
+                "help": "Regular expression matching function or class names "
+                "that do not require a docstring. For matching functions, the "
+                "docparams extension also skips all its checks, even when a docstring "
+                "is present.",
             },
         ),
         (

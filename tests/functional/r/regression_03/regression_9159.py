@@ -28,3 +28,33 @@ class B(A):
 
 
 B.f1().f2()
+
+
+# Regression test for https://github.com/pylint-dev/pylint/issues/11119:
+# same as #9159 with a bare ``super()``, with and without annotations.
+class C(A):
+    @classmethod
+    def f1(cls) -> typing.Self:
+        return super().f1()
+
+    def f2(self):
+        pass
+
+
+class UntypedA:
+    @classmethod
+    def f1(cls):
+        return cls()
+
+
+class UntypedB(UntypedA):
+    @classmethod
+    def f1(cls):
+        return super().f1()
+
+    def f2(self):
+        pass
+
+
+C.f1().f2()
+UntypedB.f1().f2()
