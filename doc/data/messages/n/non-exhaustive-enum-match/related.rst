@@ -1,0 +1,2 @@
+- `Value patterns <https://docs.python.org/3/reference/compound_stmts.html#value-patterns>`_
+- `Enum members and aliases <https://docs.python.org/3/howto/enum.html#duplicating-enum-members-and-values>`_

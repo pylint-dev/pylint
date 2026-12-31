@@ -1,0 +1,4 @@
+non-exhaustive-enum-match:27:4:31:16:paint:Match does not cover Color.BLUE:INFERENCE
+non-exhaustive-enum-match:33:4:35:27:paint:Match does not cover Color.RED, Color.GREEN:INFERENCE
+non-exhaustive-enum-match:45:4:47:16:aliases:Match does not cover Status.ERROR:INFERENCE
+non-exhaustive-enum-match:51:4:53:16:aliases:Match does not cover Phase.END:INFERENCE

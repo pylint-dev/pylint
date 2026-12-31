@@ -1,0 +1,5 @@
+Add the optional ``pylint.extensions.enum_match`` checker. Its
+``non-exhaustive-enum-match`` message lists the enum members missing from
+a ``match`` statement.
+
+Closes #8636

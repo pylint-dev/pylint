@@ -1,0 +1,6 @@
+[MAIN]
+load-plugins=pylint.extensions.enum_match
+
+[MESSAGES CONTROL]
+disable=all
+enable=non-exhaustive-enum-match
