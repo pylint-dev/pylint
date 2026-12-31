@@ -735,10 +735,13 @@ class FormatChecker(BaseTokenChecker, BaseRawFileChecker):
             if not line.endswith("\n"):
                 self.add_message("missing-final-newline", line=lineno + offset)
                 continue
-            # We don't test for trailing whitespaces in strings
-            # See https://github.com/pylint-dev/pylint/issues/6936
-            # and https://github.com/pylint-dev/pylint/issues/3822
-            if tokens.type(line_start) != tokenize.STRING:
+            # A standalone one-line string can have whitespace after its quotes.
+            # A following string may span lines and contain the whitespace itself.
+            if tokens.type(line_start) != tokenize.STRING or (
+                len(split_lines) == 1
+                and tokens.type(line_start + 1)
+                in {tokenize.NEWLINE, tokenize.NL, tokenize.COMMENT}
+            ):
                 self.check_trailing_whitespace_ending(line, lineno + offset)
 
         # This check is purposefully simple and doesn't rstrip since this is running
