@@ -376,7 +376,8 @@ class BasicChecker(_BasicChecker):
                 # astroid.exceptions.InferenceError are false positives
                 # see https://github.com/pylint-dev/pylint/pull/8185
                 if isinstance(inferred, (nodes.FunctionDef, nodes.Lambda)):
-                    call_inferred = list(inferred.infer_call_result(node))
+                    # There is no call here, so there is no caller to give to astroid
+                    call_inferred = list(inferred.infer_call_result(caller=None))
             except astroid.InferenceError:
                 call_inferred = None
             if call_inferred:
