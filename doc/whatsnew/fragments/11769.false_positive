@@ -1,0 +1,4 @@
+Fix a false positive for ``used-before-assignment`` when an assignment expression in a
+conditional expression is nested inside several dictionaries or lists.
+
+Closes #11769
