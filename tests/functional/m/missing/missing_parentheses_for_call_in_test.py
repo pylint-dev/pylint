@@ -173,3 +173,23 @@ if Thing.is_supported:  # [missing-parentheses-for-call-in-test]
 
 if my_thing.is_supported:  # [missing-parentheses-for-call-in-test]
     pass
+
+# pylint: disable-next=import-error, wrong-import-position, wrong-import-order
+from unknown_library import cached_property
+
+
+class Lock:
+    """An unknown decorator, such as a third-party cached_property, may turn a
+    method into a value, so no parentheses are missing."""
+
+    def __init__(self):
+        self.status = "locked"
+
+    @cached_property
+    def is_locked(self):
+        return self.status == "locked"
+
+    def state(self):
+        if self.is_locked:
+            return "locked"
+        return "unlocked"
