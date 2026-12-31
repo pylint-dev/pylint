@@ -148,3 +148,16 @@ def implicit_arguments_good():
             for row in rows
         ]
     )
+
+    def format_row(data):
+        return "{alpha} {beta}".format(**data)
+
+
+def implicit_arguments_bad():
+    def date_tuple():
+        return (2020, 1, 2, 3, 4, 5)
+
+    print("%04d" % date_tuple())  # [consider-using-f-string]
+
+    def format_row(data):
+        return "{alpha}".format(**data)  # [consider-using-f-string]

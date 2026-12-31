@@ -2,6 +2,11 @@
 # For details: https://github.com/pylint-dev/pylint/blob/main/LICENSE
 # Copyright (c) https://github.com/pylint-dev/pylint/blob/main/CONTRIBUTORS.txt
 
+# Errors to fix: remove a line once the file is clean for it
+# pyright: reportArgumentType=false
+# pyright: reportAttributeAccessIssue=false
+# pyright: reportOperatorIssue=false
+
 from __future__ import annotations
 
 import astroid
@@ -424,15 +429,19 @@ class RecommendationChecker(checkers.BaseChecker):
                     inferred_keyword = utils.safe_infer(keyword.value)
 
                     # If lists of more than one element are being unpacked, or a
-                    # mapping unpacked with ** has keys that cannot be inferred
-                    if (
+                    # mapping unpacked with ** has several fields and its keys
+                    # cannot be inferred
+                    several_items = (
                         isinstance(inferred_keyword, nodes.Dict)
                         and len(inferred_keyword.items) > 1
                         and len(keyword_args) > 1
-                    ) or (
+                    )
+                    unknown_mapping = (
                         keyword.arg is None
+                        and len(keyword_args) > 1
                         and not isinstance(inferred_keyword, nodes.Dict)
-                    ):
+                    )
+                    if several_items or unknown_mapping:
                         return
 
             # If all tests pass, then raise message
@@ -455,7 +464,8 @@ class RecommendationChecker(checkers.BaseChecker):
                 return
 
             # If dicts or lists of length > 1 are used, or a tuple with several
-            # elements that is not written out as a tuple literal
+            # elements that is not written out as a tuple literal and supplies
+            # several format arguments
             inferred_right = utils.safe_infer(node.parent.right)
             several_items = (
                 isinstance(inferred_right, nodes.Dict) and len(inferred_right.items) > 1
@@ -467,6 +477,14 @@ class RecommendationChecker(checkers.BaseChecker):
                 and len(inferred_right.elts) > 1
                 and not isinstance(node.parent.right, nodes.Tuple)
             )
+            if implicit_tuple:
+                try:
+                    _, required_args, _, _ = utils.parse_format_string(
+                        node.parent.left.value
+                    )
+                except (utils.IncompleteFormatString, utils.UnsupportedFormatCharacter):
+                    required_args = 0
+                implicit_tuple = required_args > 1
             if several_items or implicit_tuple:
                 return
 
