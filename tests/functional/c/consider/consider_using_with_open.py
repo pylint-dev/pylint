@@ -7,6 +7,7 @@ to a separate file. This is no longer the case but the files remain split.
 """
 from contextlib import contextmanager
 from pathlib import Path
+from typing import TextIO
 
 myfile = open("test.txt", encoding="utf-8")  # [consider-using-with]
 
@@ -159,3 +160,36 @@ class TestControlFlow:
         if predicate:
             return open("foo", encoding="utf8")  # must not trigger
         return open("bar", encoding="utf8")  # must not trigger
+
+
+def test_annotated_assignment_used_in_with():
+    handle: TextIO = open("foo", encoding="utf-8")  # must not trigger
+    with handle:
+        return handle.read()
+
+
+def test_annotated_assignment_not_used_in_with():
+    handle: TextIO = open("foo", encoding="utf-8")  # [consider-using-with]
+    return handle.read()
+
+
+def test_annotated_assignment_redefined_before_with():
+    handle: TextIO = open("foo", encoding="utf-8")  # [consider-using-with]
+    handle: TextIO = open("bar", encoding="utf-8")  # must not trigger
+    with handle:
+        return handle.read()
+
+
+def test_annotation_without_value():
+    handle: TextIO
+    handle = open("foo", encoding="utf-8")  # must not trigger
+    with handle:
+        return handle.read()
+
+
+class AnnotatedAttribute:
+    def __init__(self):
+        self.handle = None
+
+    def open_file(self):
+        self.handle: TextIO = open("foo", encoding="utf-8")  # [consider-using-with]
