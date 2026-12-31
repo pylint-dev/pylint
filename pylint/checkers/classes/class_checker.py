@@ -2361,7 +2361,12 @@ a metaclass class method.",
     def _is_classmethod(func: nodes.LocalsDictNodeNG) -> bool:
         """Check if the given *func* node is a class method."""
         return isinstance(func, nodes.FunctionDef) and (
-            func.type == "classmethod" or func.name == "__class_getitem__"
+            func.type == "classmethod"
+            or func.name == "__class_getitem__"
+            # Astroid only sets ``type`` for the literal ``@classmethod``
+            # decorator, but ``decoratornames()`` also resolves aliases
+            # such as ``from builtins import classmethod as cm``.
+            or "builtins.classmethod" in func.decoratornames()
         )
 
     @staticmethod
@@ -2529,7 +2534,7 @@ a metaclass class method.",
         # metaclass
         elif metaclass:
             # metaclass __new__ or classmethod
-            if node.type == "classmethod":
+            if self._is_classmethod(node):
                 self._check_first_arg_config(
                     first,
                     self.linter.config.valid_metaclass_classmethod_first_arg,
@@ -2547,7 +2552,7 @@ a metaclass class method.",
                     node.name,
                 )
         # regular class with class method
-        elif node.type == "classmethod" or node.name == "__class_getitem__":
+        elif self._is_classmethod(node):
             self._check_first_arg_config(
                 first,
                 self.linter.config.valid_classmethod_first_arg,
