@@ -1603,10 +1603,6 @@ accessed. Python regular expressions are accepted.",
             # those errors are handled by different warnings.
             return
 
-        # Build the set of keyword arguments, checking for duplicate keywords,
-        # and count the positional arguments.
-        call_site = arguments.CallSite.from_call(node)
-
         # Warn about duplicated keyword arguments, such as `f=24, **{'f': 24}`.
         # This does not depend on the signature, so built-ins are checked too.
         # Ignore duplicate keys within one mapping: the mapping itself resolves
@@ -1642,6 +1638,9 @@ accessed. Python regular expressions are accepted.",
             # Duplicate parameter name (see duplicate-argument).  We can't really
             # make sense of the function call in this case, so just return.
             return
+
+        # Build the set of keyword arguments, and count the positional arguments.
+        call_site = arguments.CallSite.from_call(node)
 
         if call_site.has_invalid_arguments() or call_site.has_invalid_keywords():
             # Can't make sense of this.

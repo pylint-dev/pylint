@@ -20,3 +20,7 @@ with open("file", "r", encoding="utf8", **{"encoding": "ascii"}) as f:  # [repea
     f.read()
 print("Hello", sep=" ", **{"end": "!"})
 print(**{"end": "!", "end": "?"})  # [duplicate-key]
+
+OTHER = {"end": "?"}
+print("Hello", **{**OTHER}, end="!")  # [repeated-keyword]
+print("Hello", **{**OTHER, "sep": " "})
