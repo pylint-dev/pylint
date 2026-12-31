@@ -3,3 +3,8 @@ disallowed-name:6:0:6:9:foo:"Disallowed name ""foo""":HIGH
 disallowed-name:10:0:10:3::"Disallowed name ""foo""":HIGH
 invalid-name:11:0:11:3::"Constant name ""aaa"" doesn't conform to UPPER_CASE naming style":HIGH
 disallowed-name:13:9:13:12:test:"Disallowed name ""foo""":HIGH
+disallowed-name:19:15:19:18:lambda_parameters.<lambda>:"Disallowed name ""foo""":HIGH
+disallowed-name:20:15:20:18:lambda_parameters.<lambda>:"Disallowed name ""foo""":HIGH
+disallowed-name:21:16:21:19:lambda_parameters.<lambda>:"Disallowed name ""foo""":HIGH
+disallowed-name:22:18:22:21:lambda_parameters.<lambda>:"Disallowed name ""foo""":HIGH
+disallowed-name:23:17:23:20:lambda_parameters.<lambda>:"Disallowed name ""foo""":HIGH
