@@ -63,3 +63,32 @@ except:
     pass
 else: pass  # [multiple-statements]
 finally: pass  # [multiple-statements]
+
+# Test for multiple statements on case lines
+def match_inline(arg):
+    match arg:
+        case 1: return 1  # [multiple-statements]
+        case 2 if arg: return 2  # [multiple-statements]
+        case 3: arg = 1; return arg  # [multiple-statements]
+        case (
+            4 | 5
+        ) if arg: return 4
+        case (
+            6): return 6  # [multiple-statements]
+        case _: pass  # [multiple-statements]
+    return 0
+
+
+def match_on_separate_lines(arg):
+    match arg:
+        case 1:
+            return 1
+        case 2 if arg:
+            return 2
+        case [
+            1,
+            2,
+        ]:
+            return 3
+        case _:
+            return 0

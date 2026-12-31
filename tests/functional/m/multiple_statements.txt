@@ -12,3 +12,8 @@ multiple-statements:50:9:50:13::More than one statement on a single line:HIGH
 multiple-statements:57:6:57:10::More than one statement on a single line:HIGH
 multiple-statements:64:6:64:10::More than one statement on a single line:HIGH
 multiple-statements:65:9:65:13::More than one statement on a single line:HIGH
+multiple-statements:70:16:70:24:match_inline:More than one statement on a single line:HIGH
+multiple-statements:71:23:71:31:match_inline:More than one statement on a single line:HIGH
+multiple-statements:72:16:72:23:match_inline:More than one statement on a single line:HIGH
+multiple-statements:77:16:77:24:match_inline:More than one statement on a single line:HIGH
+multiple-statements:78:16:78:20:match_inline:More than one statement on a single line:HIGH
