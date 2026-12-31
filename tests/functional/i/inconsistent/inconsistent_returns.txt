@@ -21,3 +21,7 @@ inconsistent-return-statements:407:0:407:36:async_inconsistent_returns:Either al
 inconsistent-return-statements:412:0:412:38:nested_function_with_the_same_name:Either all return statements in a function should return an expression, or none of them should.:UNDEFINED
 inconsistent-return-statements:421:0:421:44:nested_async_function_with_the_same_name:Either all return statements in a function should return an expression, or none of them should.:UNDEFINED
 inconsistent-return-statements:430:0:430:34:raise_unknown_exception_in_try:Either all return statements in a function should return an expression, or none of them should.:UNDEFINED
+inconsistent-return-statements:439:0:439:37:nested_function_returning_a_value:Either all return statements in a function should return an expression, or none of them should.:UNDEFINED
+inconsistent-return-statements:447:0:447:43:nested_async_function_returning_a_value:Either all return statements in a function should return an expression, or none of them should.:UNDEFINED
+inconsistent-return-statements:455:0:455:35:nested_method_returning_a_value:Either all return statements in a function should return an expression, or none of them should.:UNDEFINED
+inconsistent-return-statements:464:0:464:44:nested_function_in_try_returning_a_value:Either all return statements in a function should return an expression, or none of them should.:UNDEFINED
