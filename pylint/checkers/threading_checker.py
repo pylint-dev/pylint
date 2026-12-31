@@ -49,7 +49,8 @@ class ThreadingChecker(BaseChecker):
             if isinstance(context_manager, nodes.Call):
                 infered_function = safe_infer(context_manager.func)
                 if not isinstance(
-                    infered_function, (nodes.ClassDef, nodes.FunctionDef, bases.UnboundMethod)
+                    infered_function,
+                    (nodes.ClassDef, nodes.FunctionDef, bases.UnboundMethod),
                 ):
                     continue
                 qname = infered_function.qname()
