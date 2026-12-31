@@ -67,15 +67,19 @@ class NotChecker(checkers.BaseChecker):
             frame = node.frame()
             if frame.name == "__ne__" and operator == "==":
                 return
-            for _type in (utils.node_type(left), utils.node_type(right)):
-                if not _type:
-                    return
-                if isinstance(_type, self.skipped_nodes):
-                    return
-                if isinstance(_type, astroid.Instance) and any(
-                    _type.is_subtype_of(qname) for qname in self.skipped_classnames
-                ):
-                    return
+            # Reversing identity comparisons is always equivalent and does not
+            # depend on operand types. In particular, "not x is None" can be
+            # simplified to "x is not None" even though node_type(None) is None.
+            if operator not in {"is", "is not"}:
+                for _type in (utils.node_type(left), utils.node_type(right)):
+                    if not _type:
+                        return
+                    if isinstance(_type, self.skipped_nodes):
+                        return
+                    if isinstance(_type, astroid.Instance) and any(
+                        _type.is_subtype_of(qname) for qname in self.skipped_classnames
+                    ):
+                        return
             suggestion = (
                 f"{left.as_string()} {self.reverse_op[operator]} {right.as_string()}"
             )

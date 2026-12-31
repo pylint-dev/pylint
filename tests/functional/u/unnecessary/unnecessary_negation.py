@@ -85,3 +85,21 @@ def tolerated_set_subclass_statements():
         pass
     if not FrozenSetSubclass('bar') < FrozenSetSubclass('foobaz'):
         pass
+
+
+def unnecessary_negation_identity_comparisons():
+    """PEP 8 recommends ``is not`` over ``not ... is``."""
+    value = object()
+    sentinel = object()
+    if not value is sentinel:  # [unnecessary-negation]
+        pass
+    if not value is None:  # [unnecessary-negation]
+        pass
+    if not None is value:  # [unnecessary-negation]
+        pass
+    if not value is not None:  # [unnecessary-negation]
+        pass
+    if not unknown is None:  # [unnecessary-negation]
+        pass
+    if value is not None:
+        pass

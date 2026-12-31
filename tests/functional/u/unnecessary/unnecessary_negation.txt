@@ -14,3 +14,8 @@ unnecessary-negation:34:7:34:22:unnecessary_negation:"Consider changing ""not 2 
 unnecessary-negation:36:7:36:28:unnecessary_negation:"Consider changing ""not someint == 'test'"" to ""someint != 'test'""":UNDEFINED
 unnecessary-negation:38:7:38:27:unnecessary_negation:"Consider changing ""not someint is not 1"" to ""someint is 1""":UNDEFINED
 unnecessary-negation:40:7:40:32:unnecessary_negation:"Consider changing ""not someint not in [3, 4]"" to ""someint in [3, 4]""":UNDEFINED
+unnecessary-negation:94:7:94:28:unnecessary_negation_identity_comparisons:"Consider changing ""not value is sentinel"" to ""value is not sentinel""":UNDEFINED
+unnecessary-negation:96:7:96:24:unnecessary_negation_identity_comparisons:"Consider changing ""not value is None"" to ""value is not None""":UNDEFINED
+unnecessary-negation:98:7:98:24:unnecessary_negation_identity_comparisons:"Consider changing ""not None is value"" to ""None is not value""":UNDEFINED
+unnecessary-negation:100:7:100:28:unnecessary_negation_identity_comparisons:"Consider changing ""not value is not None"" to ""value is None""":UNDEFINED
+unnecessary-negation:102:7:102:26:unnecessary_negation_identity_comparisons:"Consider changing ""not unknown is None"" to ""unknown is not None""":UNDEFINED

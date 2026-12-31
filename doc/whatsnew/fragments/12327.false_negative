@@ -1,0 +1,5 @@
+Fix a false negative for ``unnecessary-negation`` when negating an identity
+comparison against ``None`` (for example ``not x is None``), which PEP 8
+recommends writing as ``x is not None``.
+
+Closes #12327
