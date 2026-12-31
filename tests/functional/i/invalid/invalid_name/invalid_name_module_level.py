@@ -80,3 +80,14 @@ output = Theme()
 from xml.etree import ElementTree
 
 XML = ElementTree.XML
+
+
+# A function can reassign a module-level variable with global.
+is_installed = False
+INSTALL_COUNT = 0  # [invalid-name]
+
+
+def install():
+    global is_installed, INSTALL_COUNT  # [global-statement]
+    is_installed = True
+    INSTALL_COUNT += 1
