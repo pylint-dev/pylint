@@ -47,3 +47,14 @@ try:
     value = MY_DICTIONARY["key_one"]
 except KeyError:
     value = 0
+
+try:  # [too-many-try-statements]
+    value = MY_DICTIONARY["key_one"]
+    value += 1
+except* KeyError:
+    pass
+
+try:
+    value = MY_DICTIONARY["key_one"]
+except* KeyError:
+    value = 0
