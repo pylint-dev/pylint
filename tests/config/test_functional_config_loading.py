@@ -62,6 +62,16 @@ def default_configuration(
     return runner.linter.config.__dict__
 
 
+@pytest.fixture(autouse=True)
+def _do_not_save_results(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Don't write the stats of the linted file in the cache directory of pylint.
+
+    These tests all lint a file with the same name, so when the tests run in parallel
+    several of them write the same stats file at once, and the error goes to stderr.
+    """
+    monkeypatch.setattr("pylint.lint.pylinter.save_results", lambda *_: None)
+
+
 @pytest.mark.parametrize("configuration_path", CONFIGURATION_PATHS)
 def test_functional_config_loading(
     configuration_path: str,

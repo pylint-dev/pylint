@@ -167,7 +167,13 @@ def test_inherit_from_std_ex_recursive_definition() -> None:
       datetime.datetime = First
       datetime.datetime = Second
       """)
-    assert not utils.inherit_from_std_ex(node)
+    try:
+        assert not utils.inherit_from_std_ex(node)
+    finally:
+        # astroid adds the two assignments to datetime.datetime above to the
+        # cached datetime module: clear the cache so that the tests running
+        # after this one in the same process don't infer First and Second.
+        astroid.MANAGER.clear_cache()
 
 
 def test_get_node_last_lineno_simple() -> None:

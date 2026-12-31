@@ -43,7 +43,7 @@ jobs:
         python-version: &matrix-python-version ["3.11", "3.12", "3.13", "3.14", "3.15"]
         include:
           - os: ubuntu-latest
-            python-version: "pypy-3.11-v7.3.20"
+            python-version: "pypy-3.11"
     runs-on: ${{ matrix.os }}
     outputs:
       python-key: ${{ steps.generate-python-key.outputs.key }}
@@ -101,14 +101,14 @@ jobs:
           . venv/bin/activate
           pip install . --no-deps
           pip list | grep 'astroid\|pylint'
-          python -m pytest --durations=10 --cov --cov-report= tests/
+          python -m pytest -n auto --durations=10 --cov --cov-report= tests/
       - &run-minimal-messages-config
         name: Run functional tests with minimal messages config
         if: inputs.astroid_sha == ''
         run: |
           . venv/bin/activate
           pip list | grep 'astroid\|pylint'
-          python -m pytest -vv --minimal-messages-config tests/test_functional.py
+          python -m pytest -n auto -vv --minimal-messages-config tests/test_functional.py
       - name: Upload coverage artifact
         if: inputs.astroid_sha == ''
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -219,4 +219,4 @@ jobs:
           . venv\\Scripts\\activate
           pip install . --no-deps
           pip list | grep 'astroid\|pylint'
-          python -m pytest --durations=10 tests/
+          python -m pytest -n auto --durations=10 tests/

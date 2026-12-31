@@ -1,5 +1,5 @@
 """Test deprecated imports inside version and non-version guards."""
-# pylint: disable=no-name-in-module,unused-import
+# pylint: disable=no-name-in-module,unused-import,useless-version-check
 
 import sys
 

@@ -142,3 +142,45 @@ lambda6 = lambda x,y: x.__or__(y) # [unnecessary-dunder-call]
 lambda7 = lambda x: x.__iter__() # [unnecessary-dunder-call]
 lambda8 = lambda z: z.__hash__() # [unnecessary-dunder-call]
 lambda9 = lambda n: (4).__rmul__(n) # [unnecessary-dunder-call]
+
+
+# Explicit descriptor binding has no equivalent function or operator.
+class Descriptor:
+    def __get__(self, instance, owner=None):
+        return instance.value
+
+    def __set__(self, instance, value):
+        instance.value = value
+
+    def __delete__(self, instance):
+        del instance.value
+
+class DescriptorTarget:
+    def __init__(self):
+        self.value = 0
+
+
+descriptor = Descriptor()
+target = DescriptorTarget()
+descriptor.__set__(target, 1)
+assert descriptor.__get__(target, DescriptorTarget) == 1
+descriptor.__delete__(target)
+
+
+# Allow use of dunder methods looked up explicitly on the class of an object,
+# even if that class can't be inferred
+def ge_from_gt(self, other):
+    result = type(self).__gt__(self, other)
+    if result is NotImplemented:
+        return result
+    return result or self == other
+
+def default_repr(obj):
+    return obj.__class__.__repr__(obj)
+
+# Still flag instances obtained through the class
+def class_name_length(obj):
+    return obj.__class__.__name__.__len__() # [unnecessary-dunder-call]
+
+def repr_of_new_instance(obj):
+    return type(obj)().__repr__() # [unnecessary-dunder-call]
