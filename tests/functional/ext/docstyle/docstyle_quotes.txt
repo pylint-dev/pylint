@@ -6,3 +6,5 @@ bad-docstring-quotes:36:0:36:24:single_after_comment:"Bad docstring quotes in fu
 bad-docstring-quotes:46:0:46:22:ClassWithComment:"Bad docstring quotes in class, expected """""", given '''":HIGH
 bad-docstring-quotes:57:0:57:23:multiline_signature:"Bad docstring quotes in function, expected """""", given '":HIGH
 bad-docstring-quotes:63:0:63:20:inline_docstring:"Bad docstring quotes in function, expected """""", given """:HIGH
+bad-docstring-quotes:76:0:76:15:café_single:"Bad docstring quotes in function, expected """""", given '":HIGH
+bad-docstring-quotes:79:0:79:10:Café:"Bad docstring quotes in class, expected """""", given """:HIGH

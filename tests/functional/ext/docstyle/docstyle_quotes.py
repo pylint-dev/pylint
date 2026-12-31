@@ -1,5 +1,5 @@
 """Checks of Dosctrings 'bad-docstring-quotes'"""
-# pylint: disable=docstring-first-line-empty,too-few-public-methods,missing-class-docstring, undefined-variable
+# pylint: disable=docstring-first-line-empty,too-few-public-methods,missing-class-docstring, undefined-variable,non-ascii-name
 
 
 class FFFF:
@@ -61,3 +61,19 @@ def multiline_signature(  # [bad-docstring-quotes]
 
 
 def inline_docstring(): "Inline documentation."  # [bad-docstring-quotes]
+
+
+def cafe(): """Correct."""
+
+
+def café(): """Correct."""
+
+
+def café_block():
+    """Correct."""
+
+
+def café_single(): 'Incorrect.'  # [bad-docstring-quotes]
+
+
+class Café: "Incorrect."  # [bad-docstring-quotes]

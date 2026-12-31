@@ -71,7 +71,8 @@ class DocStringStyleChecker(checkers.BaseChecker):
             # or a multiline signature precede it.
             doc_node = node.doc_node
             line = linecache.getline(node.root().file, doc_node.lineno)
-            line = line[doc_node.col_offset :]
+            # AST column offsets are measured in UTF-8 bytes.
+            line = line.encode("utf-8")[doc_node.col_offset :].decode("utf-8")
             if line and line.find('"""') == 0:
                 return
             if line and "'''" in line:
