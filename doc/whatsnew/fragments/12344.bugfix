@@ -1,0 +1,4 @@
+Fix a crash in ``using-constant-test`` and ``missing-parentheses-for-call-in-test`` when the
+accessor of a property, such as ``MyClass.my_property.fget``, is used as a condition.
+
+Refs #12344
