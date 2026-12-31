@@ -1,0 +1,4 @@
+Fix a false negative for ``too-many-try-statements`` when the ``try`` block
+uses ``except*`` handlers.
+
+Closes #12329
