@@ -1,0 +1,4 @@
+Fix a false negative for ``implicit-str-concat`` when the string is assigned with an
+annotation, such as ``name: str = "a" "b"``.
+
+Refs #12376
