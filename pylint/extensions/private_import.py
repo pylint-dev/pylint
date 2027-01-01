@@ -194,7 +194,12 @@ class PrivateImportChecker(BaseChecker):
                 name_node.name in all_used_type_annotations
                 and not utils.is_node_in_type_annotation_context(name_node)
             ):
-                all_used_type_annotations[name_node.name] = False
+                _, assignments = name_node.lookup(name_node.name)
+                if any(
+                    isinstance(assignment, (nodes.Import, nodes.ImportFrom))
+                    for assignment in assignments
+                ):
+                    all_used_type_annotations[name_node.name] = False
 
     def _populate_type_annotations_function(
         self, node: nodes.FunctionDef, all_used_type_annotations: dict[str, bool]

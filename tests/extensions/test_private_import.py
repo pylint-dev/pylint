@@ -110,3 +110,24 @@ def get_type() -> PublicType:
         )
         with self.assertAddsMessages(msg):
             self.walk(runtime)
+
+    def test_shadowed_names_do_not_count_as_runtime_uses(self) -> None:
+        module = astroid.parse(
+            """
+from _external_private import _AttributeHolder
+
+def show(value: _AttributeHolder):
+    return value
+
+def identity(_AttributeHolder):
+    return _AttributeHolder
+
+def other():
+    _AttributeHolder = 123
+    return _AttributeHolder
+""",
+            path="module.py",
+        )
+
+        with self.assertNoMessages():
+            self.walk(module)
