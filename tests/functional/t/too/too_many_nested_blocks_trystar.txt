@@ -1,0 +1,2 @@
+too-many-nested-blocks:7:4:15:28:too_many_nested_blocks:Too many nested blocks (6/5):UNDEFINED
+too-many-nested-blocks:19:4:31:16:nested_except_star_blocks:Too many nested blocks (6/5):UNDEFINED

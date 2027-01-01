@@ -1,0 +1,4 @@
+Fix a false negative for ``too-many-nested-blocks`` where a ``try/except*`` block
+was not counted as a nesting level.
+
+Refs #12366
