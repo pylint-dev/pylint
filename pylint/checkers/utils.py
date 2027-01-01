@@ -1277,6 +1277,42 @@ def _is_abstract_class_name(name: str) -> bool:
     return is_mixin or is_abstract or is_base
 
 
+def _is_dataclass_field(klass: nodes.ClassDef, name: str) -> bool:
+    """Return whether ``name`` is a field of the dataclass or of one of its bases.
+
+    astroid gives the fields of a dataclass an unknown value.
+    """
+    return any(
+        isinstance(attribute, nodes.Unknown)
+        for owner in (klass, *klass.ancestors())
+        for attribute in owner.instance_attrs.get(name, ())
+    )
+
+
+def is_converted_in_post_init(node: nodes.NodeNG) -> bool:
+    """Return whether ``node`` is a dataclass field that ``__post_init__`` converts.
+
+    In ``self.field = Type(**self.field)``, the field that is read still holds the
+    value given to ``__init__``, which may not have the annotated type yet.
+    """
+    if not (isinstance(node, nodes.Attribute) and isinstance(node.expr, nodes.Name)):
+        return False
+    match statement := node.statement():
+        case nodes.Assign(targets=[nodes.AssignAttr() as target]) | nodes.AnnAssign(
+            target=nodes.AssignAttr() as target
+        ):
+            match method := statement.frame():
+                case nodes.FunctionDef(
+                    name="__post_init__", parent=nodes.ClassDef(is_dataclass=True)
+                ):
+                    return (
+                        method.argnames()[:1] == [node.expr.name]
+                        and target.as_string() == node.as_string()
+                        and _is_dataclass_field(method.parent, node.attrname)
+                    )
+    return False
+
+
 def is_inside_abstract_class(node: nodes.NodeNG) -> bool:
     while node is not None:
         if isinstance(node, nodes.ClassDef):
