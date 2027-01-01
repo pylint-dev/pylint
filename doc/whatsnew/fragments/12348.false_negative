@@ -1,0 +1,4 @@
+Fix a false negative for ``consider-using-join`` when the string accumulator
+is initialized with a type annotation.
+
+Closes #12348

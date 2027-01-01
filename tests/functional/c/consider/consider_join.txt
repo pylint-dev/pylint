@@ -14,3 +14,4 @@ consider-using-join:98:4:98:20::Consider using str.join(sequence) for concatenat
 consider-using-join:102:4:102:20::Consider using str.join(sequence) for concatenating strings from an iterable:UNDEFINED
 consider-using-join:106:4:106:20::Consider using str.join(sequence) for concatenating strings from an iterable:UNDEFINED
 consider-using-join:137:31:137:47::Consider using str.join(sequence) for concatenating strings from an iterable:UNDEFINED
+consider-using-join:145:4:145:21::Consider using str.join(sequence) for concatenating strings from an iterable:UNDEFINED
