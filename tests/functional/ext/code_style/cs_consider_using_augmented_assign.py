@@ -167,3 +167,25 @@ d2[key] = d2[previous] + d[key]
 # assignment cannot be rewritten as one without dropping the other targets.
 x = y = x + 1
 y = x = x + 1
+
+# List concatenation leaves aliases untouched, but += would mutate them (#12353).
+parts = [[1], [2]]
+result = []
+original = result
+for part in parts:
+    result = result + part
+print(original)
+
+
+def concatenate(extra):
+    items = [1]
+    alias = items
+    items = items + extra
+    return items, alias
+
+
+# Tuple concatenation rebinds the target in both forms.
+pair = (1,)
+first = pair
+pair = pair + first  # [consider-using-augmented-assign]
+print(first)

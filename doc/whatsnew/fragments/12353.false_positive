@@ -1,0 +1,4 @@
+Stop suggesting ``+=`` for list concatenation in ``consider-using-augmented-assign``.
+The suggested change could modify a list through another reference.
+
+Closes #12353

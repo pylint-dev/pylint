@@ -356,6 +356,11 @@ class CodeStyleChecker(BaseChecker):
             return
         is_aug, op = utils.is_augmented_assign(node)
         if is_aug:
+            # List concatenation creates a new list. += mutates the original in place.
+            if op == "+" and isinstance(
+                safe_infer(cast(nodes.BinOp, node.value).left), nodes.List
+            ):
+                return
             self.add_message(
                 "consider-using-augmented-assign",
                 args=f"{op}=",
