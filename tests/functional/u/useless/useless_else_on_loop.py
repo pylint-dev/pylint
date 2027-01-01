@@ -110,3 +110,24 @@ async def test_async_for_return(ait):
     else:  # [useless-else-on-loop]
         print("no break")
     return None
+
+
+def test_inline_else_for(items):
+    """the message is on the line of an inline else"""
+    for item in items:
+        print(item)
+    else: print("done")  # [useless-else-on-loop]
+
+
+def test_inline_else_while(value):
+    """the message is on the line of an inline else after a while loop"""
+    while value:
+        value -= 1
+    else: print("done")  # [useless-else-on-loop]
+
+
+def test_inline_else_disabled(items):
+    """an inline disable on the else line suppresses the message"""
+    for item in items:
+        print(item)
+    else: print("done")  # pylint: disable=useless-else-on-loop

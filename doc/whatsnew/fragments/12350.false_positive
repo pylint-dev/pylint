@@ -1,0 +1,3 @@
+Fix ``useless-else-on-loop`` being reported on the line before an inline ``else`` clause, so that it can now be disabled on the ``else`` line.
+
+Closes #12350

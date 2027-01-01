@@ -566,8 +566,10 @@ class BasicErrorChecker(_BasicChecker):
                 node=node,
                 # The else keyword has no AST node; the line before
                 # the first statement in the else clause is the best
-                # approximation of its location.
-                line=node.orelse[0].lineno - 1,
+                # approximation of its location. It cannot be on the
+                # line of the loop's last statement, so an inline
+                # ``else: ...`` is on the first statement's own line.
+                line=max(node.orelse[0].lineno - 1, node.body[-1].tolineno + 1),
             )
 
     def _check_in_loop(
