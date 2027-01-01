@@ -471,6 +471,38 @@ def _is_assigned_in_comprehension_condition(
     return any(element is node or element.parent_of(node) for element in elements)
 
 
+def _is_single_loop_binding(loop: nodes.For, name: str, binding: nodes.NodeNG) -> bool:
+    """Check whether the loop binds a captured name just once per frame."""
+    iterable = loop.iter
+    if not (
+        isinstance(iterable, (nodes.List, nodes.Tuple, nodes.Set))
+        and len(iterable.elts) == 1
+        and not isinstance(iterable.elts[0], nodes.Starred)
+    ):
+        return False
+
+    frame = loop.frame()
+    if frame.locals.get(name) != [binding]:
+        return False
+
+    # Assignments through nonlocal are absent from the outer frame's locals.
+    if isinstance(frame, nodes.FunctionDef) and name in _flattened_scope_names(
+        frame.nodes_of_class(nodes.Nonlocal)
+    ):
+        return False
+
+    # Another loop inside or outside this one can repeat the assignment.
+    return not any(
+        ancestor is not loop
+        and (
+            isinstance(ancestor, (nodes.For, nodes.While))
+            or utils.is_comprehension(ancestor)
+        )
+        and ancestor.frame() is frame
+        for ancestor in binding.node_ancestors()
+    )
+
+
 def _is_nonlocal_name(node: nodes.Name, frame: nodes.LocalsDictNodeNG) -> bool:
     """Checks if name node has a nonlocal declaration in the given frame."""
     if not isinstance(frame, nodes.FunctionDef):
@@ -3353,6 +3385,8 @@ class VariablesChecker(BaseChecker):
                     and node_scope.parent
                     and not isinstance(node_scope.statement(), nodes.Return)
                 ):
+                    if _is_single_loop_binding(maybe_for, node.name, assignment_node):
+                        return
                     self.add_message("cell-var-from-loop", node=node, args=node.name)
 
     def _should_ignore_redefined_builtin(self, stmt: nodes.NodeNG) -> bool:
