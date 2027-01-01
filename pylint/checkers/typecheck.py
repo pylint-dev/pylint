@@ -42,6 +42,7 @@ from pylint.checkers.utils import (
     decorated_with_property,
     has_known_bases,
     is_builtin_object,
+    is_classmethod_property,
     is_comprehension,
     is_hashable,
     is_inside_abstract_class,
@@ -2319,7 +2320,9 @@ accessed. Python regular expressions are accepted.",
         inferred = safe_infer(node)
         if inferred is None or isinstance(inferred, util.UninferableBase):
             return
-        if not supports_membership_test(inferred):
+        if not supports_membership_test(inferred) and not is_classmethod_property(
+            inferred, self.linter.config.py_version
+        ):
             self.add_message(
                 "unsupported-membership-test", args=node.as_string(), node=node
             )
@@ -2416,6 +2419,7 @@ accessed. Python regular expressions are accepted.",
         if (
             supported_protocol
             and not supported_protocol(inferred, node)
+            and not is_classmethod_property(inferred, self.linter.config.py_version)
             and not utils.in_type_checking_block(node)
         ):
             self.add_message(msg, args=node.value.as_string(), node=node.value)
@@ -2514,7 +2518,9 @@ class IterableChecker(BaseChecker):
         inferred = safe_infer(node)
         if not inferred or is_comprehension(inferred):
             return
-        if not is_iterable(inferred, check_async=check_async):
+        if not is_iterable(
+            inferred, check_async=check_async
+        ) and not is_classmethod_property(inferred, self.linter.config.py_version):
             self.add_message("not-an-iterable", args=node.as_string(), node=node)
 
     def _check_mapping(self, node: nodes.NodeNG) -> None:
@@ -2525,7 +2531,9 @@ class IterableChecker(BaseChecker):
         inferred = safe_infer(node)
         if inferred is None or isinstance(inferred, util.UninferableBase):
             return
-        if not is_mapping(inferred):
+        if not is_mapping(inferred) and not is_classmethod_property(
+            inferred, self.linter.config.py_version
+        ):
             self.add_message("not-a-mapping", args=node.as_string(), node=node)
 
     @only_required_for_messages("not-an-iterable")

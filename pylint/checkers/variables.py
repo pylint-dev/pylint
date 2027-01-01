@@ -3477,7 +3477,9 @@ class VariablesChecker(BaseChecker):
                     node, inferred, targets, len(values), details
                 )
         # attempt to check unpacking may be possible (i.e. RHS is iterable)
-        elif not utils.is_iterable(inferred):
+        elif not utils.is_iterable(inferred) and not utils.is_classmethod_property(
+            inferred, self.linter.config.py_version
+        ):
             self._report_unpacking_non_sequence(node, details)
 
     @staticmethod
