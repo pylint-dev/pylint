@@ -1,0 +1,4 @@
+Fix a false positive for ``consider-using-join`` when the loop target
+overwrites the accumulator on every iteration.
+
+Closes #12347
