@@ -5,7 +5,11 @@ on:
     branches:
       - main
       - "maintenance/**"
+  # The benchmarks take a lot of runner time: in a pull request they only run
+  # with the 'performance' label, except the ones of a single checker, that run
+  # when a checker changes.
   pull_request:
+    types: [opened, synchronize, reopened, labeled]
     paths:
       - "pylint/**"
       - "tests/benchmark/**"
@@ -16,7 +20,12 @@ on:
   workflow_dispatch:
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  # Adding another label gets its own group: it must not cancel the benchmarks
+  # that are running.
+  group: >-
+    ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}${{
+    github.event.action == 'labeled' && github.event.label.name != 'performance' &&
+    format('-{0}', github.run_id) || '' }}
   cancel-in-progress: true
 
 permissions:
@@ -25,6 +34,10 @@ permissions:
 jobs:
   benchmarks:
     name: ${{ matrix.name }}
+    if: >-
+      github.event_name != 'pull_request' ||
+      (contains(github.event.pull_request.labels.*.name, 'performance') &&
+      (github.event.action != 'labeled' || github.event.label.name == 'performance'))
     runs-on: ubuntu-latest
     # Simulation mode runs 10 to 50 times slower than normal to record the
     # call graph, and a regression in a pull request can double that.
@@ -38,21 +51,6 @@ jobs:
             mode: simulation
             markers:
               not wall_clock and not workers and not numpy_pandas and not one_checker
-            track-subprocess: false
-          # One benchmark per checker, in their own jobs: with the others they
-          # went over the timeout. In three parts, by checker name, that take
-          # about the same time.
-          - name: simulation (one checker, A to C)
-            mode: simulation
-            markers: one_checker_a_to_c
-            track-subprocess: false
-          - name: simulation (one checker, D to N)
-            mode: simulation
-            markers: one_checker_d_to_n
-            track-subprocess: false
-          - name: simulation (one checker, O to Z)
-            mode: simulation
-            markers: one_checker_o_to_z
             track-subprocess: false
           # The slowest benchmarks in simulation, in their own job to stay far
           # from the timeout.
@@ -72,7 +70,7 @@ jobs:
             mode: walltime
             markers: wall_clock
             track-subprocess: false
-    steps:
+    steps: &benchmark-steps
       - name: Check out code from GitHub
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -106,3 +104,58 @@ jobs:
           mode: ${{ matrix.mode }}
           simulation-track-subprocess: ${{ matrix.track-subprocess }}
           run: pytest tests/benchmark --codspeed -m "${{ matrix.markers }}"
+
+  checkers-changed:
+    name: Look for changes in the checkers
+    # Adding the 'performance' label cancels the benchmarks that are running, so
+    # these have to start again too. Another label changes nothing.
+    if: github.event.action != 'labeled' || github.event.label.name == 'performance'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      pull-requests: read
+    outputs:
+      result: ${{ steps.changes.outputs.result }}
+    steps:
+      - name: List the files of the pull request
+        id: changes
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          # Outside of a pull request, always run the benchmarks.
+          result=true
+          if [[ -n "$PR_NUMBER" ]]; then
+            gh api --paginate "repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER/files" \
+              --jq '.[].filename' > changed_files.txt
+            grep -qE '^(pylint/(checkers|extensions)/|tests/benchmark/|\.github/workflows/codspeed\.yaml$)' \
+              changed_files.txt || result=false
+          fi
+          echo "result=$result" >> "$GITHUB_OUTPUT"
+
+  # One benchmark per checker: in a pull request, only when a checker or the
+  # benchmarks change, with or without the label. In their own jobs, with the others they went over the
+  # timeout. In three parts, by checker name, that take about the same time.
+  benchmarks-one-checker:
+    name: ${{ matrix.name }}
+    needs: [checkers-changed]
+    if: needs.checkers-changed.outputs.result == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: simulation (one checker, A to C)
+            mode: simulation
+            markers: one_checker_a_to_c
+            track-subprocess: false
+          - name: simulation (one checker, D to N)
+            mode: simulation
+            markers: one_checker_d_to_n
+            track-subprocess: false
+          - name: simulation (one checker, O to Z)
+            mode: simulation
+            markers: one_checker_o_to_z
+            track-subprocess: false
+    steps: *benchmark-steps
