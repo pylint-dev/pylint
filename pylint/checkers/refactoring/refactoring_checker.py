@@ -2561,7 +2561,7 @@ class RefactoringChecker(checkers.BaseTokenChecker):
                 return self._is_raise_node_return_ended(node)
             case nodes.If():
                 return self._is_if_node_return_ended(node)
-            case nodes.Try():
+            case nodes.Try() | nodes.TryStar():
                 handlers = {
                     _child
                     for _child in node.get_children()
