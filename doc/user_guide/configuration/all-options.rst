@@ -803,7 +803,7 @@ Standard Checkers
 
 --no-docstring-rgx
 """"""""""""""""""
-*Regular expression matching function or class names that do not require a docstring. For matching functions, the docparams extension also skips all its checks, even when a docstring is present.*
+*Former name of skip-docstrings-rgx, which it also sets.*
 
 **Default:**  ``re.compile('^_')``
 
@@ -824,6 +824,15 @@ Standard Checkers
 *List of decorators that produce properties, such as abc.abstractproperty. Add to this list to register other decorators that produce valid properties. These decorators are taken in consideration only for invalid-name.*
 
 **Default:**  ``('abc.abstractproperty',)``
+
+
+.. _skip-docstrings-rgx-option:
+
+--skip-docstrings-rgx
+"""""""""""""""""""""
+*Regular expression matching function or class names whose docstrings are not checked, whether they are present or not. For matching functions, the docparams extension also skips all its checks.*
+
+**Default:**  ``re.compile('^_')``
 
 
 .. _typealias-rgx-option:
@@ -946,11 +955,11 @@ Standard Checkers
 
    name-group = []
 
-   no-docstring-rgx = "^_"
-
    # paramspec-rgx =
 
    property-classes = ["abc.abstractproperty"]
+
+   skip-docstrings-rgx = "^_"
 
    # typealias-rgx =
 

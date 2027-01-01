@@ -210,9 +210,9 @@ class DocstringParameterChecker(BaseChecker):
         )
         self.check_constructor_params_are_not_documented_twice(node, node_doc)
 
-        # skip functions that match the 'no-docstring-rgx' config option
-        no_docstring_rgx = self.linter.config.no_docstring_rgx
-        if no_docstring_rgx and re.match(no_docstring_rgx, node.name):
+        # skip functions that match the 'skip-docstrings-rgx' config option
+        skip_docstrings_rgx = self.linter.config.skip_docstrings_rgx
+        if skip_docstrings_rgx and re.match(skip_docstrings_rgx, node.name):
             return
 
         # skip functions smaller than 'docstring-min-length'
@@ -304,9 +304,9 @@ class DocstringParameterChecker(BaseChecker):
         if self._is_shorter_than_min_length(node):
             return
 
-        # skip functions that match the 'no-docstring-rgx' config option
-        no_docstring_rgx = self.linter.config.no_docstring_rgx
-        if no_docstring_rgx and re.match(no_docstring_rgx, func_node.name):
+        # skip functions that match the 'skip-docstrings-rgx' config option
+        skip_docstrings_rgx = self.linter.config.skip_docstrings_rgx
+        if skip_docstrings_rgx and re.match(skip_docstrings_rgx, func_node.name):
             return
 
         expected_excs = utils.possible_exc_types(node)
@@ -363,9 +363,9 @@ class DocstringParameterChecker(BaseChecker):
 
         func_node: nodes.FunctionDef = node.frame()
 
-        # skip functions that match the 'no-docstring-rgx' config option
-        no_docstring_rgx = self.linter.config.no_docstring_rgx
-        if no_docstring_rgx and re.match(no_docstring_rgx, func_node.name):
+        # skip functions that match the 'skip-docstrings-rgx' config option
+        skip_docstrings_rgx = self.linter.config.skip_docstrings_rgx
+        if skip_docstrings_rgx and re.match(skip_docstrings_rgx, func_node.name):
             return
 
         doc = utils.docstringify(
@@ -393,9 +393,9 @@ class DocstringParameterChecker(BaseChecker):
 
         func_node: nodes.FunctionDef = node.frame()
 
-        # skip functions that match the 'no-docstring-rgx' config option
-        no_docstring_rgx = self.linter.config.no_docstring_rgx
-        if no_docstring_rgx and re.match(no_docstring_rgx, func_node.name):
+        # skip functions that match the 'skip-docstrings-rgx' config option
+        skip_docstrings_rgx = self.linter.config.skip_docstrings_rgx
+        if skip_docstrings_rgx and re.match(skip_docstrings_rgx, func_node.name):
             return
 
         doc = utils.docstringify(

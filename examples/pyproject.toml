@@ -175,9 +175,6 @@ basic.module-naming-style = "snake_case"
 # Colon-delimited sets of names that determine each other's naming style when the
 # name regexes allow several styles.
 # name-group =
-# Regular expression which should only match function or class names that do not
-# require a docstring.
-basic.no-docstring-rgx = "^_"
 # Regular expression matching correct parameter specification variable names. If
 # left empty, parameter specification variable names will be checked with the set
 # naming style.
@@ -186,6 +183,10 @@ basic.no-docstring-rgx = "^_"
 # to this list to register other decorators that produce valid properties. These
 # decorators are taken in consideration only for invalid-name.
 basic.property-classes = [ "abc.abstractproperty" ]
+# Regular expression matching function or class names whose docstrings are not
+# checked, whether they are present or not. For matching functions, the docparams
+# extension also skips all its checks.
+basic.skip-docstrings-rgx = "^_"
 # Regular expression matching correct type alias names. If left empty, type alias
 # names will be checked with the set naming style.
 # typealias-rgx =
