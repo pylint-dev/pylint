@@ -131,3 +131,28 @@ def test_inline_else_disabled(items):
     for item in items:
         print(item)
     else: print("done")  # pylint: disable=useless-else-on-loop
+
+
+def test_inline_else_after_comment(items):
+    """a comment between the loop body and an inline else"""
+    for item in items:
+        print(item)
+    # No break occurred
+    else: print("done")  # [useless-else-on-loop]
+
+
+def test_inline_else_after_blank_line(items):
+    """a blank line between the loop body and an inline else"""
+    for item in items:
+        print(item)
+
+    else: print("done")  # [useless-else-on-loop]
+
+
+def test_else_followed_by_comment(items):
+    """a comment between the else keyword and its first statement"""
+    for item in items:
+        print(item)
+    else:  # [useless-else-on-loop]
+        # No break occurred
+        print("done")

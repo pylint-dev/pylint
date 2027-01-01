@@ -13,6 +13,7 @@
 from __future__ import annotations
 
 import itertools
+import tokenize
 
 import astroid
 from astroid import nodes
@@ -22,6 +23,7 @@ from pylint.checkers import utils
 from pylint.checkers.base.basic_checker import _BasicChecker
 from pylint.checkers.utils import infer_all
 from pylint.interfaces import HIGH
+from pylint.utils import tokenize_module
 
 ABC_METACLASSES = {"_py_abc.ABCMeta", "abc.ABCMeta"}  # Python 3.7+,
 # List of methods which can be redefined
@@ -164,6 +166,33 @@ def _is_singledispatchmethod_registration(node: nodes.FunctionDef) -> bool:
             return True
 
     return False
+
+
+def _else_keyword_lineno(node: nodes.For | nodes.While) -> int:
+    """Return the line of the ``else`` keyword of a loop.
+
+    The keyword has no AST node, so look for it in the tokens between
+    the end of the loop body and the first statement of the else clause.
+    """
+    first_orelse_line: int = node.orelse[0].lineno
+    last_body_line = node.body[-1].tolineno
+    try:
+        tokens = tokenize_module(node.root())
+    except (AttributeError, OSError, SyntaxError, tokenize.TokenError):
+        tokens = []
+    for token in tokens:
+        line = token.start[0]
+        if line > first_orelse_line:
+            break
+        if (
+            line > last_body_line
+            and token.type == tokenize.NAME
+            and token.string == "else"
+        ):
+            return line
+    # The line before the first statement in the else clause is the
+    # best approximation when the source can't be read.
+    return first_orelse_line - 1
 
 
 class BasicErrorChecker(_BasicChecker):
@@ -564,12 +593,7 @@ class BasicErrorChecker(_BasicChecker):
             self.add_message(
                 "useless-else-on-loop",
                 node=node,
-                # The else keyword has no AST node; the line before
-                # the first statement in the else clause is the best
-                # approximation of its location. It cannot be on the
-                # line of the loop's last statement, so an inline
-                # ``else: ...`` is on the first statement's own line.
-                line=max(node.orelse[0].lineno - 1, node.body[-1].tolineno + 1),
+                line=_else_keyword_lineno(node),
             )
 
     def _check_in_loop(

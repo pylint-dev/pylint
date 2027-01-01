@@ -7,3 +7,6 @@ useless-else-on-loop:86:4:87:19:test_break_in_orelse_deep2:Else clause on loop w
 useless-else-on-loop:110:4:111:25:test_async_for_return:Else clause on loop without a break statement, remove the else and de-indent all the code inside it:UNDEFINED
 useless-else-on-loop:119:4:119:23:test_inline_else_for:Else clause on loop without a break statement, remove the else and de-indent all the code inside it:UNDEFINED
 useless-else-on-loop:126:4:126:23:test_inline_else_while:Else clause on loop without a break statement, remove the else and de-indent all the code inside it:UNDEFINED
+useless-else-on-loop:141:4:141:23:test_inline_else_after_comment:Else clause on loop without a break statement, remove the else and de-indent all the code inside it:UNDEFINED
+useless-else-on-loop:149:4:149:23:test_inline_else_after_blank_line:Else clause on loop without a break statement, remove the else and de-indent all the code inside it:UNDEFINED
+useless-else-on-loop:156:4:158:21:test_else_followed_by_comment:Else clause on loop without a break statement, remove the else and de-indent all the code inside it:UNDEFINED
