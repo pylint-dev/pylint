@@ -1,0 +1,4 @@
+Fix a false positive for ``no-member`` on the machine limits of ``numpy.finfo``, such as
+``np.finfo(float).eps``, with NumPy 2.4 and later. Fixed by upgrading astroid to 4.4.3.
+
+Closes #10806
