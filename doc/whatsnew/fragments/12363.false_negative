@@ -1,0 +1,4 @@
+Fix false negatives for ``return-in-finally`` and ``lost-exception`` in the
+``finally`` clause of a ``try/except*`` block.
+
+Refs #12363

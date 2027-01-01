@@ -1,0 +1,2 @@
+return-in-finally:12:8:12:23:return_in_finally:'return' shadowed by the 'finally' clause.:HIGH
+return-in-finally:23:16:23:27:nested_return_in_finally:'return' shadowed by the 'finally' clause.:HIGH
