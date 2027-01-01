@@ -317,3 +317,30 @@ def test_an_operand_without_a_call_may_be_written_twice():
         pass
     if crates[0] > apples and apples > crates[0]: # [impossible-comparison]
         pass
+
+
+def test_operand_keeps_its_parentheses():
+    """An operand that does not bind tighter than a comparison stays parenthesized.
+
+    ``a or b < c < d`` means ``a or (b < c < d)``, not ``(a or b) < c < d``.
+    """
+    a, b, c, d = 1, 2, 3, 4
+    if (a or b) < c and c < d: # [chained-comparison]
+        pass
+    if a < (b and c) and (b and c) < d: # [chained-comparison]
+        pass
+    if (a if b else c) < d and d < 5: # [chained-comparison]
+        pass
+    if (not a) < b and b < c: # [chained-comparison]
+        pass
+    if (a < b) < c and c < d: # [chained-comparison]
+        pass
+    if (a := b) < c and c < d: # [chained-comparison]
+        pass
+    if (a or b) >= c and c >= (a or b): # [chained-comparison-all-equal]
+        pass
+    # These bind tighter than a comparison, so they need no parentheses.
+    if (a | b) < c and c < d: # [chained-comparison]
+        pass
+    if (a + b) < c and c < d: # [chained-comparison]
+        pass

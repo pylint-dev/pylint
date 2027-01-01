@@ -105,6 +105,8 @@ class _ComparisonGraph:
         ``source_count``: how many source-level ``Compare`` statements were
             folded into this graph. Used to tell whether path extraction
             actually shortened the chain.
+        ``parenthesized``: operands that do not bind tighter than a comparison.
+            ``(a or b) < c`` must not be rendered as ``a or b < c``.
     """
 
     edges: dict[_ComparisonOperand, set[_ComparisonOperand]] = field(
@@ -118,6 +120,10 @@ class _ComparisonGraph:
         default_factory=lambda: collections.defaultdict(int)
     )
     source_count: int = 0
+    parenthesized: set[_ComparisonOperand] = field(default_factory=set)
+
+    def render(self, operand: _ComparisonOperand) -> str:
+        return f"({operand})" if operand in self.parenthesized else str(operand)
 
 
 CALLS_THAT_COULD_BE_REPLACED_BY_WITH = frozenset(
@@ -1579,7 +1585,7 @@ class RefactoringChecker(checkers.BaseTokenChecker):
             paths = get_paths(segment.edges, segment.indegree, segment.frequency)
             rendered.extend(
                 sorted(
-                    self._render_path(piece, segment.symbols)
+                    self._render_path(piece, segment)
                     for path in paths
                     for piece in self._split_at_literal_equalities(
                         path, segment.symbols
@@ -1767,7 +1773,7 @@ class RefactoringChecker(checkers.BaseTokenChecker):
     @staticmethod
     def _render_path(
         path: tuple[_ComparisonOperand, ...],
-        symbols: dict[_ComparisonEdge, str],
+        graph: _ComparisonGraph,
     ) -> str:
         """Render a graph path as the suggested simplified Python expression.
 
@@ -1780,19 +1786,21 @@ class RefactoringChecker(checkers.BaseTokenChecker):
         not ``2 == b``) and when a lone variable heads it (``a > 10``, not
         ``10 < a``).
         """
-        edge_symbols = [symbols[path[i], path[i + 1]] for i in range(len(path) - 1)]
+        edge_symbols = [
+            graph.symbols[path[i], path[i + 1]] for i in range(len(path) - 1)
+        ]
         lone_variable_first = isinstance(path[0], str) and not any(
             isinstance(operand, str) for operand in path[1:]
         )
         if lone_variable_first or all(symbol == "==" for symbol in edge_symbols):
-            rendered = str(path[0])
+            rendered = graph.render(path[0])
             for i, symbol in enumerate(edge_symbols):
-                rendered += f" {symbol} {path[i + 1]}"
+                rendered += f" {symbol} {graph.render(path[i + 1])}"
             return rendered
-        rendered = str(path[-1])
+        rendered = graph.render(path[-1])
         for i in range(len(path) - 1, 0, -1):
-            symbol = _REVERSED_COMPARE[symbols[path[i - 1], path[i]]]
-            rendered += f" {symbol} {path[i - 1]}"
+            symbol = _REVERSED_COMPARE[graph.symbols[path[i - 1], path[i]]]
+            rendered += f" {symbol} {graph.render(path[i - 1])}"
         return rendered
 
     def _add_compare_to_graph(
@@ -1841,6 +1849,12 @@ class RefactoringChecker(checkers.BaseTokenChecker):
             return False
 
         const_values.extend(pending_consts)
+        operand_nodes = (statement.left, *(right for _, right in statement.ops))
+        graph.parenthesized.update(
+            operand
+            for operand, operand_node in zip(operands, operand_nodes)
+            if operand_node.op_precedence() <= statement.op_precedence()
+        )
         for i, operator in enumerate(operators):
             left, right = operands[i], operands[i + 1]
             # Make the graph always point from larger to smaller.
@@ -1975,7 +1989,7 @@ class RefactoringChecker(checkers.BaseTokenChecker):
             self.add_message(
                 "chained-comparison-all-equal",
                 node=node,
-                args=(" == ".join(str(operand) for operand in cycle),),
+                args=(" == ".join(graph.render(operand) for operand in cycle),),
                 confidence=HIGH,
             )
 
