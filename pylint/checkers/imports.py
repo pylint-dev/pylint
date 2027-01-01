@@ -97,6 +97,8 @@ def _get_first_import(
 ) -> tuple[nodes.Import | nodes.ImportFrom | None, str | None]:
     """Return the node where [base.]<name> is imported or None if not found."""
     fullname = f"{base}.{name}" if base else name
+    # ``level`` is None when looking at the module from inside a function
+    is_relative = isinstance(node, nodes.ImportFrom) and bool(node.level)
 
     first = None
     found = False
@@ -109,7 +111,7 @@ def _get_first_import(
             continue
         if isinstance(first, nodes.Import):
             # ``import x`` is absolute, so it never repeats a relative import
-            if not level and any(fullname == iname[0] for iname in first.names):
+            if not is_relative and any(fullname == iname[0] for iname in first.names):
                 found = True
                 break
             for imported_name, imported_alias in first.names:

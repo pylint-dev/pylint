@@ -47,3 +47,9 @@ import pandas._libs.algos as algos  # [reimported]
 
 import json
 from . import json as my_json
+
+
+def relative_import_in_function():
+    """A relative import doesn't repeat the absolute one of the module"""
+    from . import json as local_json  # pylint: disable=import-outside-toplevel
+    return local_json
