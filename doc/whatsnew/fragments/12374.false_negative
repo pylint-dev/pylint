@@ -1,0 +1,4 @@
+Fix a false negative for ``assignment-from-no-return`` and ``assignment-from-none`` when the
+result of the call is assigned with an annotation, such as ``x: int = func()``.
+
+Refs #12374
