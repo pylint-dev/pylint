@@ -1,0 +1,4 @@
+Fix a false positive for ``import-private-name`` when a private import is aliased and
+the alias is used only as a type annotation.
+
+Refs #12357

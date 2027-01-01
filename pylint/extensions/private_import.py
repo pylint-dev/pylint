@@ -84,7 +84,7 @@ class PrivateImportChecker(BaseChecker):
         # There are invalid imported objects, so check the name of the package
         private_module_imports = self._get_private_imports([node.modname])
         private_module_imports = self._get_type_annotation_names(
-            node, private_module_imports
+            node, private_module_imports, resolve_aliases=False
         )
         if private_module_imports:
             self.add_message(
@@ -123,7 +123,11 @@ class PrivateImportChecker(BaseChecker):
         )
 
     def _get_type_annotation_names(
-        self, node: nodes.Import | nodes.ImportFrom, names: list[str]
+        self,
+        node: nodes.Import | nodes.ImportFrom,
+        names: list[str],
+        *,
+        resolve_aliases: bool = True,
     ) -> list[str]:
         """Removes from names any names that are used as type annotations with no other
         illegal usages.
@@ -132,14 +136,18 @@ class PrivateImportChecker(BaseChecker):
             self._populate_type_annotations(node.root(), self.all_used_type_annotations)
             self.populated_annotations = True
 
+        # Annotations refer to the name bound by the import, which is the alias
+        # when the import uses "as".
+        aliases: dict[str, str] = {}
+        if resolve_aliases:
+            for original, alias in node.names:
+                if alias:
+                    aliases[original] = alias
+
         return [
             n
             for n in names
-            if n not in self.all_used_type_annotations
-            or (
-                n in self.all_used_type_annotations
-                and not self.all_used_type_annotations[n]
-            )
+            if not self.all_used_type_annotations.get(aliases.get(n, n), False)
         ]
 
     def _populate_type_annotations(
