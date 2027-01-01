@@ -66,9 +66,26 @@ class DictInitMutateChecker(BaseChecker):
                 targets=[nodes.AssignName(name=dict_name)],
                 value=nodes.Dict() as dict_node,
             ):
-                pass
-            case _:
-                return
+                self._check_next_sibling(node, dict_name, dict_node, dict_name)
+
+    @only_required_for_messages("dict-init-mutate")
+    def visit_annassign(self, node: nodes.AnnAssign) -> None:
+        """Detect dictionary mutation right after an annotated initialization."""
+        match node:
+            case nodes.AnnAssign(
+                target=nodes.AssignName(name=dict_name),
+                value=nodes.Dict() as dict_node,
+            ):
+                target = f"{dict_name}: {node.annotation.as_string()}"
+                self._check_next_sibling(node, dict_name, dict_node, target)
+
+    def _check_next_sibling(
+        self,
+        node: nodes.Assign | nodes.AnnAssign,
+        dict_name: str,
+        dict_node: nodes.Dict,
+        target: str,
+    ) -> None:
 
         next_sibling = node.next_sibling()
         match next_sibling:
@@ -78,7 +95,9 @@ class DictInitMutateChecker(BaseChecker):
             ) if name == dict_name and not _references_name(
                 dict_name, key_node, val_node
             ):
-                suggestion = self._build_suggestion(dict_name, dict_node, next_sibling)
+                suggestion = self._build_suggestion(
+                    dict_name, dict_node, next_sibling, target
+                )
                 self.add_message(
                     "dict-init-mutate",
                     node=node,
@@ -91,6 +110,7 @@ class DictInitMutateChecker(BaseChecker):
         dict_name: str,
         dict_node: nodes.Dict,
         first_mutation: nodes.Assign,
+        target: str,
     ) -> str:
         """Build a suggested dictionary literal from the init and subsequent
         mutations.
@@ -119,7 +139,7 @@ class DictInitMutateChecker(BaseChecker):
                         break
                 sibling = sibling.next_sibling()
 
-        return f"{dict_name} = {truncated_dict_suggestion(_items())}"
+        return f"{target} = {truncated_dict_suggestion(_items())}"
 
 
 def register(linter: PyLinter) -> None:
