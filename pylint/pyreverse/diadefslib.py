@@ -2,9 +2,6 @@
 # For details: https://github.com/pylint-dev/pylint/blob/main/LICENSE
 # Copyright (c) https://github.com/pylint-dev/pylint/blob/main/CONTRIBUTORS.txt
 
-# Errors to fix: remove a line once the file is clean for it
-# pyright: reportArgumentType=false
-
 """Handle diagram generation options for class diagram or default diagrams."""
 
 from __future__ import annotations
@@ -242,7 +239,7 @@ class DefaultDiadefGenerator(LocalsVisitor, DiaDefGenerator):
     def visit_importfrom(self, node: nodes.ImportFrom) -> None:
         """Visit nodes.ImportFrom  and catch modules for package diagram."""
         if self.pkgdiagram and self._should_include_by_depth(node):
-            self.pkgdiagram.add_from_depend(node, node.modname)
+            self.pkgdiagram.add_from_depend(node, node.modname or "")
 
 
 class ClassDiadefGenerator(DiaDefGenerator):
