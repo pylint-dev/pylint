@@ -483,7 +483,7 @@ class ImportsChecker(DeprecatedMixin, BaseChecker):
         BaseChecker.__init__(self, linter)
         self.import_graph: defaultdict[str, set[str]] = defaultdict(set)
         self._imports_stack: list[tuple[ImportNode, str]] = []
-        self._non_import_nodes: list[nodes.NodeNG] = []
+        self._preceding_non_import: dict[ImportNode, nodes.NodeNG] = {}
         self._module_pkg: dict[Any, Any] = (
             {}
         )  # mapping of modules to the pkg they belong in
@@ -560,6 +560,13 @@ class ImportsChecker(DeprecatedMixin, BaseChecker):
     def visit_module(self, node: nodes.Module) -> None:
         """Store if current module is a package, i.e. an __init__ file."""
         self._current_module_package = node.package
+        last_non_import: nodes.NodeNG | None = None
+        for statement in node.body:
+            if isinstance(statement, (nodes.Import, nodes.ImportFrom)):
+                if last_non_import is not None:
+                    self._preceding_non_import[statement] = last_non_import
+            elif not self._is_allowed_before_import(statement):
+                last_non_import = statement
 
     def visit_import(self, node: nodes.Import) -> None:
         """Triggered when an import statement is seen."""
@@ -622,7 +629,7 @@ class ImportsChecker(DeprecatedMixin, BaseChecker):
         if any(self.linter.is_message_enabled(m) for m in ISORT_MESSAGES):
             self.isort_leave_module(node)
         self._imports_stack = []
-        self._non_import_nodes = []
+        self._preceding_non_import = {}
 
     def isort_leave_module(self, node: nodes.Module) -> None:
         # Check imports are grouped by category (standard, 3rd party, local)
@@ -656,58 +663,32 @@ class ImportsChecker(DeprecatedMixin, BaseChecker):
                 continue
             met.add(package)
 
-    def compute_first_non_import_node(
-        self,
-        node: (
-            nodes.Expr
-            | nodes.Comprehension
-            | nodes.IfExp
-            | nodes.Assign
-            | nodes.AnnAssign
-            | nodes.AssignAttr
-        ),
-    ) -> None:
-        # Track non-import nodes at module level
-        if not isinstance(node.parent, nodes.Module):
-            return
-        if isinstance(node, nodes.AnnAssign) and node.value is None:
-            return
-        if isinstance(node, (nodes.Assign, nodes.AnnAssign)):
-            targets = node.targets if isinstance(node, nodes.Assign) else [node.target]
-            # Add compatibility for module level dunder names
-            # https://www.python.org/dev/peps/pep-0008/#module-level-dunder-names
-            valid_targets = [
-                isinstance(target, nodes.AssignName)
-                and target.name.startswith("__")
-                and target.name.endswith("__")
-                for target in targets
-            ]
-            if all(valid_targets):
-                return
-
-        self._non_import_nodes.append(node)
-
-    visit_annassign = visit_assign = visit_assignattr = compute_first_non_import_node
-    visit_ifexp = visit_comprehension = visit_expr = compute_first_non_import_node
-
-    def visit_functiondef(
-        self,
-        node: (
-            nodes.FunctionDef
-            | nodes.AsyncFunctionDef
-            | nodes.While
-            | nodes.For
-            | nodes.ClassDef
-        ),
-    ) -> None:
-        # Track non-import nodes at module level
-        if not isinstance(node.parent, nodes.Module):
-            return
-        self._non_import_nodes.append(node)
-
-    visit_asyncfunctiondef = visit_classdef = visit_for = visit_while = (
-        visit_functiondef
-    )
+    @staticmethod
+    def _is_allowed_before_import(statement: nodes.NodeNG) -> bool:
+        """Check if PEP 8 or common usage accepts `statement` above an import."""
+        match statement:
+            case (
+                nodes.If()
+                | nodes.Match()
+                | nodes.Try()
+                | nodes.TryStar()
+                | nodes.With()
+            ):
+                # These can contain conditional or filtered imports
+                return True
+            case nodes.Assign(targets=targets):
+                pass
+            case nodes.AnnAssign(target=target) | nodes.AugAssign(target=target):
+                targets = [target]
+            case _:
+                return False
+        # https://peps.python.org/pep-0008/#module-level-dunder-names
+        return all(
+            isinstance(target, nodes.AssignName)
+            and target.name.startswith("__")
+            and target.name.endswith("__")
+            for target in targets
+        )
 
     def _check_lazy_import(self, node: ImportNode) -> None:
         """Check that a PEP 810 lazy import is in a position Python allows.
@@ -770,39 +751,30 @@ class ImportsChecker(DeprecatedMixin, BaseChecker):
 
         Send a message  if `node` comes before another instruction
         """
-        # Check if import comes after a non-import statement
-        if self._non_import_nodes:
-            # Check for inline pragma on the import line
-            if not self.linter.is_message_enabled(
-                "wrong-import-position", node.fromlineno
-            ):
-                self.linter.add_ignored_message(
-                    "wrong-import-position", node.fromlineno, node
-                )
-                return
+        non_import = self._preceding_non_import.get(node)
+        if non_import is None:
+            return
 
-            # Check for pragma on the preceding non-import statement
-            most_recent_non_import = None
-            for non_import_node in self._non_import_nodes:
-                if non_import_node.fromlineno < node.fromlineno:
-                    most_recent_non_import = non_import_node
-                else:
-                    break
+        # Check for inline pragma on the import line
+        if not self.linter.is_message_enabled("wrong-import-position", node.fromlineno):
+            self.linter.add_ignored_message(
+                "wrong-import-position", node.fromlineno, node
+            )
+            return
 
-            if most_recent_non_import:
-                check_line = most_recent_non_import.fromlineno
-                if not self.linter.is_message_enabled(
-                    "wrong-import-position", check_line
-                ):
-                    self.linter.add_ignored_message(
-                        "wrong-import-position", check_line, most_recent_non_import
-                    )
-                    self.linter.add_ignored_message(
-                        "wrong-import-position", node.fromlineno, node
-                    )
-                    return
+        # Check for pragma on the preceding non-import statement
+        if not self.linter.is_message_enabled(
+            "wrong-import-position", non_import.fromlineno
+        ):
+            self.linter.add_ignored_message(
+                "wrong-import-position", non_import.fromlineno, non_import
+            )
+            self.linter.add_ignored_message(
+                "wrong-import-position", node.fromlineno, node
+            )
+            return
 
-            self.add_message("wrong-import-position", node=node, args=node.as_string())
+        self.add_message("wrong-import-position", node=node, args=node.as_string())
 
     def _record_import(
         self,

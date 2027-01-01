@@ -1,4 +1,6 @@
-Fix a false negative for ``wrong-import-position`` after module-level annotated
-assignments with a value.
+Fix false negatives for ``wrong-import-position``: every module-level statement above an
+import now counts, including annotated assignments (``value: int = 1`` or ``value: int``),
+augmented assignments, ``assert``, ``del``, ``raise`` and type aliases. Module-level dunder
+names and ``if``, ``try``, ``with`` and ``match`` blocks are still accepted.
 
 Closes #12313
