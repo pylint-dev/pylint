@@ -2765,14 +2765,19 @@ class VariablesChecker(BaseChecker):
                 VariablesChecker._maybe_used_and_assigned_at_once(elt)
                 for elt in defstmt.value.elts
                 if isinstance(elt, (*NODES_WITH_VALUE_ATTR, nodes.IfExp, nodes.Match))
-            ) or any(defstmt.value.nodes_of_class(nodes.IfExp))
+            ) or VariablesChecker._assigns_in_ternary(defstmt.value)
         match value := defstmt.value:
             case nodes.IfExp():
                 return True
             case nodes.Lambda(body=nodes.IfExp()):
                 return True
-            case nodes.Dict() if any(value.nodes_of_class(nodes.IfExp)):
+            case nodes.Dict() if any(
+                isinstance(item[0], nodes.IfExp) or isinstance(item[1], nodes.IfExp)
+                for item in value.items
+            ):
                 return True
+            case nodes.Dict():
+                return VariablesChecker._assigns_in_ternary(value)
             case nodes.Call():
                 pass
             case _:
@@ -2785,6 +2790,16 @@ class VariablesChecker(BaseChecker):
                 and isinstance(call.func.expr, nodes.IfExp)
             )
             for call in value.nodes_of_class(klass=nodes.Call)
+        )
+
+    @staticmethod
+    def _assigns_in_ternary(node: nodes.NodeNG) -> bool:
+        """Check if `node` contains, at any depth, a ternary with an assignment
+        expression such as ``x if (x := f()) else None``.
+        """
+        return any(
+            any(ternary.nodes_of_class(nodes.NamedExpr))
+            for ternary in node.nodes_of_class(nodes.IfExp)
         )
 
     def _is_builtin(self, name: str) -> bool:

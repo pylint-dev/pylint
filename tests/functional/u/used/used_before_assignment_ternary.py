@@ -49,6 +49,13 @@ def dictionary_items_valid():
         },
     }
 
+def nested_list_valid():
+    """assignment nested inside a list"""
+    var = [
+        {"a": str(nested if (nested:=2) else None)},
+    ]
+    print(var)
+
 def complex_valid():
     """assignment within complex call expression"""
     var = str(bar(bar(a if (a:=1) else 0))).lower().upper()
@@ -59,3 +66,9 @@ def foo(x, y, z):
     return x+y+z
 
 bar = lambda x : x
+
+def nested_ternary_without_assignment(cond):
+    """a ternary that assigns nothing does not hide an unrelated use"""
+    result = {"a": {"b": 1 if cond else 2}, "c": result}  # [used-before-assignment]
+    other = [str(1 if cond else 2), other]  # [used-before-assignment]
+    return result, other
