@@ -1,0 +1,4 @@
+﻿Fix a false negative for ``import-private-name`` when a private import was used as a
+function annotation and also referenced at runtime.
+
+Closes #12356

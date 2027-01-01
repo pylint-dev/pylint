@@ -18,5 +18,6 @@ import-private-name:107:0:107:41::Imported private module (_private_module5):HIG
 import-private-name:111:0:111:42::Imported private module (_private_module6):HIGH
 import-private-name:114:0:114:40::Imported private object (_PrivateClass3):HIGH
 import-private-name:119:0:119:34::Imported private module (_private_module_unreachable):HIGH
-import-private-name:141:0:141:39::Imported private module (_private_module_x):HIGH
-not-callable:148:25:148:29::'' is not callable:UNDEFINED
+import-private-name:125:0:125:37::Imported private object (_AttributeHolder):HIGH
+import-private-name:150:0:150:39::Imported private module (_private_module_x):HIGH
+not-callable:157:25:157:29::'' is not callable:UNDEFINED
