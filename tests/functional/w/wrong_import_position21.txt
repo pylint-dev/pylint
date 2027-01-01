@@ -1,0 +1,3 @@
+wrong-import-position:11:0:11:9::"Import ""import os"" should be placed at the top of the module":UNDEFINED
+wrong-import-position:14:0:14:15::"Import ""import datetime"" should be placed at the top of the module":UNDEFINED
+wrong-import-position:15:0:15:20::"Import ""from sys import path"" should be placed at the top of the module":UNDEFINED
