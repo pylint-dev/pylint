@@ -8,10 +8,14 @@
 Benchmarks
 ----------
 
-`CodSpeed <https://codspeed.io/>`_ runs the benchmarks in ``tests/benchmark`` on every
-pull request that changes ``pylint``, and comments when a benchmark gets slower or
-faster than on ``main``. Most benchmarks count CPU instructions, so their results do
-not depend on the machine, and the CodSpeed dashboard shows which function changed.
+`CodSpeed <https://codspeed.io/>`_ runs the benchmarks in ``tests/benchmark`` on ``main``,
+and comments on a pull request when a benchmark gets slower or faster than on ``main``.
+In a pull request, the benchmarks of a single checker run when a checker or the
+benchmarks change. The others run when the pull request changes ``pylint`` and has the
+``performance`` label, that a maintainer can add at any time.
+
+Most benchmarks count CPU instructions, so their results do not depend on the machine,
+and the CodSpeed dashboard shows which function changed.
 
 ``test_bench_cold_start`` is the exception: it measures the time to lint one file in a
 new interpreter, to catch a slower startup. That time depends on the machine GitHub
