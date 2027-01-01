@@ -5,6 +5,7 @@
 """Unit tests for the imports checker."""
 
 import os
+from pathlib import Path
 
 import astroid
 from pytest import CaptureFixture, MonkeyPatch
@@ -299,4 +300,30 @@ class TestImportsChecker(CheckerTestCase):
             astroid.MANAGER.clear_cache()
         output, errors = capsys.readouterr()
         assert "Cyclic import (module1 -> module1.derived)" in output
+        assert errors == ""
+
+    @staticmethod
+    def test_reimported_relative_import_without_init(
+        capsys: CaptureFixture[str], tmp_path: Path
+    ) -> None:
+        """Without ``__init__.py``, ``from . import json`` can't be resolved.
+
+        It still isn't the ``json`` of the standard library.
+        """
+        module = tmp_path / "module.py"
+        module.write_text(
+            "import json\n"
+            "from . import json as my_json\n"
+            "def load():\n"
+            "    from . import json as local_json\n"
+            "import json as real_reimport\n",
+            encoding="utf-8",
+        )
+        Run(
+            [str(module), "--disable=all", "--enable=reimported", "-sn"],
+            exit=False,
+        )
+        output, errors = capsys.readouterr()
+        assert output.count("W0404") == 1
+        assert "module.py:5:0: W0404: Reimport 'json' (imported line 1)" in output
         assert errors == ""
