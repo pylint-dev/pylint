@@ -20,3 +20,9 @@ unused-private-member:298:4:298:23:Pony.__get_fur_color:Unused private member `P
 unused-private-member:343:8:343:15:TypeSelfCallInMethod.b:Unused private member `TypeSelfCallInMethod.__a`:UNDEFINED
 unused-private-member:353:8:353:19:Item.__init__:Unused private member `Item.__item`:UNDEFINED
 unused-private-member:359:4:359:17:TypeOfOtherObject.__private:Unused private member `TypeOfOtherObject.__private(self)`:UNDEFINED
+unused-private-member:370:4:370:11:Outer:Unused private member `Outer.__value`:UNDEFINED
+unused-private-member:373:8:373:19:Outer.__init__:Unused private member `Outer.__data`:UNDEFINED
+unused-private-member:375:4:375:17:Outer.__process:Unused private member `Outer.__process(self)`:UNDEFINED
+unused-private-member:380:8:380:22:Outer.Inner:Unused private member `Inner.__unused_value`:UNDEFINED
+unused-private-member:384:12:384:30:Outer.Inner.__init__:Unused private member `Inner.__unused_data`:UNDEFINED
+unused-private-member:386:8:386:20:Outer.Inner.__unused:Unused private member `Inner.__unused(self)`:UNDEFINED

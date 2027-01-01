@@ -1,0 +1,4 @@
+Fix duplicate ``unused-private-member`` warnings for nested classes and missed
+warnings when an inner class uses a private member with the same name.
+
+Closes #12354
