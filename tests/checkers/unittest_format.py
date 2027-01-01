@@ -147,11 +147,14 @@ class TestCheckSpace(CheckerTestCase):
             '    """Class."""\t\n'
             "    def run(self):\n"
             '        """Run.""" \n'
+            "def process():\n"
+            '    "Function " "documentation." \n'
         )
         with self.assertAddsMessages(
             MessageTest("trailing-whitespace", line=1, col_offset=13, confidence=HIGH),
             MessageTest("trailing-whitespace", line=3, col_offset=16, confidence=HIGH),
             MessageTest("trailing-whitespace", line=5, col_offset=18, confidence=HIGH),
+            MessageTest("trailing-whitespace", line=7, col_offset=32, confidence=HIGH),
         ):
             self.checker.process_tokens(_tokenize_str(code))
 
