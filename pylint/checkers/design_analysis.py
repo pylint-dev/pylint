@@ -670,7 +670,7 @@ class MisdesignChecker(BaseChecker):
         if node.is_statement:
             self._inc_all_stmts(1)
 
-    def visit_try(self, node: nodes.Try) -> None:
+    def visit_try(self, node: nodes.Try | nodes.TryStar) -> None:
         """Increments the branches counter."""
         branches = len(node.handlers)
         if node.orelse:
@@ -679,6 +679,8 @@ class MisdesignChecker(BaseChecker):
             branches += 1
         self._inc_branch(node, branches)
         self._inc_all_stmts(branches)
+
+    visit_trystar = visit_try
 
     @only_required_for_messages("too-many-boolean-expressions", "too-many-branches")
     def visit_if(self, node: nodes.If) -> None:

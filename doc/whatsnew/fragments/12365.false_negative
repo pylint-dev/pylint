@@ -1,0 +1,4 @@
+Fix a false negative for ``too-many-branches`` where the handlers of a ``try/except*``
+block were not counted as branches.
+
+Refs #12365
