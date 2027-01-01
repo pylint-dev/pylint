@@ -14,7 +14,11 @@ from astroid.util import UninferableBase
 
 from pylint.checkers import BaseChecker
 from pylint.checkers.utils import safe_infer
-from pylint.constants import DUNDER_METHODS, UNNECESSARY_DUNDER_CALL_LAMBDA_EXCEPTIONS
+from pylint.constants import (
+    DUNDER_METHODS,
+    INPLACE_DUNDER_METHODS,
+    UNNECESSARY_DUNDER_CALL_LAMBDA_EXCEPTIONS,
+)
 from pylint.interfaces import HIGH
 
 if TYPE_CHECKING:
@@ -105,10 +109,21 @@ class DunderCallChecker(BaseChecker):
                 # Skip dunder calls to non instantiated classes.
                 return
 
+            method = node.func.attrname
+            suggestion = self._dunder_methods[method]
+            # Augmented assignment is a statement and needs an assignable target.
+            if method in INPLACE_DUNDER_METHODS and (
+                not isinstance(node.parent, nodes.Expr)
+                or not isinstance(
+                    node.func.expr, (nodes.Name, nodes.Attribute, nodes.Subscript)
+                )
+            ):
+                suggestion = f"Use operator.{method.strip('_')}"
+
             self.add_message(
                 "unnecessary-dunder-call",
                 node=node,
-                args=(node.func.attrname, self._dunder_methods[node.func.attrname]),
+                args=(method, suggestion),
                 confidence=HIGH,
             )
 

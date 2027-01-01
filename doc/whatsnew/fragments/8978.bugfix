@@ -1,0 +1,5 @@
+``unnecessary-dunder-call`` now suggests an in-place function such as
+``operator.iadd`` when augmented assignment would be invalid syntax,
+for example in ``groups.setdefault(key, []).__iadd__(values)``.
+
+Closes #8978
