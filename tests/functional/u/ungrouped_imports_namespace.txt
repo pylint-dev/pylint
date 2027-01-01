@@ -3,3 +3,5 @@ wrong-import-order:11:0:11:25::"third party import ""external.tool"" should be p
 ungrouped-imports:12:0:12:24::Imports from package fruit are not grouped:UNDEFINED
 ungrouped-imports:13:0:13:25::Imports from package fruit are not grouped:UNDEFINED
 wrong-import-order:13:0:13:25::"third party import ""fruit.banana.extra"" should be placed before first party imports ""fruit.apple.data"", ""fruit.apple.tools"" ":UNDEFINED
+multiple-imports:15:0:15:52::Multiple imports on one line (fruit.apple.core, fruit.banana.core):UNDEFINED
+wrong-import-order:15:0:15:52::"third party import ""fruit.banana.core"" should be placed before first party imports ""fruit.apple.data"", ""fruit.apple.tools"", ""fruit.apple.extra"", ""fruit.apple.core"" ":UNDEFINED

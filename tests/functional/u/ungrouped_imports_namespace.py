@@ -12,3 +12,4 @@ from external import tool  # [wrong-import-order]
 import fruit.apple.tools  # [ungrouped-imports]
 import fruit.banana.extra  # [wrong-import-order, ungrouped-imports]
 import fruit.apple.extra
+import fruit.apple.core, fruit.banana.core as banana  # [multiple-imports, wrong-import-order]
