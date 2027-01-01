@@ -131,7 +131,7 @@ def _cpu_count() -> int:
 
 
 class PropertyAccessors:  # pylint: disable=too-few-public-methods
-    """The accessors of a property are functions, their truth value never changes."""
+    """The accessors of a property need an instance, parentheses would not help."""
 
     @property
     def value(self):
@@ -142,10 +142,10 @@ class PropertyAccessors:  # pylint: disable=too-few-public-methods
         pass
 
 
-if PropertyAccessors.value.fget:  # [missing-parentheses-for-call-in-test]
+if PropertyAccessors.value.fget:
     pass
 
-if PropertyAccessors.value.fset:  # [missing-parentheses-for-call-in-test]
+if PropertyAccessors.value.fset:
     pass
 
 if PropertyAccessors.value.fget is not None:

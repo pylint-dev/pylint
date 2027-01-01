@@ -15,6 +15,4 @@ missing-parentheses-for-call-in-test:97:3:97:26::Using a conditional statement w
 missing-parentheses-for-call-in-test:105:3:105:20::Using a conditional statement with potentially wrong function or method call due to missing parentheses:INFERENCE
 missing-parentheses-for-call-in-test:117:3:117:19::Using a conditional statement with potentially wrong function or method call due to missing parentheses:INFERENCE
 missing-parentheses-for-call-in-test:119:5:119:22::Using a conditional statement with potentially wrong function or method call due to missing parentheses:INFERENCE
-missing-parentheses-for-call-in-test:145:3:145:31::Using a conditional statement with potentially wrong function or method call due to missing parentheses:INFERENCE
-missing-parentheses-for-call-in-test:148:3:148:31::Using a conditional statement with potentially wrong function or method call due to missing parentheses:INFERENCE
 missing-parentheses-for-call-in-test:159:3:159:17::Using a conditional statement with potentially wrong function or method call due to missing parentheses:INFERENCE
