@@ -2455,6 +2455,7 @@ a metaclass class method.",
                             frame.name == "__init__"
                             and isinstance(method, nodes.FunctionDef)
                             and method.parent is node
+                            and not utils.node_ignores_exception(_node, AttributeError)
                         ):
                             # A method called on self before the assignment does
                             # not see the attribute either: its call sites in
@@ -2471,6 +2472,7 @@ a metaclass class method.",
                         if (
                             _node.frame() is frame
                             and _node.fromlineno < lno
+                            and not utils.node_ignores_exception(_node, AttributeError)
                             and not astroid.are_exclusive(
                                 _node.statement(), defstmt, excs
                             )
