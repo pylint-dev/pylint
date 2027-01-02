@@ -1,0 +1,5 @@
+Fix a false positive for ``invalid-overridden-method`` when an async generator
+overrides a method that is not async, or the other way around. Both are called
+without ``await``.
+
+Closes #5761
