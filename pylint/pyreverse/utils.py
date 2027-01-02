@@ -25,9 +25,10 @@ from astroid.typing import InferenceResult
 
 if TYPE_CHECKING:
     from pylint.pyreverse.diagrams import ClassDiagram, PackageDiagram
+    from pylint.pyreverse.inspector import Project
 
     _CallbackT = Callable[
-        [nodes.NodeNG],
+        [nodes.NodeNG | Project],
         tuple[ClassDiagram] | tuple[PackageDiagram, ClassDiagram] | None,
     ]
     _CallbackTupleT = tuple[_CallbackT | None, _CallbackT | None]
@@ -130,10 +131,10 @@ class LocalsVisitor:
     """
 
     def __init__(self) -> None:
-        self._cache: dict[type[nodes.NodeNG], _CallbackTupleT] = {}
-        self._visited: set[nodes.NodeNG] = set()
+        self._cache: dict[type[nodes.NodeNG | Project], _CallbackTupleT] = {}
+        self._visited: set[nodes.NodeNG | Project] = set()
 
-    def get_callbacks(self, node: nodes.NodeNG) -> _CallbackTupleT:
+    def get_callbacks(self, node: nodes.NodeNG | Project) -> _CallbackTupleT:
         """Get callbacks from handler for the visited node."""
         klass = node.__class__
         methods = self._cache.get(klass)
@@ -150,7 +151,7 @@ class LocalsVisitor:
             e_method, l_method = methods
         return e_method, l_method
 
-    def visit(self, node: nodes.NodeNG) -> Any:
+    def visit(self, node: nodes.NodeNG | Project) -> Any:
         """Launch the visit starting from the given node."""
         if node in self._visited:
             return None

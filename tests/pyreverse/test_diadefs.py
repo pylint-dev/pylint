@@ -261,6 +261,18 @@ def test_known_values2(
     assert classes == [(True, "Ancestor"), (True, "Specialization")]
 
 
+def test_from_import_without_module_name(HANDLER: DiadefsHandler) -> None:
+    """A name imported with ``from . import name`` is not a package dependency."""
+    project = Project("sample")
+    project.add_module(parse("CONSTANT = 1", module_name="sample"))
+    project.add_module(parse("from . import CONSTANT", module_name="sample.module"))
+
+    package_diagram = HANDLER.get_diadefs(project, Linker(project))[0]
+
+    assert [obj.title for obj in package_diagram.objects] == ["sample", "sample.module"]
+    assert not package_diagram.relationships
+
+
 def test_known_values3(HANDLER: DiadefsHandler, PROJECT: Project) -> None:
     HANDLER.config.classes = ["Specialization"]
     cdg = ClassDiadefGenerator(Linker(PROJECT), HANDLER)
