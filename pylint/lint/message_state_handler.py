@@ -338,6 +338,21 @@ class _MessageStateHandler:
             msgids = [msg_descr]
         return any(self._is_one_message_enabled(msgid, line) for msgid in msgids)
 
+    @staticmethod
+    def _pragma_scope(action: str, msgid: str, text_before: str) -> str:
+        """Return the scope of a pragma, given the comment text in front of it.
+
+        The length of a comment line is only about that line, so a pragma that
+        follows such a comment must not reach the lines below.
+        """
+        if (
+            action in {"disable", "disable-msg"}
+            and msgid in {"line-too-long", "C0301"}
+            and text_before.strip("# \t")
+        ):
+            return "line"
+        return "module"
+
     def process_tokens(self, tokens: list[tokenize.TokenInfo]) -> None:
         """Process tokens from the current module to search for module/block level
         options.
@@ -407,7 +422,13 @@ class _MessageStateHandler:
                         if not saw_newline:
                             l_start -= 1
                         try:
-                            meth(msgid, "module", l_start)
+                            meth(
+                                msgid,
+                                self._pragma_scope(
+                                    pragma_repr.action, msgid, content[: match.start(1)]
+                                ),
+                                l_start,
+                            )
                         except (
                             exceptions.DeletedMessageError,
                             exceptions.MessageBecameExtensionError,
