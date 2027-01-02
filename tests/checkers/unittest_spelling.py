@@ -4,6 +4,8 @@
 
 """Unittest for the spelling checker."""
 
+import re
+
 import astroid
 import pytest
 
@@ -101,6 +103,57 @@ class TestSpellingChecker(CheckerTestCase):  # pylint:disable=too-many-public-me
             )
         ):
             self.checker.process_tokens(_tokenize_str("# bad coment"))
+
+    @skip_on_missing_package_or_dict
+    @set_config(
+        spelling_dict=spell_dict,
+        spelling_ignore_line_rgx=re.compile(r"SPDX-FileCopyrightText:"),
+    )
+    def test_spelling_ignore_line_rgx_skips_matching_comment(self) -> None:
+        with self.assertAddsMessages(
+            MessageTest(
+                "wrong-spelling-in-comment",
+                line=2,
+                args=(
+                    "coment",
+                    "# bad coment",
+                    "      ^^^^^^",
+                    self._get_msg_suggestions("coment"),
+                ),
+            )
+        ):
+            self.checker.process_tokens(
+                _tokenize_str(
+                    "# SPDX-FileCopyrightText: 2020-2021 Stephan Lachnit "
+                    "<stephanlachnit@protonmail.com>\n"
+                    "# bad coment"
+                )
+            )
+
+    @skip_on_missing_package_or_dict
+    @set_config(
+        spelling_dict=spell_dict,
+        spelling_ignore_line_rgx=re.compile(r"SPDX-FileCopyrightText:"),
+    )
+    def test_spelling_ignore_line_rgx_skips_matching_docstring_line(self) -> None:
+        stmt = astroid.extract_node('''def f():
+    """
+SPDX-FileCopyrightText: 2020-2021 Stephan Lachnit <stephanlachnit@protonmail.com>
+bad coment
+    """''')
+        with self.assertAddsMessages(
+            MessageTest(
+                "wrong-spelling-in-docstring",
+                line=4,
+                args=(
+                    "coment",
+                    "bad coment",
+                    "    ^^^^^^",
+                    self._get_msg_suggestions("coment"),
+                ),
+            )
+        ):
+            self.checker.visit_functiondef(stmt)
 
     @skip_on_missing_package_or_dict
     @set_config(spelling_dict=spell_dict)
