@@ -16,6 +16,25 @@ from pylint.lint import PyLinter, Run
 from pylint.reporters import CollectingReporter
 
 
+@pytest.mark.parametrize("special_slot", ["__dict__", "__weakref__"])
+def test_special_slot_does_not_conflict_with_class_variable(
+    tmp_path: Path, special_slot: str
+) -> None:
+    path = tmp_path / "example.py"
+    path.write_text(
+        f'class Example:\n    __slots__ = ("{special_slot}",)\n\n'
+        f"    @property\n    def {special_slot}(self):\n        return None\n",
+        encoding="utf-8",
+    )
+    reporter = CollectingReporter()
+    Run(
+        ["--disable=all", "--enable=class-variable-slots-conflict", str(path)],
+        reporter=reporter,
+        exit=False,
+    )
+    assert not reporter.messages
+
+
 def test_attribute_defined_outside_init_disabled(linter: PyLinter) -> None:
     checker = ClassChecker(linter)
     checker.open()
