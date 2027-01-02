@@ -377,6 +377,7 @@ All messages in the warning category:
    warning/unused-private-member
    warning/unused-variable
    warning/unused-wildcard-import
+   warning/used-global-in-annotation
    warning/useless-else-on-loop
    warning/useless-param-doc
    warning/useless-parent-delegation

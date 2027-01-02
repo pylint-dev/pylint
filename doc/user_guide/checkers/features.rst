@@ -185,6 +185,10 @@ Basic checker Messages
 :break-in-finally (W0137): *'break' discouraged inside 'finally' clause*
   Emitted when the `break` keyword is found inside a finally clause. This will
   raise a SyntaxWarning starting in Python 3.14.
+:used-global-in-annotation (W0138): *Name %r is used in annotation prior to global declaration*
+  Emitted when a name declared with ``global`` inside a function is used prior
+  to that declaration in an annotation. Although valid Python, modifying a type
+  alias via ``global`` can confuse type checkers and readers.
 :comparison-with-callable (W0143): *Comparing against a callable, did you omit the parenthesis?*
   This message is emitted when pylint detects that a comparison with a callable
   was made, which might suggest that some parenthesis were omitted, resulting
