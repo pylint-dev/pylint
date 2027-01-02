@@ -2310,7 +2310,8 @@ class RefactoringChecker(checkers.BaseTokenChecker):
         is_concat_loop = (
             aug_assign.op == "+="
             and isinstance(aug_assign.target, nodes.AssignName)
-            and len(for_loop.body) == 1
+            and isinstance(for_loop.target, nodes.AssignName)
+            and aug_assign.target.name != for_loop.target.name
             and aug_assign.target.name in result_assign_names
             and isinstance(assign.value, nodes.Const)
             and isinstance(assign.value.value, str)

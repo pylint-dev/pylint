@@ -159,3 +159,12 @@ for number in ['1', '2', '3']:
 result = ''
 for number in ['1', '2', '3']:
     result += f' {number} {number} {number} '  # f-string contains several names
+
+# Each iteration overwrites the would-be accumulator.
+result = ''
+for result in ['1', '2', '3']:
+    result += result
+
+result = ''
+for index, number in enumerate(['1', '2', '3']):
+    result += number
