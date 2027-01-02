@@ -6,7 +6,7 @@ import numpy
 if not (x := False):
     print(x)
 
-if not (foo := 5):
+if not (foo := 5):  # [disallowed-name]
     pass
 
 A = 1
@@ -57,10 +57,10 @@ if (x := "Test " + "String"):
 if (x := ("Test " + "String")):  # [superfluous-parens]
     print(x)
 
-if not (foo := "Test " + "String" in "hello"):
+if not (foo := "Test " + "String" in "hello"):  # [disallowed-name]
     print(foo)
 
-if not (foo := ("Test " + "String") in "hello"):  # [superfluous-parens]
+if not (foo := ("Test " + "String") in "hello"):  # [superfluous-parens,disallowed-name]
     print(foo)
 
 assert (ret := "Test " + "String")

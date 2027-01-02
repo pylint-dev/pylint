@@ -1,0 +1,16 @@
+disallowed-name:7:0:7:3::"Disallowed name ""foo""":HIGH
+disallowed-name:11:0:11:3::"Disallowed name ""BAZ""":HIGH
+disallowed-name:12:0:12:3::"Disallowed name ""BAZ""":HIGH
+disallowed-name:15:4:15:7::"Disallowed name ""bar""":HIGH
+disallowed-name:18:41:18:44::"Disallowed name ""baz""":HIGH
+disallowed-name:26:8:26:11:redefines_import:"Disallowed name ""foo""":HIGH
+disallowed-name:32:4:32:7:introduces_global:"Disallowed name ""bar""":HIGH
+disallowed-name:36:4:36:7:Base:"Disallowed name ""bar""":HIGH
+disallowed-name:39:8:39:16:Base.__init__:"Disallowed name ""foo""":HIGH
+disallowed-name:40:8:40:16:Base.__init__:"Disallowed name ""baz""":HIGH
+disallowed-name:42:18:42:21:Base.foo:"Disallowed name ""baz""":HIGH
+disallowed-name:42:4:42:11:Base.foo:"Disallowed name ""foo""":HIGH
+disallowed-name:47:4:47:7:Child:"Disallowed name ""bar""":HIGH
+disallowed-name:50:8:50:16:Child.__init__:"Disallowed name ""foo""":HIGH
+disallowed-name:52:18:52:21:Child.foo:"Disallowed name ""baz""":HIGH
+disallowed-name:52:4:52:11:Child.foo:"Disallowed name ""foo""":HIGH
