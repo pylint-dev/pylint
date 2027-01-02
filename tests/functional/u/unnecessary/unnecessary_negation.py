@@ -65,6 +65,21 @@ def tolerated_statements():
         pass
 
 
+def tolerated_float_statements():
+    """Floats are not totally ordered, so the reversed comparison is not equivalent
+    when NaN is involved: "not a < b" is True for NaN while "a >= b" is False.
+    """
+    float_var = 1.0
+    if not 0.0 < float_var:
+        pass
+    if not float_var < 0.0:
+        pass
+    if not 0.0 <= 1:
+        pass
+    if not 1 < 0.0:
+        pass
+
+
 class Klass:
     """This is also ok"""
     def __ne__(self, other):

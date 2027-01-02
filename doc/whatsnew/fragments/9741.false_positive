@@ -1,0 +1,5 @@
+``unnecessary-negation`` is no longer emitted for comparisons involving floats.
+``not a < b`` is not equivalent to ``a >= b`` when either side is ``NaN``, so the
+suggested change could alter the meaning of the code.
+
+Closes #9741

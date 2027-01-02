@@ -39,9 +39,13 @@ class NotChecker(checkers.BaseChecker):
     # sets and set-like dict views (dict.keys()/dict.items()) are not totally ordered,
     # so for example "not set(LEFT_VALS) <= set(RIGHT_VALS)" is not equivalent to
     # "set(LEFT_VALS) > set(RIGHT_VALS)", and likewise for "{}.items() <= {}.items()".
+    # floats are not totally ordered either: NaN compares false with every value,
+    # so "not a < b" is True while "a >= b" is False when either side is NaN.
     skipped_nodes = (nodes.Set, objects.DictItems, objects.DictKeys)
     # 'builtins' py3, '__builtin__' py2
-    skipped_classnames = [f"builtins.{qname}" for qname in ("set", "frozenset")]
+    skipped_classnames = [
+        f"builtins.{qname}" for qname in ("set", "frozenset", "float")
+    ]
 
     @utils.only_required_for_messages("unnecessary-negation")
     def visit_unaryop(self, node: nodes.UnaryOp) -> None:
