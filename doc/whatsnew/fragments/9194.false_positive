@@ -1,0 +1,4 @@
+Fix a false positive for ``comparison-with-callable`` when comparing a ``@property``
+defined on a metaclass or combined with ``@classmethod``.
+
+Closes #9194
