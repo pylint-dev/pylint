@@ -1,0 +1,5 @@
+Add ``reassigned-before-use``, emitted when a class body assigns a name twice and the
+first value is never used. This often means that one of the two names is a copy and
+paste mistake.
+
+Closes #3471

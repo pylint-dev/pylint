@@ -337,6 +337,7 @@ All messages in the warning category:
    warning/protected-access
    warning/raise-missing-from
    warning/raising-format-tuple
+   warning/reassigned-before-use
    warning/redeclared-assigned-name
    warning/redefined-builtin
    warning/redefined-loop-name
