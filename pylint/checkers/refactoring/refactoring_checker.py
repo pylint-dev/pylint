@@ -36,7 +36,9 @@ if TYPE_CHECKING:
     from pylint.lint import PyLinter
 
 
-NodesWithNestedBlocks: TypeAlias = nodes.Try | nodes.While | nodes.For | nodes.If
+NodesWithNestedBlocks: TypeAlias = (
+    nodes.Try | nodes.TryStar | nodes.While | nodes.For | nodes.If
+)
 
 # An operand of a comparison we can reason about. A number is held as itself,
 # because ``_link_constants`` needs to order it. Everything else is held as the
@@ -856,6 +858,7 @@ class RefactoringChecker(checkers.BaseTokenChecker):
         self._check_superfluous_else_raise(node)
 
     visit_while = visit_try
+    visit_trystar = visit_try
 
     def _check_redefined_argument_from_local(self, name_node: nodes.AssignName) -> None:
         if self._dummy_rgx and self._dummy_rgx.match(name_node.name):
