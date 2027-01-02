@@ -67,8 +67,8 @@ class IndirectChild(UndocumentedChild):
         pass
 
 
-class NestedSubscriptChild(TwoParamParent[T, int][Unknown]):
-    def other_method(self):
+class NestedSubscriptChild(Parent[Unknown][int]):
+    def method(self):
         pass
 
 
