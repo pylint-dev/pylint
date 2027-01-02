@@ -1,0 +1,5 @@
+Ignore configured spelling directives at the start of a comment regardless of
+the spacing after ``#``. Underline misspelled words after a directive at their
+original position.
+
+Refs #4320

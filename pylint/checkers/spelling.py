@@ -373,7 +373,6 @@ class SpellingChecker(BaseTokenChecker):
         )
         self.initialized = True
 
-    # pylint: disable = too-many-statements
     def _check_spelling(self, msgid: str, line: str, line_num: int) -> None:
         original_line = line
         try:
@@ -382,17 +381,17 @@ class SpellingChecker(BaseTokenChecker):
         except (IndexError, AttributeError):
             initial_space = 0
         if line.strip().startswith("#") and "docstring" not in msgid:
-            line = line.strip()[1:]
+            line = line.strip()[1:].lstrip()
             # A ``Filter`` cannot determine if the directive is at the beginning of a line,
             #   nor determine if a colon is present or not (``pyenchant`` strips trailing colons).
             #   So implementing this here.
             for iter_directive in self.ignore_comment_directive_list:
-                if line.startswith(" " + iter_directive):
-                    line = line[(len(iter_directive) + 1) :]
+                if line.startswith(iter_directive):
+                    line = line[len(iter_directive) :]
                     break
-            starts_with_comment = True
+            comment_offset = len(original_line.strip()) - len(line)
         else:
-            starts_with_comment = False
+            comment_offset = 0
 
         line = _strip_code_flanked_in_backticks(line)
 
@@ -448,9 +447,7 @@ class SpellingChecker(BaseTokenChecker):
                     col = match.regs[2][0]
                 else:
                     col = line_segment.index(word)
-                col += word_start_at
-                if starts_with_comment:
-                    col += 1
+                col += word_start_at + comment_offset
                 indicator = (" " * col) + ("^" * len(word))
                 all_suggestion = "' or '".join(suggestions)
                 if suggestions:
