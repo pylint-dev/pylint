@@ -1,0 +1,3 @@
+Fix false positives for ``bad-builtin`` when a call uses a name bound in a closure or comprehension.
+
+Refs #12284

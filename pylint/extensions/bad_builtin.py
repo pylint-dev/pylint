@@ -11,7 +11,7 @@ from typing import TYPE_CHECKING
 from astroid import nodes
 
 from pylint.checkers import BaseChecker
-from pylint.checkers.utils import only_required_for_messages
+from pylint.checkers.utils import is_builtin_object, only_required_for_messages
 
 if TYPE_CHECKING:
     from pylint.lint import PyLinter
@@ -52,13 +52,17 @@ class BadBuiltinChecker(BaseChecker):
     def visit_call(self, node: nodes.Call) -> None:
         if isinstance(node.func, nodes.Name):
             name = node.func.name
-            # ignore the name if it's not a builtin (i.e. not defined in the
-            # locals nor globals scope)
-            if not (name in node.frame() or name in node.root()):
-                if name in self.linter.config.bad_functions:
-                    hint = BUILTIN_HINTS.get(name)
-                    args = f"{name!r}. {hint}" if hint else repr(name)
-                    self.add_message("bad-builtin", node=node, args=args)
+            if name not in self.linter.config.bad_functions:
+                return
+
+            # A closure or comprehension can bind the name outside the call's frame.
+            scope, _ = node.func.lookup(name)
+            if not is_builtin_object(scope):
+                return
+
+            hint = BUILTIN_HINTS.get(name)
+            args = f"{name!r}. {hint}" if hint else repr(name)
+            self.add_message("bad-builtin", node=node, args=args)
 
 
 def register(linter: PyLinter) -> None:
