@@ -1,0 +1,4 @@
+The ``logging-not-lazy`` and ``logging-format-interpolation`` messages now suggest fstring formatting
+when ``logging-fstring-interpolation`` is disabled. The check looked up a message name that does not exist.
+
+Closes #7449
