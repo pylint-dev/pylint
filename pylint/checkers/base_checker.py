@@ -164,6 +164,38 @@ class BaseChecker(_ArgumentsProvider):
             msgid, line, node, args, confidence, col_offset, end_lineno, end_col_offset
         )
 
+    def add_message_at_location(
+        self,
+        msgid: str,
+        *,
+        module: str | None = None,
+        filepath: str | None = None,
+        lineno: int | None = None,
+        col_offset: int | None = None,
+        end_lineno: int | None = None,
+        end_col_offset: int | None = None,
+        args: Any = None,
+        confidence: Confidence = UNDEFINED,
+    ) -> None:
+        """Add a message at an explicit location instead of the one of a node.
+
+        For a message that belongs to another module than the one being checked,
+        like ``duplicate-code``. ``module`` and ``filepath`` default to the module
+        and file being checked. A message that must be given a node cannot be
+        added this way.
+        """
+        self.linter.add_message_at_location(
+            msgid,
+            module=module,
+            filepath=filepath,
+            lineno=lineno,
+            col_offset=col_offset,
+            end_lineno=end_lineno,
+            end_col_offset=end_col_offset,
+            args=args,
+            confidence=confidence,
+        )
+
     def check_consistency(self) -> None:
         """Check the consistency of msgid.
 
