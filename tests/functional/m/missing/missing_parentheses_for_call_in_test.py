@@ -128,3 +128,33 @@ def _cpu_count() -> int:
         print(sched_getaffinity)
     elif multiprocessing:
         multiprocessing.cpu_count()
+
+
+class PropertyAccessors:  # pylint: disable=too-few-public-methods
+    """The accessors of a property need an instance, parentheses would not help."""
+
+    @property
+    def value(self):
+        return 42
+
+    @value.setter
+    def value(self, value):
+        pass
+
+
+if PropertyAccessors.value.fget:
+    pass
+
+if PropertyAccessors.value.fset:
+    pass
+
+if PropertyAccessors.value.fget is not None:
+    pass
+
+
+def with_metaclass(meta, *bases):
+    return meta("NewBase", bases, {})
+
+
+if with_metaclass:  # [missing-parentheses-for-call-in-test]
+    pass

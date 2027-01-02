@@ -375,8 +375,13 @@ class BasicChecker(_BasicChecker):
                 # Just forcing the generator to infer all elements.
                 # astroid.exceptions.InferenceError are false positives
                 # see https://github.com/pylint-dev/pylint/pull/8185
-                if isinstance(inferred, (nodes.FunctionDef, nodes.Lambda)):
-                    call_inferred = list(inferred.infer_call_result(node))
+                # The accessors of a property, such as `MyClass.my_property.fget`, need an
+                # instance to be called with, so adding parentheses would be wrong.
+                if isinstance(
+                    inferred, (nodes.FunctionDef, nodes.Lambda)
+                ) and not isinstance(inferred.parent, objects.Property):
+                    # There is no call here, so there is no caller to give to astroid
+                    call_inferred = list(inferred.infer_call_result(caller=None))
             except astroid.InferenceError:
                 call_inferred = None
             if call_inferred:
