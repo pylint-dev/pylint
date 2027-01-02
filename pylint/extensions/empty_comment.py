@@ -2,9 +2,6 @@
 # For details: https://github.com/pylint-dev/pylint/blob/main/LICENSE
 # Copyright (c) https://github.com/pylint-dev/pylint/blob/main/CONTRIBUTORS.txt
 
-# Errors to fix: remove a line once the file is clean for it
-# pyright: reportOptionalContextManager=false
-
 from __future__ import annotations
 
 from typing import TYPE_CHECKING
@@ -54,7 +51,11 @@ class CommentChecker(BaseRawFileChecker):
     options = ()
 
     def process_module(self, node: nodes.Module) -> None:
-        with node.stream() as stream:
+        stream = node.stream()
+        if stream is None:
+            return
+
+        with stream:
             for line_num, line in enumerate(stream):
                 line = line.rstrip()
                 if line.endswith(b"#"):
