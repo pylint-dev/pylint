@@ -1,0 +1,17 @@
+dangerous-default-value:13:0:13:14:function_B:Dangerous default value [] as argument:INFERENCE
+invalid-name:13:0:13:14:function_B:"Function name ""function_B"" doesn't conform to snake_case naming style":HIGH
+redefined-builtin:13:15:13:17:function_B:Redefining built-in 'id':UNDEFINED
+unused-argument:13:15:13:17:function_B:Unused argument 'id':HIGH
+invalid-name:22:8:22:9:MyClass.inline:"Variable name ""Y"" doesn't conform to snake_case naming style":HIGH
+no-member:22:12:22:18:MyClass.inline:Instance of 'MyClass' has no 'b' member:INFERENCE
+unused-variable:22:8:22:9:MyClass.inline:Unused variable 'Y':UNDEFINED
+no-member:28:12:28:18:MyClass.inside_a_call:Instance of 'MyClass' has no 'b' member:INFERENCE
+no-member:41:15:41:21:MyClass.enable:Instance of 'MyClass' has no 'b' member:INFERENCE
+no-member:47:19:47:25:MyClass.after_a_backslash:Instance of 'MyClass' has no 'b' member:INFERENCE
+unrecognized-inline-option:55:0:None:None::Unrecognized file option 'unused-variable':UNDEFINED
+unused-variable:56:4:56:5:not_a_continuation:Unused variable 'X':UNDEFINED
+unrecognized-inline-option:59:0:None:None::Unrecognized file option 'sentence':UNDEFINED
+unrecognized-inline-option:62:0:None:None::Unrecognized file option 'multiple-statements':UNDEFINED
+multiple-statements:63:11:63:16:not_a_continuation:More than one statement on a single line:HIGH
+unrecognized-inline-option:63:0:None:None::Unrecognized file option 'multiple-statements':UNDEFINED
+unknown-option-value:67:0:None:None::Unknown option value for 'disable', expected a valid pylint message and got 'not-a-message':HIGH

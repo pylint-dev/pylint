@@ -93,6 +93,16 @@ The pragma controls can disable / enable:
         print(self.blip)
 
 
+A long list of messages can continue on the following lines. Each of these lines holds
+only a ``# pylint:`` comment with more messages, and can end with an explanation after a
+``;`` or a ``#``. ``disable-next`` then applies to the line after the whole list:
+
+.. sourcecode:: python
+
+    # pylint: disable-next=too-many-arguments,too-many-locals,too-many-branches,
+    # pylint: too-many-statements,too-many-return-statements
+    def migrate(source, target, start, end, dry_run, verbose):
+        ...
 
 Here's an example with all these rules in a single place:
 

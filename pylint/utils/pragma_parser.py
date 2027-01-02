@@ -58,6 +58,32 @@ TOK_REGEX = "|".join(
 )
 
 
+_MESSAGE = rf"(?!(?:{ALL_KEYWORDS:s})\b)(?:[\w-]{{2,}}|[CREIWF])"
+# Comma separated messages without any keyword
+MESSAGE_LIST = re.compile(rf"{_MESSAGE}(\s*,\s*{_MESSAGE})*\s*,?", re.ASCII)
+
+
+class PragmaComment(NamedTuple):
+    """The text of a pragma, with the lines of the comments it is written on."""
+
+    text: str
+    line: int
+    last_line: int
+    after_backslash: bool
+
+    def is_continued_by(self, text: str, line: int) -> bool:
+        """Is the comment ``text`` on ``line`` only a list of more messages?"""
+        return (
+            line == self.last_line + 1
+            and "=" in self.text
+            and MESSAGE_LIST.fullmatch(text.strip()) is not None
+        )
+
+    def continued(self, text: str) -> PragmaComment:
+        """This pragma with the messages listed in the comment on the next line."""
+        return self._replace(text=f"{self.text} {text}", last_line=self.last_line + 1)
+
+
 def emit_pragma_representer(action: str, messages: list[str]) -> PragmaRepresenter:
     if not messages and action in MESSAGE_KEYWORDS:
         raise InvalidPragmaError(
