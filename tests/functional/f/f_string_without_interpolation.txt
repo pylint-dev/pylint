@@ -1,1 +1,9 @@
 f-string-without-interpolation:9:6:9:14::Using an f-string that does not have any interpolated variables:UNDEFINED
+f-string-without-interpolation:12:9:12:18::Using an f-string that does not have any interpolated variables:UNDEFINED
+f-string-without-interpolation:13:20:13:29::Using an f-string that does not have any interpolated variables:UNDEFINED
+f-string-without-interpolation:15:4:15:14::Using an f-string that does not have any interpolated variables:UNDEFINED
+f-string-without-interpolation:17:4:17:16::Using an f-string that does not have any interpolated variables:UNDEFINED
+f-string-without-interpolation:19:13:19:16::Using an f-string that does not have any interpolated variables:UNDEFINED
+f-string-without-interpolation:22:12:22:28::Using an f-string that does not have any interpolated variables:UNDEFINED
+f-string-without-interpolation:24:9:25:5::Using an f-string that does not have any interpolated variables:UNDEFINED
+f-string-without-interpolation:26:8:26:36::Using an f-string that does not have any interpolated variables:UNDEFINED
