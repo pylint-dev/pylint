@@ -119,3 +119,33 @@ DEFERRED = Wrapper(lambda: defined_later())
 
 def defined_later():
     return "later"
+
+
+# A lambda assigned in a class body becomes a method and binds ``self``. A builtin
+# such as ``len`` is not a descriptor, so it can't replace the lambda.
+class Sized:  # pylint: disable=too-few-public-methods
+    """Lambdas used as methods."""
+
+    size = lambda self: len(self)
+    annotated_size: object = lambda self: len(self)
+    # Wrapped in a call, not assigned directly: ``staticmethod(len)`` works.
+    wrapped = staticmethod(lambda x: len(x))  # [unnecessary-lambda]
+
+    def method(self):
+        """A lambda inside a method is an ordinary lambda."""
+        return lambda x: len(x)  # [unnecessary-lambda]
+
+
+def class_in_function():
+    """A class body nested in a function is still a class body."""
+
+    class Nested:  # pylint: disable=too-few-public-methods
+        """Lambda used as a method."""
+
+        size = lambda self: len(self)
+
+    return Nested
+
+
+# +1: [unnecessary-lambda]
+_ = lambda x: len(x)
