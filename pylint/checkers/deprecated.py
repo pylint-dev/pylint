@@ -2,10 +2,6 @@
 # For details: https://github.com/pylint-dev/pylint/blob/main/LICENSE
 # Copyright (c) https://github.com/pylint-dev/pylint/blob/main/CONTRIBUTORS.txt
 
-# Errors to fix: remove a line once the file is clean for it
-# pyright: reportArgumentType=false
-# pyright: reportAttributeAccessIssue=false
-
 """Checker mixin for deprecated functionality."""
 
 from __future__ import annotations
@@ -16,6 +12,7 @@ from itertools import chain
 import astroid
 from astroid import nodes
 from astroid.bases import Instance
+from astroid.typing import InferenceResult
 
 from pylint.checkers import utils
 from pylint.checkers.base_checker import BaseChecker
@@ -28,7 +25,6 @@ ACCEPTABLE_NODES = (
     astroid.UnboundMethod,
     nodes.FunctionDef,
     nodes.ClassDef,
-    nodes.Attribute,
 )
 
 
@@ -241,7 +237,9 @@ class DeprecatedMixin(BaseChecker):
                     confidence=INFERENCE,
                 )
 
-    def check_deprecated_module(self, node: nodes.Import, mod_path: str | None) -> None:
+    def check_deprecated_module(
+        self, node: nodes.Import | nodes.ImportFrom | nodes.Call, mod_path: str | None
+    ) -> None:
         """Checks if the module is deprecated."""
         for mod_name in self.deprecated_modules():
             if mod_path == mod_name or (
@@ -249,7 +247,9 @@ class DeprecatedMixin(BaseChecker):
             ):
                 self.add_message("deprecated-module", node=node, args=mod_path)
 
-    def check_deprecated_method(self, node: nodes.Call, inferred: nodes.NodeNG) -> None:
+    def check_deprecated_method(
+        self, node: nodes.Call, inferred: InferenceResult
+    ) -> None:
         """Executes the checker for the given node.
 
         This method should be called from the checker implementing this mixin.
