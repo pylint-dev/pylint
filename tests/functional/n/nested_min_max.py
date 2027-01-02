@@ -82,3 +82,11 @@ max(4, max(LIST3), 7)  # [nested-min-max]
 # (which yields ``[5, 6]``), not the non-equivalent ``max(*[1, 2], *[3, 4],
 # *[5, 6])`` (which yields ``6``).
 max([1, 2], max([3, 4], [5, 6]))  # [nested-min-max]
+
+# Regression guard: the function can be called through any expression, not only
+# through a name or an attribute.
+FUNCS = [max]
+FUNCS[0](1, FUNCS[0](2, 3))  # [nested-min-max]
+
+import builtins  # pylint: disable=wrong-import-position
+builtins.max(1, builtins.max(2, 3))  # [nested-min-max]
