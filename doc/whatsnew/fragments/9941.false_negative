@@ -1,0 +1,5 @@
+``used-before-assignment`` is now correctly emitted when a variable defined in
+a ``try`` block is used inside that ``try`` block and then used again in an
+``except`` or ``finally`` block.
+
+Closes #9941
