@@ -1,0 +1,5 @@
+Fix ``--generate-toml-config`` leaving out an option set to ``False``, ``0`` or an empty value
+when its default is different, such as ``score = false`` or ``jobs = 0``.
+Loading the generated file brought the default back.
+
+Refs #12394
