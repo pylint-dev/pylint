@@ -65,3 +65,26 @@ async def main():
     # The outermost iterable is evaluated outside of the generator, so awaiting
     # there is fine.
     sum([apple for apple in await pick_apples() if is_red(apple)])  # [consider-using-generator]
+    sorted([apple async for apple in grow_apples()])
+    frozenset([apple async for apple in grow_apples()])
+
+
+# https://github.com/pylint-dev/pylint/issues/7843
+sorted([x*x for x in range(10)])  # [consider-using-generator]
+sorted([str(x) for x in range(10)], key=len, reverse=True)  # [consider-using-generator]
+frozenset([x*x for x in range(10)])  # [consider-using-generator]
+
+sorted((str(x) for x in range(10)), key=len, reverse=True)
+frozenset(x*x for x in range(10))
+";".join([str(x) for x in range(10)])
+
+
+def custom_sort(sorted):  # pylint: disable=redefined-builtin
+    return sorted([x*x for x in range(10)])
+
+
+def local_frozenset():
+    def frozenset(values):  # pylint: disable=redefined-builtin
+        return values[0]
+
+    return frozenset([x*x for x in range(10)])

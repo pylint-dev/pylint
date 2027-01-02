@@ -1,0 +1,4 @@
+Extend ``consider-using-generator`` to list comprehensions passed to ``sorted``
+and ``frozenset``. Skip calls that shadow a built-in name.
+
+Refs #7843
