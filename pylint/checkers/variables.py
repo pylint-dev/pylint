@@ -1863,8 +1863,12 @@ class VariablesChecker(BaseChecker):
         ):
             return
 
-        # Don't check arguments of function which are only raising an exception.
-        if utils.is_error(node):
+        # A NotImplementedError stub may reserve arguments for a future implementation.
+        if (
+            len(node.body) == 1
+            and isinstance(node.body[0], nodes.Raise)
+            and node.body[0].raises_not_implemented()
+        ):
             return
 
         # Don't check arguments of abstract methods or within an interface.

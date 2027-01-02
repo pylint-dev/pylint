@@ -6,6 +6,7 @@ missing-yield-doc:15:0:15:18:_private_func2:Missing yield documentation:HIGH
 missing-yield-type-doc:15:0:15:18:_private_func2:Missing yield type documentation:HIGH
 missing-any-param-doc:22:0:22:18:_private_func3:"Missing any documentation in ""_private_func3""":HIGH
 missing-raises-doc:22:0:22:18:_private_func3:"""Exception"" not documented as being raised":HIGH
+unused-argument:22:19:22:25:_private_func3:Unused argument 'param1':HIGH
 missing-any-param-doc:27:0:27:16:public_func1:"Missing any documentation in ""public_func1""":HIGH
 missing-any-param-doc:33:0:33:30:_async_private_func1:"Missing any documentation in ""_async_private_func1""":HIGH
 missing-return-doc:33:0:33:30:_async_private_func1:Missing return documentation:HIGH
@@ -15,6 +16,7 @@ missing-yield-doc:41:0:41:30:_async_private_func2:Missing yield documentation:HI
 missing-yield-type-doc:41:0:41:30:_async_private_func2:Missing yield type documentation:HIGH
 missing-any-param-doc:48:0:48:30:_async_private_func3:"Missing any documentation in ""_async_private_func3""":HIGH
 missing-raises-doc:48:0:48:30:_async_private_func3:"""Exception"" not documented as being raised":HIGH
+unused-argument:48:31:48:37:_async_private_func3:Unused argument 'param1':HIGH
 missing-any-param-doc:53:0:53:28:async_public_func1:"Missing any documentation in ""async_public_func1""":HIGH
 differing-param-doc:58:0:58:23:differing_param_doc:"""param"" differing in parameter documentation":HIGH
 differing-param-doc:69:0:69:35:differing_param_doc_kwords_only:"""param"" differing in parameter documentation":HIGH

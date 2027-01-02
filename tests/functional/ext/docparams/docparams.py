@@ -19,7 +19,7 @@ def _private_func2(  # [missing-yield-doc, missing-yield-type-doc, missing-any-p
     yield param1
 
 
-def _private_func3(param1):  # [missing-raises-doc, missing-any-param-doc]
+def _private_func3(param1):  # [missing-raises-doc, missing-any-param-doc, unused-argument]
     """This is a test docstring without raises"""
     raise Exception("Example")
 
@@ -44,8 +44,8 @@ async def _async_private_func2(  # [missing-yield-doc, missing-yield-type-doc, m
     """This is a test docstring without yields"""
     yield param1
 
-
-async def _async_private_func3(param1):  # [missing-raises-doc, missing-any-param-doc]
+# +1: [missing-raises-doc, missing-any-param-doc, unused-argument]
+async def _async_private_func3(param1):
     """This is a test docstring without raises"""
     raise Exception("Example")
 

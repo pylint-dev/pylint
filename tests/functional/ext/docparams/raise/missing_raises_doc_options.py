@@ -7,7 +7,7 @@ Taken from https://github.com/pylint-dev/pylint/issues/7208
 """
 
 
-def w9006issue(dummy: int):
+def w9006issue(dummy: int):  # [unused-argument]
     """Sample function.
 
     :param dummy: Unused
