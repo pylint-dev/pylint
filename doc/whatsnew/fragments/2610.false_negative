@@ -1,0 +1,4 @@
+Fix missed ``implicit-str-concat`` messages after non-ASCII characters in files
+using a source encoding such as Latin-1.
+
+Refs #2610
