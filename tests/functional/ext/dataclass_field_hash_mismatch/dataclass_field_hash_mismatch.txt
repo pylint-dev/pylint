@@ -1,0 +1,3 @@
+dataclass-field-hash-mismatch:27:4:27:48:Frozen:Dataclass field 'label' is included in __hash__ but excluded from __eq__:HIGH
+dataclass-field-hash-mismatch:33:4:33:48:UnsafeHash:Dataclass field 'label' is included in __hash__ but excluded from __eq__:HIGH
+dataclass-field-hash-mismatch:40:4:40:48:Decorated:Dataclass field 'label' is included in __hash__ but excluded from __eq__:HIGH

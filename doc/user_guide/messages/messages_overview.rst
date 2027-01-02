@@ -264,6 +264,7 @@ All messages in the warning category:
    warning/contextmanager-generator-missing-cleanup
    warning/continue-in-finally
    warning/dangerous-default-value
+   warning/dataclass-field-hash-mismatch
    warning/deprecated-argument
    warning/deprecated-attribute
    warning/deprecated-class
