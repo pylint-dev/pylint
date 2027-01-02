@@ -1,0 +1,3 @@
+Remove the pyright disables from `pylint/checkers/modified_iterating_checker.py` by narrowing the AST node types in the modified-iterating checker.
+
+Refs #12223
