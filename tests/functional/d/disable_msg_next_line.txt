@@ -6,3 +6,6 @@ unused-argument:19:21:19:25:function_D:Unused argument 'arg2':HIGH
 invalid-name:23:0:23:14:function_E:"Function name ""function_E"" doesn't conform to snake_case naming style":HIGH
 unused-variable:26:4:26:8:function_E:Unused variable 'test':UNDEFINED
 unused-variable:27:4:27:8:function_E:Unused variable 'blah':UNDEFINED
+invalid-name:49:4:49:5:Function_G:"Variable name ""X"" doesn't conform to snake_case naming style":HIGH
+unused-variable:49:4:49:5:Function_G:Unused variable 'X':UNDEFINED
+f-string-without-interpolation:50:11:50:44:Function_G:Using an f-string that does not have any interpolated variables:UNDEFINED

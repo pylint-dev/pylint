@@ -11,6 +11,7 @@ import os
 import re
 import sys
 import tempfile
+import tokenize
 from collections.abc import Iterator
 from contextlib import contextmanager
 from io import StringIO
@@ -37,6 +38,7 @@ from pylint.constants import (
 )
 from pylint.exceptions import InvalidMessageError
 from pylint.lint import PyLinter, expand_modules
+from pylint.lint.message_state_handler import _statement_end_lines
 from pylint.message import Message
 from pylint.reporters import text
 from pylint.testutils import create_files
@@ -362,6 +364,66 @@ def test_enable_message_block_sibling_scope(initialized_linter: PyLinter) -> Non
     # elif/else blocks: must still be enabled, the disable does not apply here
     assert linter.is_message_enabled("R1708", 15)
     assert linter.is_message_enabled("R1708", 17)
+
+
+def test__statement_end_lines() -> None:
+    """Each statement is mapped to the last physical line it occupies."""
+    source = """\
+value = 1
+result = function(
+    "argument",
+)
+
+def function(
+    argument,
+):
+    return argument
+"""
+    tokens = list(tokenize.generate_tokens(StringIO(source).readline))
+    assert _statement_end_lines(tokens) == {1: 1, 2: 4, 6: 8, 9: 9}
+
+
+def test_disable_next_applies_to_multiline_statement(
+    initialized_linter: PyLinter,
+) -> None:
+    """A disable-next pragma covers the statement that follows it, not only a line."""
+    source = """\
+# pylint: disable-next=unused-argument
+def function(
+    argument,
+):
+    return argument
+"""
+    linter = initialized_linter
+    module = astroid.parse(source, module_name="disable_next_multiline")
+    linter.file_state = FileState("disable_next_multiline", linter.msgs_store, module)
+    linter.process_tokens(tokenize_module(module))
+
+    assert not linter.is_message_enabled("unused-argument", 2)
+    assert not linter.is_message_enabled("unused-argument", 4)
+    # The body of the definition is a separate statement.
+    assert linter.is_message_enabled("unused-argument", 5)
+    # The suppression is still recorded once, on the line that follows the pragma.
+    assert linter.file_state._raw_module_msgs_state == {"W0613": {2: False}}
+
+
+def test_disable_next_does_not_cross_blank_lines(
+    initialized_linter: PyLinter,
+) -> None:
+    """A blank line between the pragma and a statement keeps the old behaviour."""
+    source = """\
+# pylint: disable-next=unused-variable
+
+def function():
+    value = 1
+"""
+    linter = initialized_linter
+    module = astroid.parse(source, module_name="disable_next_blank_line")
+    linter.file_state = FileState("disable_next_blank_line", linter.msgs_store, module)
+    linter.process_tokens(tokenize_module(module))
+
+    assert not linter.is_message_enabled("unused-variable", 2)
+    assert linter.is_message_enabled("unused-variable", 4)
 
 
 def test_enable_by_symbol(initialized_linter: PyLinter) -> None:
