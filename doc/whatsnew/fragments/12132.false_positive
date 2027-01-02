@@ -1,0 +1,6 @@
+Fix false positives for ``unnecessary-lambda`` when the lambda delays looking up something that
+is bound later: a name assigned by the statement that contains the lambda, e.g.
+``SCHEMA = Schema(lambda value: SCHEMA(value))``, or an instance attribute that is reassigned
+after the lambda is created, e.g. ``register(lambda: self.unsubscribe())``.
+
+Refs #12132
