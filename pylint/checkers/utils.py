@@ -508,16 +508,39 @@ def assign_parent(node: nodes.NodeNG) -> nodes.NodeNG:
     return node
 
 
+def _ancestors_through_subscripts(
+    class_node: nodes.ClassDef,
+) -> Iterator[nodes.ClassDef]:
+    """Yield the ancestors, ``Base`` included when ``Base[arg]`` can't be inferred."""
+    seen = {class_node}
+    to_visit = [class_node]
+    while to_visit:
+        current = to_visit.pop()
+        for klass in (current, *current.ancestors()):
+            if klass is not class_node:
+                if klass in seen:
+                    continue
+                seen.add(klass)
+                yield klass
+            for base in klass.bases:
+                if not isinstance(base, nodes.Subscript):
+                    continue
+                while isinstance(base, nodes.Subscript):
+                    base = base.value
+                inferred = safe_infer(base)
+                if isinstance(inferred, nodes.ClassDef) and inferred not in seen:
+                    to_visit.append(inferred)
+
+
 def overrides_a_method(class_node: nodes.ClassDef, name: str) -> bool:
     """Return True if <name> is a method overridden from an ancestor
     which is not the base object class.
     """
-    for ancestor in class_node.ancestors():
-        if ancestor.name == "object":
-            continue
-        if name in ancestor and isinstance(ancestor[name], nodes.FunctionDef):
-            return True
-    return False
+    return any(
+        name in ancestor and isinstance(ancestor[name], nodes.FunctionDef)
+        for ancestor in _ancestors_through_subscripts(class_node)
+        if ancestor.name != "object"
+    )
 
 
 def only_required_for_messages(
