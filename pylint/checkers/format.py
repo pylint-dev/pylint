@@ -731,14 +731,21 @@ class FormatChecker(BaseTokenChecker, BaseRawFileChecker):
 
         split_lines = self.specific_splitlines(lines)
 
+        # Skip adjacent one-line literals, but stop if the whitespace could
+        # belong to a multiline string.
+        idx = line_start
+        while tokens.type(idx) == tokenize.STRING and "\n" not in tokens.token(idx):
+            idx += 1
+
         for offset, line in enumerate(split_lines):
             if not line.endswith("\n"):
                 self.add_message("missing-final-newline", line=lineno + offset)
                 continue
-            # We don't test for trailing whitespaces in strings
-            # See https://github.com/pylint-dev/pylint/issues/6936
-            # and https://github.com/pylint-dev/pylint/issues/3822
-            if tokens.type(line_start) != tokenize.STRING:
+            if tokens.type(line_start) != tokenize.STRING or tokens.type(idx) in {
+                tokenize.NEWLINE,
+                tokenize.NL,
+                tokenize.COMMENT,
+            }:
                 self.check_trailing_whitespace_ending(line, lineno + offset)
 
         # This check is purposefully simple and doesn't rstrip since this is running
