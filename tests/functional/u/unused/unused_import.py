@@ -115,3 +115,34 @@ from typing import List
 class Bee:
     def get_all_classes(self) -> "List[Bee]":
         pass
+
+
+# Regression test for https://github.com/pylint-dev/pylint/issues/4993
+# `unused-import` should not be emitted when a class attribute has the same name as
+# an imported module used in the annotations, decorators or default values of a
+# method defined before it.
+import functools
+import gettext
+import json
+
+
+class HomonymousClassAttribute:
+    def __init__(self, translation: gettext.NullTranslations):
+        self.translation = translation
+
+    @functools.lru_cache
+    def decorated(self):
+        return None
+
+    def default_value(self, arg1=json.dumps):
+        return arg1
+
+    @property
+    def gettext(self):
+        return None
+
+    @property
+    def functools(self):
+        return None
+
+    json = None
