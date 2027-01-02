@@ -1,0 +1,4 @@
+undefined-variable:23:18:23:23:Outer.Template:Undefined variable 'Label':UNDEFINED
+used-before-assignment:28:29:28:34:Outer.Early:Using variable 'Later' before assignment:HIGH
+undefined-variable:35:37:35:42:Outer.Lazy.<lambda>:Undefined variable 'Label':UNDEFINED
+undefined-variable:40:30:40:33:Outer.method.Inner:Undefined variable 'TAG':UNDEFINED

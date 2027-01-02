@@ -1,0 +1,6 @@
+Fixed a false positive for ``undefined-variable`` and ``used-before-assignment``
+when a keyword argument of a nested class definition uses a name of the enclosing
+class body, such as a sibling class. Like the bases, these arguments are evaluated
+in the scope that defines the class.
+
+Closes #5794
