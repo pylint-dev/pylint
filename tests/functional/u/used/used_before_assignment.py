@@ -332,3 +332,81 @@ NESTED_SELF_REF = [
 ]
 # A walrus outside a comprehension condition is still checked
 OUTSIDE_COMP = (outside, (outside := 1))  # [used-before-assignment]
+
+
+def call_before_loop():
+    def show():
+        print(item)  # [possibly-used-before-assignment]
+
+    show()
+    for item in range(5):
+        show()
+
+
+def call_before_assignment():
+    def read():
+        return value  # [possibly-used-before-assignment]
+
+    result = read()
+    value = 1
+    return result
+
+
+def call_after_assignment():
+    def show():
+        print(item)
+
+    print("ready")
+    for item in range(5):
+        show()
+
+
+def guarded_closure():
+    def read(ready):
+        return value if ready else None
+
+    read(False)
+    value = 1
+    return read(True)
+
+
+def guarded_statement():
+    def show(ready):
+        if ready:
+            print(value)
+
+    show(False)
+    value = 1
+    show(True)
+
+
+def deferred_closures(decorator):
+    def generate():
+        print(value)
+        yield 1
+
+    async def coroutine():
+        return value
+
+    @decorator
+    def decorated():
+        return value
+
+    def lazy():
+        return (value for _ in range(2))
+
+    stream = generate()
+    task = coroutine()
+    decorated()
+    items = lazy()
+    value = 1
+    return stream, task, items
+
+
+def rebound_closure(replacement):
+    def show():
+        print(value)
+
+    show = replacement
+    show()
+    value = 1
