@@ -65,3 +65,12 @@ chained-comparison:306:7:306:65:test_a_call_written_twice_may_be_two_values:"Sim
 chained-comparison:314:7:314:42:test_an_operand_without_a_call_may_be_written_twice:"Simplify chained comparison between the operands: 0 < -apples < crates[0]":HIGH
 impossible-comparison:316:7:316:52:test_an_operand_without_a_call_may_be_written_twice:This comparison always evaluates to False:HIGH
 impossible-comparison:318:7:318:48:test_an_operand_without_a_call_may_be_written_twice:This comparison always evaluates to False:HIGH
+chained-comparison:328:7:328:29:test_operand_keeps_its_parentheses:"Simplify chained comparison between the operands: (a or b) < c < d":HIGH
+chained-comparison:330:7:330:38:test_operand_keeps_its_parentheses:"Simplify chained comparison between the operands: a < (b and c) < d":HIGH
+chained-comparison:332:7:332:36:test_operand_keeps_its_parentheses:"Simplify chained comparison between the operands: (a if b else c) < d < 5":HIGH
+chained-comparison:334:7:334:28:test_operand_keeps_its_parentheses:"Simplify chained comparison between the operands: (not a) < b < c":HIGH
+chained-comparison:336:7:336:28:test_operand_keeps_its_parentheses:"Simplify chained comparison between the operands: (a < b) < c < d":HIGH
+chained-comparison:338:7:338:29:test_operand_keeps_its_parentheses:"Simplify chained comparison between the operands: (a := b) < c < d":HIGH
+chained-comparison-all-equal:340:7:340:38:test_operand_keeps_its_parentheses:"Simplify chained comparison cycle to equality between the operands: (a or b) == c":HIGH
+chained-comparison:343:7:343:28:test_operand_keeps_its_parentheses:"Simplify chained comparison between the operands: a | b < c < d":HIGH
+chained-comparison:345:7:345:28:test_operand_keeps_its_parentheses:"Simplify chained comparison between the operands: a + b < c < d":HIGH

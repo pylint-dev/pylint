@@ -1,0 +1,5 @@
+``chained-comparison`` and ``chained-comparison-all-equal`` keep the parentheses around an
+operand that needs them: ``(a or b) < c and c < d`` now suggests ``(a or b) < c < d``
+instead of ``a or b < c < d``, which means something else.
+
+Closes #12370
