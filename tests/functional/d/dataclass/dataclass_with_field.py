@@ -4,7 +4,7 @@
 
 from dataclasses import field
 from typing import List
-from pydantic.dataclasses import dataclass # [import-error]
+from pydantic.dataclasses import dataclass
 
 
 class Item:
