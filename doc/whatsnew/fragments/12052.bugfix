@@ -1,0 +1,3 @@
+Preserve parentheses around comparison operands in suggestions from ``unnecessary-negation``.
+
+Closes #12052
