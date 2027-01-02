@@ -2,9 +2,6 @@
 # For details: https://github.com/pylint-dev/pylint/blob/main/LICENSE
 # Copyright (c) https://github.com/pylint-dev/pylint/blob/main/CONTRIBUTORS.txt
 
-# Errors to fix: remove a line once the file is clean for it
-# pyright: reportOptionalOperand=false
-
 from __future__ import annotations
 
 import csv
@@ -291,7 +288,7 @@ class LintModuleTest:
                 for msg, times in sorted(unexpected.items())
             )
         error_msg = "\n".join(msg)
-        if self._config and self._config.getoption("verbose") > 0:
+        if self._config and (self._config.getoption("verbose") or 0) > 0:
             error_msg += "\n\nActual pylint output for this file:\n"
             error_msg += "\n".join(str(o) for o in actual_output)
         return error_msg
