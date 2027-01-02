@@ -2634,7 +2634,9 @@ class RefactoringChecker(checkers.BaseTokenChecker):
         if isinstance(last, nodes.Return) and len(node.body) == 1:
             return
 
-        while isinstance(last, (nodes.If, nodes.Try, nodes.ExceptHandler)):
+        while isinstance(
+            last, (nodes.If, nodes.Try, nodes.TryStar, nodes.ExceptHandler)
+        ):
             last = last.last_child()
 
         match last:

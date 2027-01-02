@@ -1,0 +1,4 @@
+Fix a false negative for ``useless-return`` when the last statement of a function is a
+``try/except*`` block ending with ``return`` or ``return None``.
+
+Refs #12368
