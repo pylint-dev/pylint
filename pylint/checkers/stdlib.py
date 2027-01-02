@@ -747,11 +747,10 @@ class StdlibChecker(DeprecatedMixin, BaseChecker):
         # synced with the config argument deprecated-modules
 
     def _check_bad_thread_instantiation(self, node: nodes.Call) -> None:
-        func_kwargs = {key.arg for key in node.keywords}
-        if "target" in func_kwargs:
+        if len(node.args) >= 2 or any(key.arg == "target" for key in node.keywords):
             return
 
-        if len(node.args) < 2 and not (node.kwargs and "target" in func_kwargs):
+        if utils.infer_kwarg_from_call(node, keyword="target") is None:
             self.add_message(
                 "bad-thread-instantiation", node=node, confidence=interfaces.HIGH
             )

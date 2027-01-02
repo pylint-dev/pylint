@@ -1,0 +1,4 @@
+Fix a false positive for ``bad-thread-instantiation`` when ``threading.Thread``
+receives its ``target`` through an unpacked dictionary.
+
+Refs #7761
