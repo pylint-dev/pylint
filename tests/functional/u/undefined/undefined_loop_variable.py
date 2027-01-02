@@ -208,3 +208,52 @@ def for_else_never(iterable):
         else:
             idontreturn()
         print(thing)
+
+
+def loop_after_empty_check(numbers):
+    """https://github.com/pylint-dev/pylint/issues/8394"""
+    if not numbers:
+        return None
+    for number in numbers:
+        if number % 2:
+            break
+    return number
+
+
+def loop_after_empty_check_raises(numbers):
+    if not numbers:
+        raise ValueError
+    for number in numbers:
+        pass
+    return number
+
+
+def loop_after_assert(numbers):
+    assert numbers
+    for number in numbers:
+        pass
+    return number
+
+
+def loop_after_unrelated_assert(numbers, other):
+    assert other
+    for number in numbers:
+        pass
+    return number  # [undefined-loop-variable]
+
+
+def loop_after_empty_check_without_exit(numbers):
+    if not numbers:
+        print("empty")
+    for number in numbers:
+        pass
+    return number  # [undefined-loop-variable]
+
+
+def loop_after_empty_check_and_reassignment(numbers):
+    if not numbers:
+        return None
+    numbers = []
+    for number in numbers:
+        pass
+    return number  # [undefined-loop-variable]
