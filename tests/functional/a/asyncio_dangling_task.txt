@@ -1,0 +1,4 @@
+asyncio-dangling-task:15:4:15:30:dangling:Task created by 'asyncio.create_task' is not stored and may be garbage collected before it is done:INFERENCE
+asyncio-dangling-task:16:4:16:32:dangling:Task created by 'asyncio.ensure_future' is not stored and may be garbage collected before it is done:INFERENCE
+asyncio-dangling-task:17:4:17:22:dangling:Task created by 'create_task' is not stored and may be garbage collected before it is done:INFERENCE
+asyncio-dangling-task:18:4:18:24:dangling:Task created by 'ensure_future' is not stored and may be garbage collected before it is done:INFERENCE

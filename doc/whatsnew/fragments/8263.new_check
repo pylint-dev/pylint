@@ -1,0 +1,6 @@
+Add ``asyncio-dangling-task`` (W1521), emitted when the task returned by
+``asyncio.create_task`` or ``asyncio.ensure_future`` is not stored. The event
+loop only keeps weak references to tasks, so such a task can be garbage
+collected before it is done.
+
+Closes #8263
