@@ -1,4 +1,4 @@
-# pylint: disable=literal-comparison,missing-docstring, singleton-comparison
+# pylint: disable=literal-comparison,missing-docstring, singleton-comparison,redundant-type-conversion
 
 X = 123
 Y = len('test')

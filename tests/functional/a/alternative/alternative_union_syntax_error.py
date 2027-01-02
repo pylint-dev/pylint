@@ -7,7 +7,7 @@ Testing only 3.8/3.9 to support TypedDict.
 
 # pylint: disable=missing-function-docstring,unused-argument,invalid-name,missing-class-docstring
 # pylint: disable=inherit-non-class,too-few-public-methods,line-too-long,unnecessary-direct-lambda-call
-# pylint: disable=unnecessary-lambda-assignment
+# pylint: disable=unnecessary-lambda-assignment,redundant-type-conversion
 
 # Disabled because of a bug with pypy 3.8 see
 # https://github.com/pylint-dev/pylint/pull/7918#issuecomment-1352737369

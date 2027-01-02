@@ -1,0 +1,6 @@
+Added the ``redundant-type-conversion`` check (``R1740``) to report unnecessary
+1-argument scalar conversions such as ``int(1)``, ``int(math.ceil(...))``,
+``float(1.0)``, ``str(f"...")``, and ``bool(not x)`` when the argument is already
+guaranteed to have that exact type.
+
+Closes #8693
