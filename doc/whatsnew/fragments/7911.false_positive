@@ -1,0 +1,4 @@
+Fix a false positive for ``useless-suppression`` when an inline comment
+makes a line too long before a separate ``# pylint: disable=line-too-long`` directive.
+
+Refs #7911
