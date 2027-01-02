@@ -277,7 +277,7 @@ class BasicChecker(_BasicChecker):
 
     def __init__(self, linter: PyLinter) -> None:
         super().__init__(linter)
-        self._trys: list[nodes.Try]
+        self._trys: list[nodes.Try | nodes.TryStar]
 
     def open(self) -> None:
         """Initialize visit variables and statistics."""
@@ -804,7 +804,7 @@ class BasicChecker(_BasicChecker):
                 )
             values.add(value)
 
-    def visit_try(self, node: nodes.Try) -> None:
+    def visit_try(self, node: nodes.Try | nodes.TryStar) -> None:
         """Update try block flag."""
         self._trys.append(node)
 
@@ -812,9 +812,13 @@ class BasicChecker(_BasicChecker):
             for return_node in final_node.nodes_of_class(nodes.Return):
                 self.add_message("return-in-finally", node=return_node, confidence=HIGH)
 
-    def leave_try(self, _: nodes.Try) -> None:
+    visit_trystar = visit_try
+
+    def leave_try(self, _: nodes.Try | nodes.TryStar) -> None:
         """Update try block flag."""
         self._trys.pop()
+
+    leave_trystar = leave_try
 
     def _check_unreachable(
         self,
