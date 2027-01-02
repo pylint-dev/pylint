@@ -66,9 +66,13 @@ class DocStringStyleChecker(checkers.BaseChecker):
         # Use "linecache", instead of node.as_string(), because the latter
         # looses the original form of the docstrings.
 
-        if docstring:
-            lineno = node.fromlineno + 1
-            line = linecache.getline(node.root().file, lineno).lstrip()
+        if docstring and node.doc_node:
+            # The docstring node identifies the source line even when comments
+            # or a multiline signature precede it.
+            doc_node = node.doc_node
+            line = linecache.getline(node.root().file, doc_node.lineno)
+            # AST column offsets are measured in UTF-8 bytes.
+            line = line.encode("utf-8")[doc_node.col_offset :].decode("utf-8")
             if line and line.find('"""') == 0:
                 return
             if line and "'''" in line:
