@@ -12,6 +12,7 @@ import subprocess
 import sys
 from collections.abc import Iterator
 from os.path import exists
+from pathlib import Path
 
 import pytest
 from _pytest.fixtures import SubRequest
@@ -19,6 +20,8 @@ from _pytest.fixtures import SubRequest
 from pylint import testutils
 from pylint.checkers import imports, initialize
 from pylint.lint import PyLinter
+
+INPUT_DIR = Path(__file__).parent / "input"
 
 
 @pytest.fixture
@@ -90,7 +93,7 @@ def test_checker_dep_graphs(linter: PyLinter) -> None:
     linter.set_option("import_graph", "import.dot")
     linter.set_option("ext_import_graph", "ext_import.dot")
     linter.set_option("int_import_graph", "int_import.dot")
-    linter.check(["input"])
+    linter.check([str(INPUT_DIR)])
     linter.generate_reports()
     assert exists("import.dot")
     assert exists("ext_import.dot")

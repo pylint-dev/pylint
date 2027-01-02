@@ -42,6 +42,7 @@ def test_run_pylint_with_invalid_argument_in_config(
 @pytest.mark.skipif(
     os.name != "nt", reason="requires Windows case-insensitive filenames"
 )
+@pytest.mark.usefixtures("_clear_astroid_cache")
 @pytest.mark.parametrize("initializer_name", ["__Init__.py", "__INIT__.PY"])
 def test_run_pylint_case_insensitive_initializer(
     tmp_path: Path, initializer_name: str
