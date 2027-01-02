@@ -2,9 +2,6 @@
 # For details: https://github.com/pylint-dev/pylint/blob/main/LICENSE
 # Copyright (c) https://github.com/pylint-dev/pylint/blob/main/CONTRIBUTORS.txt
 
-# Errors to fix: remove a line once the file is clean for it
-# pyright: reportAttributeAccessIssue=false
-
 """Function checker for Python code."""
 
 from __future__ import annotations
@@ -105,7 +102,7 @@ class FunctionChecker(_BasicChecker):
                     # handles all exceptions (bare except)
                     return True
                 inferred = utils.safe_infer(handler.type)
-                if inferred and inferred.qname() in {
+                if isinstance(inferred, nodes.ClassDef) and inferred.qname() in {
                     "builtins.GeneratorExit",
                     "builtins.Exception",
                 }:
