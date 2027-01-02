@@ -9,3 +9,6 @@ unexpected-keyword-arg:265:0:265:38::Unexpected keyword argument 'internal_arg' 
 unexpected-keyword-arg:277:0:277:47::Unexpected keyword argument 'internal_arg' in function call:UNDEFINED
 unexpected-keyword-arg:304:0:304:49::Unexpected keyword argument 'internal_arg' in function call:UNDEFINED
 unexpected-keyword-arg:318:0:318:53::Unexpected keyword argument 'internal_arg' in function call:UNDEFINED
+unexpected-keyword-arg:397:0:397:53::Unexpected keyword argument 'print_me' in function call:UNDEFINED
+unexpected-keyword-arg:415:0:415:47::Unexpected keyword argument 'print_me' in function call:UNDEFINED
+unexpected-keyword-arg:436:0:436:31::Unexpected keyword argument 'print_me' in function call:UNDEFINED

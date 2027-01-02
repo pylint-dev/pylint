@@ -1,0 +1,3 @@
+Fix a false positive for ``unexpected-keyword-arg`` when a decorator that can be used both with and without arguments is used without arguments and its wrapper accepts the keyword.
+
+Closes #5784

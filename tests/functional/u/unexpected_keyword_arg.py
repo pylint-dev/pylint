@@ -316,3 +316,121 @@ def decorated_by_uninferable_or_non_param(junk=None):
 
 
 decorated_by_uninferable_or_non_param(internal_arg=2)  # [unexpected-keyword-arg]
+
+
+# A decorator usable both bare and with arguments returns either the wrapper
+# or the decorator itself: only the wrapper applies to a bare decoration
+# https://github.com/pylint-dev/pylint/issues/5784
+def bare_or_with_args_decorator(*new_func_args, **new_func_kwargs):
+    def decorator(func):
+        def wrapper(*args, **kwargs):
+            print_me = kwargs.pop("print_me", None)
+
+            def inner(*inner_args, **inner_kwargs):
+                print(print_me)
+                return func(*inner_args, **inner_kwargs)
+
+            return inner(*args, **kwargs)
+
+        return wrapper
+
+    if len(new_func_args) == 1 and not new_func_kwargs and callable(new_func_args[0]):
+        return decorator(new_func_args[0])
+    return decorator
+
+
+@bare_or_with_args_decorator
+def decorated_bare(num):
+    return num**2
+
+
+decorated_bare(6, print_me="hello")
+
+
+def optional_func_decorator(func=None, *, prefix=""):
+    def decorator(inner_func):
+        def wrapper(*args, **kwargs):
+            print(prefix, kwargs.pop("print_me", None))
+            return inner_func(*args, **kwargs)
+
+        return wrapper
+
+    if func is None:
+        return decorator
+    return decorator(func)
+
+
+@optional_func_decorator
+def decorated_without_args(num):
+    return num**2
+
+
+decorated_without_args(6, print_me="hello")
+
+
+@optional_func_decorator(prefix=">")
+def decorated_with_args(num):
+    return num**2
+
+
+decorated_with_args(6, print_me="hello")
+
+
+def optional_func_decorator_without_kwargs(func=None, *, prefix=""):
+    def decorator(inner_func):
+        def wrapper(num):
+            print(prefix)
+            return inner_func(num)
+
+        return wrapper
+
+    if func is None:
+        return decorator
+    return decorator(func)
+
+
+@optional_func_decorator_without_kwargs
+def decorated_without_kwargs_wrapper(num):
+    return num**2
+
+
+decorated_without_kwargs_wrapper(6, print_me="hello")  # [unexpected-keyword-arg]
+
+
+def decorator_returning_a_call(func):
+    def decorator(inner_func):
+        def wrapper(num):
+            return inner_func(num)
+
+        return wrapper
+
+    return decorator(func)
+
+
+@decorator_returning_a_call
+def decorated_by_returned_call(num):
+    return num**2
+
+
+decorated_by_returned_call(6, print_me="hello")  # [unexpected-keyword-arg]
+
+
+REGISTRY = {}
+
+
+def register(func=None, *, name=None):
+    def decorator(inner_func):
+        REGISTRY[name or inner_func.__name__] = inner_func
+        return inner_func
+
+    if func is None:
+        return decorator
+    return decorator(func)
+
+
+@register
+def registered(num):
+    return num**2
+
+
+registered(6, print_me="hello")  # [unexpected-keyword-arg]
