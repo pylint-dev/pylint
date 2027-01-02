@@ -11,6 +11,7 @@ import pytest
 from astroid import nodes
 
 from pylint.checkers import utils
+from pylint.constants import IS_PYPY
 
 
 @pytest.mark.parametrize(
@@ -155,6 +156,33 @@ def test_parse_format_method_string() -> None:
         keys, num_args, pos_args = utils.parse_format_method_string(fmt)
         keyword_args = len({k for k, _ in keys if not isinstance(k, int)})
         assert keyword_args + num_args + pos_args == count
+
+
+def test_parse_format_method_string_indexed_fields() -> None:
+    parse = utils.parse_format_method_string
+    assert parse("{1}") == ([], 0, 2)
+    assert parse("{2} {0} {2}") == ([], 0, 3)
+    assert parse("{0:>{2}}") == ([], 0, 3)
+    assert parse("{1} {name}") == ([("name", [])], 0, 2)
+    assert parse("{2[key]} {2.attr}") == (
+        [(2, [(False, "key")]), (2, [(True, "attr")])],
+        0,
+        3,
+    )
+    assert parse("{[key]} {}") == ([("", [(False, "key")])], 1, 0)
+    assert parse("{01} {1}") == ([], 0, 2)
+    # PyPy treats non-ASCII decimal digits as field names in str.format.
+    if IS_PYPY:
+        assert parse("{\u0661}") == ([("\u0661", [])], 0, 0)
+    else:
+        assert parse("{\u0661}") == ([], 0, 2)
+    assert parse("{²}") == ([("²", [])], 0, 0)
+
+
+@pytest.mark.parametrize("fmt", ["{0.}", "{999999999999999999999999}"])
+def test_parse_format_method_string_invalid_field(fmt: str) -> None:
+    with pytest.raises(utils.IncompleteFormatString):
+        utils.parse_format_method_string(fmt)
 
 
 def test_inherit_from_std_ex_recursive_definition() -> None:

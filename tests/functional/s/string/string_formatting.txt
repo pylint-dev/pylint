@@ -45,3 +45,9 @@ too-few-format-args:150:4:150:29:issue322:Not enough arguments for format string
 too-few-format-args:175:4:175:15:issue351:Not enough arguments for format string:UNDEFINED
 too-many-format-args:177:4:177:31:issue351:Too many arguments for format string:UNDEFINED
 bad-format-string:213:11:213:60:avoid_empty_attribute:Invalid format string:UNDEFINED
+too-few-format-args:227:4:227:20:issue_8012:Not enough arguments for format string:UNDEFINED
+too-few-format-args:228:4:228:20:issue_8012:Not enough arguments for format string:UNDEFINED
+too-many-format-args:231:4:231:32:issue_8012:Too many arguments for format string:UNDEFINED
+too-few-format-args:232:4:232:25:issue_8012:Not enough arguments for format string:UNDEFINED
+too-few-format-args:233:4:233:29:issue_8012:Not enough arguments for format string:UNDEFINED
+too-few-format-args:234:4:234:40:issue_8012:Not enough arguments for format string:UNDEFINED

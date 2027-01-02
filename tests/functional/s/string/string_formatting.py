@@ -45,7 +45,7 @@ def print_good():
     "{pid}".format(pid=os.getpid())
     str("{}").format(2)
     "{0.missing.length}".format(ReturnYes())
-    "{1.missing.length}".format(ReturnYes())
+    "{1.missing.length}".format(None, ReturnYes())
     "{a.ids[3][1]}".format(a=Test())
     "{a[0][0]}".format(a=[[1]])
     "{[0][0]}".format({0: {0: 1}})
@@ -220,3 +220,15 @@ def invalid_format_index_on_inference_ambiguity():
     else:
         options = [["Barf!"]]
     return 'Why is this bad? {options[0][0]}'.format(options=options)
+
+
+def issue_8012():
+    """The highest field index determines how many arguments are required."""
+    "{1}".format(20)  # [too-few-format-args]
+    "{2}".format(20)  # [too-few-format-args]
+    "{1}".format(10, 20)
+    "{2} {0} {2}".format(10, 20, 30)
+    "{2}".format(10, 20, 30, 40)  # [too-many-format-args]
+    "{1[0]}".format([10])  # [too-few-format-args]
+    "{0:>{2}}".format(10, 20)  # [too-few-format-args]
+    "{1} {name}".format(10, name="text")  # [too-few-format-args]
