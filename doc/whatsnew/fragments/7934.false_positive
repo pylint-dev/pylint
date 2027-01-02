@@ -1,0 +1,5 @@
+``missing-function-docstring``, ``invalid-name`` and ``no-self-use`` are no longer emitted for
+a method that overrides a method of a subscripted base class when the subscript cannot be
+inferred, like ``Parent[Unknown]`` when ``Unknown`` comes from a module that is not installed.
+
+Closes #7934
