@@ -1,0 +1,3 @@
+Fix a false positive for ``used-before-assignment`` when the value of an assignment assigns a name that one of its targets uses, for example ``data[key] = data.get(key := "name")``, and a false negative when a target assigns a name that the value uses. The value is evaluated before the targets.
+
+Refs #8486
