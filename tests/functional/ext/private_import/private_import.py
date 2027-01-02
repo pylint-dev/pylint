@@ -35,7 +35,7 @@ from pytest import _private  # [import-private-name]
 from sys import _private  # [import-private-name]
 
 # Ignore typecheck
-from typing import TYPE_CHECKING, List, Optional
+from typing import TYPE_CHECKING, Callable, List, Optional
 
 if TYPE_CHECKING:
     import _TreeType
@@ -166,3 +166,28 @@ def varargs_func(*classes_a: _PrivateClassVarArgs):
 
 def kwargs_func(**classes_a: _PrivateClassKwArgs):
     print(classes_a)
+
+# Names in a union, or in a list of type arguments, are type annotation usages too.
+from classes import _PrivateClassUnionLeft
+from classes import _PrivateClassUnionRight
+from classes import _PrivateClassUnionReturn
+from classes import _PrivateClassDictValue
+from classes import _PrivateClassCallableArg, _PrivateClassCallableReturn
+from classes import _PrivateClassUnionVar, safe_get_union_var
+
+def union_func(
+    left: _PrivateClassUnionLeft | None, right: int | str | _PrivateClassUnionRight
+) -> _PrivateClassUnionReturn | None:
+    print(left, right)
+
+def type_arguments_func(
+    values: dict[str, _PrivateClassDictValue],
+    callback: Callable[[_PrivateClassCallableArg], _PrivateClassCallableReturn],
+):
+    print(values, callback)
+
+union_var: _PrivateClassUnionVar | None = safe_get_union_var()
+
+# A union does not mask an illegal usage of the import
+from classes import _PrivateClassUnionCalled # [import-private-name]
+union_called: None | _PrivateClassUnionCalled = _PrivateClassUnionCalled()

@@ -2,10 +2,6 @@
 # For details: https://github.com/pylint-dev/pylint/blob/main/LICENSE
 # Copyright (c) https://github.com/pylint-dev/pylint/blob/main/CONTRIBUTORS.txt
 
-# Errors to fix: remove a line once the file is clean for it
-# pyright: reportArgumentType=false
-# pyright: reportAttributeAccessIssue=false
-
 """Check for imports on private external modules and names."""
 
 from __future__ import annotations
@@ -19,6 +15,8 @@ from pylint.checkers import BaseChecker, utils
 from pylint.interfaces import HIGH
 
 if TYPE_CHECKING:
+    from astroid.typing import SuccessfulInferenceResult
+
     from pylint.lint.pylinter import PyLinter
 
 
@@ -70,7 +68,8 @@ class PrivateImportChecker(BaseChecker):
         if utils.in_type_checking_block(node):
             return
         # Only check imported names if the module is external
-        if self.same_root_dir(node, node.modname):
+        modname = node.modname
+        if not modname or self.same_root_dir(node, modname):  # "from . import ..."
             return
 
         names = [n[0] for n in node.names]
@@ -82,7 +81,7 @@ class PrivateImportChecker(BaseChecker):
             return
 
         # There are invalid imported objects, so check the name of the package
-        private_module_imports = self._get_private_imports([node.modname])
+        private_module_imports = self._get_private_imports([modname])
         private_module_imports = self._get_type_annotation_names(
             node, private_module_imports
         )
@@ -150,7 +149,7 @@ class PrivateImportChecker(BaseChecker):
         """
         for name in node.locals:
             # If we find a private type annotation, make sure we do not mask illegal usages
-            private_name = None
+            private_names: list[str] = []
             # All the assignments using this variable that we might have to check for
             # illegal usages later
             name_assignments = []
@@ -161,7 +160,7 @@ class PrivateImportChecker(BaseChecker):
                     match assign_parent := usage_node.parent:
                         case nodes.AnnAssign():
                             name_assignments.append(assign_parent)
-                            private_name = self._populate_type_annotations_annotation(
+                            private_names = self._populate_type_annotations_annotation(
                                 assign_parent.annotation,
                                 all_used_type_annotations,
                             )
@@ -176,7 +175,7 @@ class PrivateImportChecker(BaseChecker):
                     self._populate_type_annotations(
                         usage_node, all_used_type_annotations
                     )
-            if private_name is not None:
+            for private_name in private_names:
                 # Found a new private annotation, make sure we are not accessing it elsewhere
                 all_used_type_annotations[private_name] = (
                     self._assignments_call_private_name(name_assignments, private_name)
@@ -206,16 +205,18 @@ class PrivateImportChecker(BaseChecker):
 
     def _populate_type_annotations_annotation(
         self,
-        node: nodes.Attribute | nodes.Subscript | nodes.Name | None,
+        node: SuccessfulInferenceResult | None,
         all_used_type_annotations: dict[str, bool],
-    ) -> str | None:
+    ) -> list[str]:
         """Handles the possibility of an annotation either being a Name, i.e. just type,
-        or a Subscript e.g. `Optional[type]` or an Attribute, e.g. `pylint.lint.linter`.
+        a Subscript e.g. `Optional[type]`, an Attribute, e.g. `pylint.lint.linter`,.
+
+        or a union, e.g. `type | None`.
         """
         match node:
             case nodes.Name(name=name) if name not in all_used_type_annotations:
                 all_used_type_annotations[name] = True
-                return name  # type: ignore[no-any-return]
+                return [name]
             case nodes.Subscript():  # e.g. Optional[List[str]]
                 # slice is the next nested type
                 self._populate_type_annotations_annotation(
@@ -231,7 +232,22 @@ class PrivateImportChecker(BaseChecker):
                 return self._populate_type_annotations_annotation(
                     node.expr, all_used_type_annotations
                 )
-        return None
+            case nodes.BinOp(op="|", left=left, right=right):
+                return [
+                    *self._populate_type_annotations_annotation(
+                        left, all_used_type_annotations
+                    ),
+                    *self._populate_type_annotations_annotation(
+                        right, all_used_type_annotations
+                    ),
+                ]
+            case nodes.Tuple(elts=elts) | nodes.List(elts=elts):
+                # The arguments of a Subscript, e.g. `dict[str, type]`, `Callable[[type], str]`
+                for element in elts:
+                    self._populate_type_annotations_annotation(
+                        element, all_used_type_annotations
+                    )
+        return []
 
     @staticmethod
     def _assignments_call_private_name(
@@ -265,18 +281,14 @@ class PrivateImportChecker(BaseChecker):
         return True
 
     @staticmethod
-    def same_root_dir(
-        node: nodes.Import | nodes.ImportFrom, import_mod_name: str
-    ) -> bool:
+    def same_root_dir(node: nodes.ImportFrom, import_mod_name: str) -> bool:
         """Does the node's file's path contain the base name of `import_mod_name`?"""
-        if not import_mod_name:  # from . import ...
-            return True
         if node.level:  # from .foo import ..., from ..bar import ...
             return True
 
         base_import_package = import_mod_name.split(".")[0]
 
-        return base_import_package in Path(node.root().file).parent.parts
+        return base_import_package in Path(node.root().file or "").parent.parts
 
 
 def register(linter: PyLinter) -> None:

@@ -1,0 +1,5 @@
+Fix a false positive for ``import-private-name`` when a private name is used as a type
+annotation in a union, like ``_Type | None``, or in a list of type arguments, like
+``dict[str, _Type]`` or ``Callable[[_Type], None]``.
+
+Refs #12223
