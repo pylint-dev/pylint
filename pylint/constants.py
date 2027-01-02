@@ -292,14 +292,7 @@ DUNDER_PROPERTIES = [
     "__weakref__",
 ]
 
-# C2801 rule exceptions as their corresponding function/method/operator
-# is not valid python syntax in a lambda definition
-UNNECESSARY_DUNDER_CALL_LAMBDA_EXCEPTIONS = [
-    "__init__",
-    "__del__",
-    "__delattr__",
-    "__setitem__",
-    "__delitem__",
+INPLACE_DUNDER_METHODS = (
     "__iadd__",
     "__isub__",
     "__imul__",
@@ -313,6 +306,17 @@ UNNECESSARY_DUNDER_CALL_LAMBDA_EXCEPTIONS = [
     "__iand__",
     "__ixor__",
     "__ior__",
+)
+
+# C2801 rule exceptions as their corresponding function/method/operator
+# is not valid python syntax in a lambda definition
+UNNECESSARY_DUNDER_CALL_LAMBDA_EXCEPTIONS = [
+    "__init__",
+    "__del__",
+    "__delattr__",
+    "__setitem__",
+    "__delitem__",
+    *INPLACE_DUNDER_METHODS,
 ]
 
 MAX_NUMBER_OF_IMPORT_SHOWN = 6

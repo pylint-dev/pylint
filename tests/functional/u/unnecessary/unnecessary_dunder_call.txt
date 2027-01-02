@@ -13,3 +13,8 @@ unnecessary-dunder-call:143:20:143:32:<lambda>:Unnecessarily calls dunder method
 unnecessary-dunder-call:144:20:144:35:<lambda>:Unnecessarily calls dunder method __rmul__. Use * operator.:HIGH
 unnecessary-dunder-call:183:11:183:43:class_name_length:Unnecessarily calls dunder method __len__. Use len built-in function.:HIGH
 unnecessary-dunder-call:186:11:186:33:repr_of_new_instance:Unnecessarily calls dunder method __repr__. Use repr built-in function.:HIGH
+unnecessary-dunder-call:191:0:191:41::Unnecessarily calls dunder method __iadd__. Use operator.iadd.:HIGH
+unnecessary-dunder-call:192:10:192:27::Unnecessarily calls dunder method __imul__. Use operator.imul.:HIGH
+unnecessary-dunder-call:193:0:193:19::Unnecessarily calls dunder method __iadd__. Use += operator.:HIGH
+unnecessary-dunder-call:194:0:194:24::Unnecessarily calls dunder method __imul__. Use *= operator.:HIGH
+unnecessary-dunder-call:195:0:195:20::Unnecessarily calls dunder method __ior__. Use |= operator.:HIGH

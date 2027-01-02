@@ -184,3 +184,12 @@ def class_name_length(obj):
 
 def repr_of_new_instance(obj):
     return type(obj)().__repr__() # [unnecessary-dunder-call]
+
+# Augmented assignment requires a statement and an assignable target.
+buckets = {}
+items = []
+buckets.setdefault("a", []).__iadd__([1])  # [unnecessary-dunder-call]
+updated = items.__imul__(2)  # [unnecessary-dunder-call]
+items.__iadd__([1])  # [unnecessary-dunder-call]
+buckets["a"].__imul__(2)  # [unnecessary-dunder-call]
+obj.flags.__ior__(1)  # [unnecessary-dunder-call]
