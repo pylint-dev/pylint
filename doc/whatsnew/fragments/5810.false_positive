@@ -1,0 +1,5 @@
+Fix false positives for ``not-a-mapping``, ``not-an-iterable`` and ``unsubscriptable-object`` when the
+``__post_init__`` method of a dataclass converts a field to its annotated type, such as
+``self.point = Point(**self.point)``.
+
+Closes #5810

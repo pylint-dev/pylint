@@ -1,0 +1,14 @@
+not-a-mapping:33:29:33:41:Shape.__post_init__:Non-mapping value self.mapping is used in a mapping context:UNDEFINED
+not-an-iterable:34:28:34:41:Shape.__post_init__:Non-iterable value self.iterable is used in an iterating context:UNDEFINED
+unsubscriptable-object:35:27:35:41:Shape.__post_init__:Value 'self.subscript' is unsubscriptable:UNDEFINED
+not-a-mapping:37:29:37:34:Shape.__post_init__:Non-mapping value point is used in a mapping context:UNDEFINED
+not-a-mapping:38:21:38:31:Shape.__post_init__:Non-mapping value self.other is used in a mapping context:UNDEFINED
+not-a-mapping:41:31:41:43:Shape.convert_again:Non-mapping value self.mapping is used in a mapping context:UNDEFINED
+not-a-mapping:55:37:55:55:InheritedField.__post_init__:Non-mapping value self.shape.mapping is used in a mapping context:UNDEFINED
+not-a-mapping:56:32:56:45:InheritedField.__post_init__:Non-mapping value SHAPE.mapping is used in a mapping context:UNDEFINED
+not-a-mapping:58:35:58:51:InheritedField.__post_init__:Non-mapping value self.not_a_field is used in a mapping context:UNDEFINED
+not-a-mapping:68:37:68:55:ClassAttributes.__post_init__:Non-mapping value self.no_annotation is used in a mapping context:UNDEFINED
+not-a-mapping:69:33:69:47:ClassAttributes.__post_init__:Non-mapping value self.class_var is used in a mapping context:UNDEFINED
+not-a-mapping:77:32:77:45:NotAMethod.__post_init__:Non-mapping value SHAPE.mapping is used in a mapping context:UNDEFINED
+not-a-mapping:85:29:85:39:NotADataclass.__post_init__:Non-mapping value self.point is used in a mapping context:UNDEFINED
+not-a-mapping:89:28:89:41:__post_init__:Non-mapping value SHAPE.mapping is used in a mapping context:UNDEFINED

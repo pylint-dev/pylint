@@ -43,6 +43,7 @@ from pylint.checkers.utils import (
     has_known_bases,
     is_builtin_object,
     is_comprehension,
+    is_converted_in_post_init,
     is_hashable,
     is_inside_abstract_class,
     is_iterable,
@@ -2397,7 +2398,7 @@ accessed. Python regular expressions are accepted.",
             self.add_message(msg, args=node.value.as_string(), node=node.value)
             return
 
-        if is_inside_abstract_class(node):
+        if is_inside_abstract_class(node) or is_converted_in_post_init(node.value):
             return
 
         inferred = safe_infer(node.value)
@@ -2509,7 +2510,7 @@ class IterableChecker(BaseChecker):
         return False
 
     def _check_iterable(self, node: nodes.NodeNG, check_async: bool = False) -> None:
-        if is_inside_abstract_class(node):
+        if is_inside_abstract_class(node) or is_converted_in_post_init(node):
             return
         inferred = safe_infer(node)
         if not inferred or is_comprehension(inferred):
@@ -2518,7 +2519,7 @@ class IterableChecker(BaseChecker):
             self.add_message("not-an-iterable", args=node.as_string(), node=node)
 
     def _check_mapping(self, node: nodes.NodeNG) -> None:
-        if is_inside_abstract_class(node):
+        if is_inside_abstract_class(node) or is_converted_in_post_init(node):
             return
         if isinstance(node, nodes.DictComp):
             return
