@@ -12,6 +12,7 @@ from pylint import exceptions, interfaces
 from pylint.constants import (
     MSG_TYPES,
     MessageDisableReason,
+    WarningScope,
 )
 from pylint.interfaces import HIGH
 from pylint.message import MessageDefinition
@@ -338,6 +339,22 @@ class _MessageStateHandler:
             msgids = [msg_descr]
         return any(self._is_one_message_enabled(msgid, line) for msgid in msgids)
 
+    def _get_pragma_scope(
+        self, action: str, msgid: str, *, inline_in_comment: bool
+    ) -> str:
+        """Return ``"line"`` when an inline disable pragma appended to a comment
+        targets line-scoped messages, otherwise ``"module"``.
+        """
+        if not inline_in_comment or action not in {"disable", "disable-msg"}:
+            return "module"
+        try:
+            msg_defs = self.linter.msgs_store.get_message_definitions(msgid)
+        except exceptions.UnknownMessageError:
+            return "module"
+        if msg_defs and all(m.scope == WarningScope.LINE for m in msg_defs):
+            return "line"
+        return "module"
+
     def process_tokens(self, tokens: list[tokenize.TokenInfo]) -> None:
         """Process tokens from the current module to search for module/block level
         options.
@@ -407,7 +424,15 @@ class _MessageStateHandler:
                         if not saw_newline:
                             l_start -= 1
                         try:
-                            meth(msgid, "module", l_start)
+                            meth(
+                                msgid,
+                                self._get_pragma_scope(
+                                    pragma_repr.action,
+                                    msgid,
+                                    inline_in_comment=match.start(1) > 0,
+                                ),
+                                l_start,
+                            )
                         except (
                             exceptions.DeletedMessageError,
                             exceptions.MessageBecameExtensionError,
