@@ -299,6 +299,35 @@ def _is_part_of_assignment_target(node: nodes.NodeNG) -> bool:
     return False
 
 
+def _is_guarded_dict_key(
+    loop: nodes.For | nodes.Comprehension, index: nodes.Name
+) -> bool:
+    """Recognize a lookup immediately guarded by equality with the loop key."""
+    statement = index.statement()
+    guard = statement.parent
+    match loop.target, guard:
+        case (
+            nodes.Tuple(elts=[nodes.AssignName() as key, nodes.AssignName() as value]),
+            nodes.If(
+                test=nodes.Compare(
+                    left=nodes.Name(name=left), ops=[("==", nodes.Name(name=right))]
+                ),
+                body=[first, *_],
+            ),
+        ):
+            # Do not carry equality across assignments, scopes or the else branch.
+            return (
+                guard.parent is loop
+                and statement is first
+                and {left, right} == {key.name, index.name}
+                and index.scope() is loop.scope()
+                and index.lookup(key.name)[1] == [key]
+                and index.lookup(value.name)[1] == [value]
+                and bool(index.lookup(index.name)[1])
+            )
+    return False
+
+
 def _is_asynchronous_comprehension(comp: nodes.ListComp) -> bool:
     """Check whether a comprehension would become an asynchronous generator.
 
@@ -2712,8 +2741,11 @@ class RefactoringChecker(checkers.BaseTokenChecker):
                         # Ignore 1-tuples: for k, in d.items()
                         and len(node.target.elts) >= 2
                         and isinstance(node.target.elts[0], nodes.AssignName)
-                        and value.name == node.target.elts[0].name
                         and iterating_object_name == subscript.value.as_string()
+                        and (
+                            value.name == node.target.elts[0].name
+                            or _is_guarded_dict_key(node, value)
+                        )
                     ):
                         continue
 

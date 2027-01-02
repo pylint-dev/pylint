@@ -130,3 +130,23 @@ d = {'a': 1, 'b': 2, 'c': 3}
 for key, val in d.items():
     while d[key] > 0:
         d[key] -= 1
+
+
+# A lookup can use a different name for the same key (issue #7734).
+def guarded_lookup(name, other):
+    for fruit, count in A_DICT.items():
+        if fruit == name:
+            print(count, A_DICT[name])  # [unnecessary-dict-index-lookup]
+            print(A_DICT[other])
+        else:
+            print(A_DICT[name])
+        if name == fruit:
+            print(A_DICT[name])  # [unnecessary-dict-index-lookup]
+        if fruit != name:
+            print(A_DICT[name])
+        if fruit == name:
+            name = other
+            print(A_DICT[name])
+        count = 0
+        if fruit == other:
+            print(count, A_DICT[other])
