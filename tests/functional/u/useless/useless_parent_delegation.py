@@ -465,3 +465,15 @@ class PlainObject:
 class MyListInit(list):
     def __init__(self):
         super().__init__()
+
+
+# The name used as a default cannot be inferred, for example because it comes
+# from a wildcard import of a module that is not installed. This used to crash.
+class UndefinedDefault:
+    def run(self, timeout=UNDEFINED_TIMEOUT):  # [undefined-variable]
+        return timeout
+
+
+class UndefinedDefaultChild(UndefinedDefault):
+    def run(self, timeout=UNDEFINED_TIMEOUT):  # [undefined-variable]
+        return super().run(timeout)

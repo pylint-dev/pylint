@@ -24,3 +24,5 @@ useless-parent-delegation:384:4:384:16:Ham.__init__:Useless parent or super() de
 useless-parent-delegation:417:4:417:12:ReturnTypeSpecified.draw:Useless parent or super() delegation in method 'draw':INFERENCE
 useless-parent-delegation:424:4:424:12:ReturnTypeSame.draw:Useless parent or super() delegation in method 'draw':INFERENCE
 useless-parent-delegation:460:4:460:16:PlainObject.__init__:Useless parent or super() delegation in method '__init__':INFERENCE
+undefined-variable:473:26:473:43:UndefinedDefault.run:Undefined variable 'UNDEFINED_TIMEOUT':UNDEFINED
+undefined-variable:478:26:478:43:UndefinedDefaultChild.run:Undefined variable 'UNDEFINED_TIMEOUT':UNDEFINED
