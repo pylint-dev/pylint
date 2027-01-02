@@ -1,0 +1,4 @@
+``tokenize_module`` now returns an empty list for modules without a source stream
+instead of raising ``TypeError``.
+
+Refs #12223
