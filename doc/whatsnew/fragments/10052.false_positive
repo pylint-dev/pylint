@@ -1,0 +1,4 @@
+Avoid suggesting nested calls in ``consider-using-any-or-all`` when the condition
+already calls the built-in ``any`` or ``all``, including negated calls.
+
+Refs #10052
