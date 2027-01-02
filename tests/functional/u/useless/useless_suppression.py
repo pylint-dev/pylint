@@ -14,3 +14,10 @@ VAR = "XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX
 # False-positive for 'wrong-import-order'
 # Reported in https://github.com/pylint-dev/pylint/issues/5219
 import os
+
+
+def multiline_docstring():
+    """
+    This line is longer than the configured limit, so the disable on the closing line of the docstring is useful.
+    This shorter line separates it from the pragma.
+    """  # noqa, pylint: disable=line-too-long

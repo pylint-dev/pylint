@@ -1,0 +1,3 @@
+Fix a false positive for ``useless-suppression`` when a ``line-too-long`` pragma on the closing quotes of a multiline string suppresses an earlier line.
+
+Refs #8301
