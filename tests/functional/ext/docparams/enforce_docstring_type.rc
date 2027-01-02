@@ -1,0 +1,9 @@
+[MAIN]
+load-plugins = pylint.extensions.docparams
+
+[BASIC]
+docstring-min-length = 2
+
+[PARAMETER_DOCUMENTATION]
+default-docstring-type = sphinx
+enforce-docstring-type = google

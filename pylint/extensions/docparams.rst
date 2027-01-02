@@ -9,6 +9,13 @@ You can activate this checker by adding the line::
 
 to the ``MAIN`` section of your ``.pylintrc``.
 
+By default, the checker accepts any supported docstring style.
+Set ``enforce-docstring-type=google`` to flag functions, methods and classes
+that use a different style. The other choices are ``numpy``, ``sphinx``
+and ``epytext``. Plain text and ties between styles do not trigger
+``wrong-docstring-type``. The ``default-docstring-type`` option still only
+selects a fallback parser when no style matches.
+
 This checker verifies that all function, method, and constructor docstrings
 include documentation of the
 
