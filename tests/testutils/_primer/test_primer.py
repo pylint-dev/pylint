@@ -199,23 +199,24 @@ class TestPrimer:
             if p.is_dir()
         ],
     )
-    def test_compare(self, directory: Path) -> None:
+    def test_compare(self, directory: Path, tmp_path: Path) -> None:
         """Test for the standard case.
 
         Directory in 'cases/' with 'main.json', 'pr.json' and 'expected.txt'.
         """
-        self.__assert_expected(directory)
+        self.__assert_expected(tmp_path, directory)
 
-    def test_compare_batched(self) -> None:
+    def test_compare_batched(self, tmp_path: Path) -> None:
         fixture = HERE / "batched_cases"
         self.__assert_expected(
+            tmp_path,
             fixture,
             fixture / "main_BATCHIDX.json",
             fixture / "pr_BATCHIDX.json",
             batches=2,
         )
 
-    def test_truncated_compare(self) -> None:
+    def test_truncated_compare(self, tmp_path: Path) -> None:
         """Test for the truncation of comments that are too long."""
         max_comment_length = 525
         directory = CASES_PATH / "message_changed"
@@ -224,11 +225,11 @@ class TestPrimer:
             max_comment_length,
         ):
             content = self.__assert_expected(
-                directory, expected_file=directory / "expected_truncated.txt"
+                tmp_path, directory, expected_file=directory / "expected_truncated.txt"
             )
         assert len(content) < max_comment_length
 
-    def test_truncated_compare_stops_iterating_packages(self) -> None:
+    def test_truncated_compare_stops_iterating_packages(self, tmp_path: Path) -> None:
         """Once the comment exceeds MAX, further packages should be skipped."""
         max_comment_length = 500
         directory = CASES_PATH / "multi_package"
@@ -237,6 +238,7 @@ class TestPrimer:
             max_comment_length,
         ):
             content = self.__assert_expected(
+                tmp_path,
                 directory,
                 expected_file=directory / "expected_truncated_break.txt",
             )
@@ -245,7 +247,7 @@ class TestPrimer:
         assert "astropy" not in content
         assert len(content) < max_comment_length
 
-    def test_truncated_compare_in_details(self) -> None:
+    def test_truncated_compare_in_details(self, tmp_path: Path) -> None:
         """Test for the truncation of comments that are too long inside details."""
         max_comment_length = 420
         directory = CASES_PATH / "message_changed"
@@ -254,7 +256,9 @@ class TestPrimer:
             max_comment_length,
         ):
             content = self.__assert_expected(
-                directory, expected_file=directory / "expected_truncated_in_details.txt"
+                tmp_path,
+                directory,
+                expected_file=directory / "expected_truncated_in_details.txt",
             )
         assert len(content) < max_comment_length
 
@@ -274,6 +278,7 @@ class TestPrimer:
 
     @staticmethod
     def __assert_expected(
+        primer_directory: Path,
         directory: Path,
         main: Path | None = None,
         pr: Path | None = None,
@@ -289,9 +294,11 @@ class TestPrimer:
         new_argv = [*DEFAULT_ARGS, f"--base-file={main}", f"--new-file={pr}"]
         if batches:
             new_argv.append(f"--batches={batches}")
+        # Each test writes its comment.txt to its own directory, so that tests
+        # running at the same time (pytest -n) don't read each other's.
         with patch("sys.argv", new_argv):
-            Primer(PRIMER_DIRECTORY, PACKAGES_TO_PRIME_PATH).run()
-        with open(PRIMER_DIRECTORY / "comment.txt", encoding="utf8") as f:
+            Primer(primer_directory, PACKAGES_TO_PRIME_PATH).run()
+        with open(primer_directory / "comment.txt", encoding="utf8") as f:
             content = f.read()
         with open(expected_file, encoding="utf8") as f:
             expected = f.read()

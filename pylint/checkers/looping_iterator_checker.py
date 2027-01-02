@@ -2,12 +2,9 @@
 # For details: https://github.com/pylint-dev/pylint/blob/main/LICENSE
 # Copyright (c) https://github.com/pylint-dev/pylint/blob/main/CONTRIBUTORS.txt
 
-# Errors to fix: remove a line once the file is clean for it
-# pyright: reportArgumentType=false
-
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Literal
 
 from astroid import nodes
 
@@ -69,7 +66,7 @@ class RepeatedIteratorLoopChecker(checkers.BaseChecker):
 
     def __init__(self, linter: PyLinter) -> None:
         super().__init__(linter)
-        self._scope_stack: list[dict[str, nodes.NodeNG | str]] = []
+        self._scope_stack: list[dict[str, nodes.NodeNG | Literal["SAFE"]]] = []
 
     # --- Scope Management ---
 
