@@ -71,6 +71,13 @@ configuration:
 
   NO_COLOR=1 pylint --output-format=colorized my_garden.py
 
+To keep ANSI colors when Pylint's output is captured by a subprocess or
+another non-terminal environment, set :envvar:`FORCE_COLOR` and select the
+``colorized`` format:
+::
+
+  FORCE_COLOR=1 pylint --output-format=colorized my_garden.py
+
 
 Custom message formats
 ''''''''''''''''''''''

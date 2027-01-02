@@ -1,0 +1,4 @@
+Document how to keep colorized output when Pylint runs in a subprocess or
+another non-terminal environment.
+
+Refs #9445
