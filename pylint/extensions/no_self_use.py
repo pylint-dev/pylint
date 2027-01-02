@@ -2,9 +2,6 @@
 # For details: https://github.com/pylint-dev/pylint/blob/main/LICENSE
 # Copyright (c) https://github.com/pylint-dev/pylint/blob/main/CONTRIBUTORS.txt
 
-# Errors to fix: remove a line once the file is clean for it
-# pyright: reportArgumentType=false
-
 from __future__ import annotations
 
 from typing import TYPE_CHECKING
@@ -83,17 +80,16 @@ class NoSelfUseChecker(BaseChecker):
         """
         if node.is_method():
             first = self._first_attrs.pop()
-            if first is None:
+            if first is None or not self._meth_could_be_func:
                 self._meth_could_be_func = self._meth_could_be_func_stack.pop()
                 return
-            class_node = node.parent.frame()
             if (
-                self._meth_could_be_func
-                and node.type == "method"
+                node.type == "method"
                 and node.name not in PYMETHODS
+                and not node.is_abstract()
+                and (class_node := nodes.get_wrapping_class(node)) is not None
                 and not (
-                    node.is_abstract()
-                    or overrides_a_method(class_node, node.name)
+                    overrides_a_method(class_node, node.name)
                     or decorated_with_property(node)
                     or _has_bare_super_call(node)
                     or is_protocol_class(class_node)
