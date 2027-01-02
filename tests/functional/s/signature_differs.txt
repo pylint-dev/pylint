@@ -1,1 +1,5 @@
 signature-differs:21:4:21:12:Cdef.abcd:Signature differs from overridden 'abcd' method:UNDEFINED
+signature-differs:41:4:41:17:ChildKwonly.statement:Signature differs from overridden 'statement' method:UNDEFINED
+signature-differs:46:4:46:17:ChildKwonlyWithNewDefault.statement:Signature differs from overridden 'statement' method:UNDEFINED
+signature-differs:56:4:56:17:ChildKwonlyWithSwappedDefault.statement:Signature differs from overridden 'statement' method:UNDEFINED
+signature-differs:71:4:71:17:ChildRequiredKwonlyWithKwargs.statement:Signature differs from overridden 'statement' method:UNDEFINED
