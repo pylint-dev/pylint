@@ -1,0 +1,5 @@
+Fix the ``modified-iterating-*`` checks for ``del``. Deleting a list item or
+dictionary entry during iteration now triggers a diagnostic. Deleting the
+loop variable alone no longer does.
+
+Refs #6648
