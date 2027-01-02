@@ -152,6 +152,9 @@ class ConsiderUsingAnyOrAllChecker(BaseChecker):
         """
         loop_var = node.target.as_string()
         loop_iter = node.iter.as_string()
+        if isinstance(node.iter, nodes.IfExp):
+            # Without parentheses the generator treats the "if" as a filter.
+            loop_iter = f"({loop_iter})"
         test_node = next(node.body[0].get_children())
 
         match test_node:

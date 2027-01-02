@@ -15,3 +15,4 @@ consider-using-any-or-all:160:4:162:48:optimized_any_without_break:`for` loop co
 consider-using-any-or-all:242:4:244:29:all_short_lines:`for` loop could be `not any(len(line) > max_chars for line in split_lines)`:HIGH
 consider-using-any-or-all:249:4:251:24:any_short_line:`for` loop could be `not all(len(line) > max_chars for line in split_lines)`:HIGH
 consider-using-any-or-all:256:4:258:28:all_long_lines:`for` loop could be `all(len(line) > max_chars for line in split_lines)`:HIGH
+consider-using-any-or-all:263:4:265:23:any_positive:`for` loop could be `any(item > 0 for item in (left if use_left else right))`:HIGH
