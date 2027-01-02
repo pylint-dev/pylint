@@ -1,0 +1,4 @@
+Honor inline ``enable`` directives even when the configuration disabled the entire
+checker or the visitor needed to report the message.
+
+Closes #3436

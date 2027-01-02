@@ -386,6 +386,8 @@ class PyLinter(
             collections.defaultdict(list)
         )
         """Dictionary of registered and initialized checkers."""
+        self._opened_checkers: dict[int, BaseChecker] = {}
+        """Checkers opened during this run, in order and keyed by instance identity."""
         self._dynamic_plugins: dict[str, ModuleType | ModuleNotFoundError | bool] = {}
         """Set of loaded plugin names."""
         self._registered_checkers: set[tuple[str, checkers.BaseChecker, int]] = set()
@@ -1092,14 +1094,12 @@ class PyLinter(
                     return namespaces[directory][0]
         return None
 
-    @contextlib.contextmanager
-    def _astroid_module_checker(
+    def _prepare_module_checkers(
         self,
-    ) -> Iterator[Callable[[nodes.Module], bool | None]]:
-        """Context manager for checking ASTs.
-
-        The value in the context is callable accepting AST as its only argument.
-        """
+    ) -> tuple[
+        ASTWalker, list[checkers.BaseRawFileChecker], list[checkers.BaseTokenChecker]
+    ]:
+        """Build callbacks and open each checker once per run."""
         walker = ASTWalker(self)
         _checkers = self.prepare_checkers()
         tokencheckers = [
@@ -1109,20 +1109,33 @@ class PyLinter(
             c for c in _checkers if isinstance(c, checkers.BaseRawFileChecker)
         ]
         for checker in _checkers:
-            checker.open()
+            if id(checker) not in self._opened_checkers:
+                checker.open()
+                self._opened_checkers[id(checker)] = checker
             walker.add_checker(checker)
+        return walker, rawcheckers, tokencheckers
 
-        yield functools.partial(
-            self.check_astroid_module,
-            walker=walker,
-            tokencheckers=tokencheckers,
-            rawcheckers=rawcheckers,
-        )
+    @contextlib.contextmanager
+    def _astroid_module_checker(
+        self,
+    ) -> Iterator[Callable[[nodes.Module], bool | None]]:
+        """Context manager for checking ASTs.
 
-        # notify global end
-        self.stats.statement = walker.nbstatements
-        for checker in reversed(_checkers):
-            checker.close()
+        The value in the context is callable accepting AST as its only argument.
+        """
+        try:
+            walker, rawcheckers, tokencheckers = self._prepare_module_checkers()
+            yield functools.partial(
+                self.check_astroid_module,
+                walker=walker,
+                tokencheckers=tokencheckers,
+                rawcheckers=rawcheckers,
+            )
+            self.stats.statement = walker.nbstatements
+            for checker in reversed(self._opened_checkers.values()):
+                checker.close()
+        finally:
+            self._opened_checkers.clear()
 
     def get_ast(
         self, filepath: str, modname: str, data: str | None = None
@@ -1179,9 +1192,12 @@ class PyLinter(
         """
         before_check_statements = walker.nbstatements
 
-        retval = self._check_astroid_module(
-            ast_node, walker, rawcheckers, tokencheckers
-        )
+        try:
+            retval = self._check_astroid_module(
+                ast_node, walker, rawcheckers, tokencheckers
+            )
+        finally:
+            self._locally_enabled.clear()
         self.stats.by_module[self.current_name]["statement"] = (
             walker.nbstatements - before_check_statements
         )
@@ -1217,6 +1233,7 @@ class PyLinter(
             )
             return None
 
+        module_walker = walker
         if not node.pure_python:
             self.add_message("raw-checker-failed", args=node.name)
         else:
@@ -1225,13 +1242,21 @@ class PyLinter(
             self.process_tokens(tokens)
             if self._ignore_file:
                 return False
+            # An enable pragma can require a checker or a visitor omitted when
+            # the shared walker was built. Keep the new callbacks local to this file.
+            if self._locally_enabled:
+                module_walker, rawcheckers, tokencheckers = (
+                    self._prepare_module_checkers()
+                )
             # run raw and tokens checkers
             for raw_checker in rawcheckers:
                 raw_checker.process_module(node)
             for token_checker in tokencheckers:
                 token_checker.process_tokens(tokens)
         # generate events to astroid checkers
-        walker.walk(node)
+        module_walker.walk(node)
+        if module_walker is not walker:
+            walker.nbstatements += module_walker.nbstatements
         return True
 
     def open(self) -> None:
