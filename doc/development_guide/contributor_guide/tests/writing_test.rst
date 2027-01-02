@@ -3,7 +3,7 @@
 Writing tests
 =============
 
-Pylint uses three types of tests: unittests, functional tests and primer tests.
+Pylint uses the following types of tests:
 
 - :ref:`unittests <writing_unittests>` can be found in ``pylint/tests``. Unless you're working on pylint's
   internal you're probably not going to have to write any.
@@ -11,6 +11,8 @@ Pylint uses three types of tests: unittests, functional tests and primer tests.
   mainly used to test whether Pylint emits the correct messages.
 - :ref:`Configuration's functional tests <writing_config_functional_tests>`  can be found in the
   ``pylint/tests/config/functional``. They are used to test Pylint's configuration loading.
+- :ref:`Pyreverse functional tests <writing_pyreverse_functional_tests>` can be found in
+  ``pylint/tests/pyreverse/functional``. They are used to test the diagrams that Pyreverse generates.
 - :ref:`Primer tests <primer_tests>` you can suggest a new external repository to check but there's nothing to do
   most of the time.
 
@@ -125,6 +127,79 @@ Furthermore, if required the .txt file with expected messages can be regenerated
 on the current output by appending ``--update-functional-output`` to the command line::
 
     python tests/test_functional.py --update-functional-output -k "test_functional[len_checks]"
+
+
+.. _writing_pyreverse_functional_tests:
+
+Pyreverse functional tests
+--------------------------
+
+These tests live in ``tests/pyreverse/functional``. Every test is a directory with
+the Python sources, an ``.rc`` file, and the expected diagrams. The ``.rc`` file and
+the diagrams are named after the directory:
+
+.. code-block:: text
+
+    tests/pyreverse/functional/
+    └── inheritance/
+        ├── simple_inheritance/
+        │   ├── simple_inheritance.py
+        │   ├── simple_inheritance.rc
+        │   └── simple_inheritance.mmd
+        └── namespace_inheritance/
+            ├── child.py
+            ├── parents/
+            │   └── parent.py
+            ├── namespace_inheritance.rc
+            └── namespace_inheritance.mmd
+
+By default, a test runs Pyreverse on the Python file named after the directory.
+To run it on the whole directory instead, add ``source=.`` to the ``.rc`` file;
+an ``__init__.py`` is not needed. If the defaults are fine, the ``.rc`` file only
+needs a ``[testoptions]`` header.
+
+Group tests by the diagram feature they check, such as ``inheritance`` or
+``relationships``. Tests for a command-line option go in ``options``, and tests
+for a single issue go in ``regression`` as ``regression_<issue number>``.
+
+The ``[testoptions]`` section supports these options:
+
+.. list-table::
+   :header-rows: 1
+
+   * - Option
+     - Description
+     - Default
+   * - ``source``
+     - File or directory to run Pyreverse on.
+     - ``<directory name>.py``
+   * - ``diagram_type``
+     - Diagram to compare: ``classes`` or ``packages``.
+     - ``classes``
+   * - ``output_formats``
+     - Comma-separated formats, such as ``mmd,dot,puml``.
+     - ``mmd``
+   * - ``source_roots``
+     - Comma-separated source roots.
+     - None
+   * - ``command_line_args``
+     - Extra Pyreverse arguments.
+     - None
+   * - ``marker``
+     - ``xfail`` or ``skip``.
+     - None
+   * - ``reason``
+     - Why the test is marked. Required with ``marker``.
+     - None
+
+Relative paths start from the test's directory.
+
+To record a known bug, set ``marker=xfail`` and a ``reason`` with the issue number.
+The test fails once it starts passing, so remove the marker when the bug is fixed.
+
+Run them with::
+
+    python -m pytest tests/pyreverse/test_pyreverse_functional.py
 
 
 .. _writing_config_functional_tests:

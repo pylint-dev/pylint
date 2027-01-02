@@ -2,8 +2,10 @@
 # For details: https://github.com/pylint-dev/pylint/blob/main/LICENSE
 # Copyright (c) https://github.com/pylint-dev/pylint/blob/main/CONTRIBUTORS.txt
 import os
+from collections.abc import Iterator
 from pathlib import Path
 
+import astroid
 import pytest
 
 from pylint.pyreverse.main import Run
@@ -13,24 +15,51 @@ from pylint.testutils.pyreverse import (
 )
 
 FUNCTIONAL_DIR = Path(__file__).parent / "functional"
-CLASS_DIAGRAMS_DIR = FUNCTIONAL_DIR / "class_diagrams"
-CLASS_DIAGRAM_TESTS = get_functional_test_files(CLASS_DIAGRAMS_DIR)
-CLASS_DIAGRAM_TEST_IDS = [testfile.source.stem for testfile in CLASS_DIAGRAM_TESTS]
+
+
+@pytest.fixture(autouse=True)
+def isolated_astroid_cache() -> Iterator[None]:
+    """Clear the astroid cache before and after each functional test."""
+    astroid.MANAGER.clear_cache()
+    yield
+    astroid.MANAGER.clear_cache()
+
+
+def _test_marks(marker: str, reason: str) -> tuple[pytest.MarkDecorator, ...]:
+    if not marker:
+        return ()
+    if marker == "xfail":
+        return (pytest.mark.xfail(reason=reason, strict=True, raises=AssertionError),)
+    return (pytest.mark.skip(reason=reason),)
 
 
 @pytest.mark.parametrize(
     "testfile",
-    CLASS_DIAGRAM_TESTS,
-    ids=CLASS_DIAGRAM_TEST_IDS,
+    [
+        pytest.param(
+            testfile,
+            # Each test has its own directory; its relative path is a unique ID.
+            id=testfile.config_file.parent.relative_to(FUNCTIONAL_DIR).as_posix(),
+            marks=_test_marks(testfile.options["marker"], testfile.options["reason"]),
+        )
+        for testfile in get_functional_test_files(FUNCTIONAL_DIR)
+    ],
 )
-def test_class_diagrams(testfile: FunctionalPyreverseTestfile, tmp_path: Path) -> None:
-    input_file = testfile.source
-    input_path = os.path.dirname(input_file)
+def test_diagrams(testfile: FunctionalPyreverseTestfile, tmp_path: Path) -> None:
+    input_source = testfile.source
+    config_directory = testfile.config_file.parent
+    # Pyreverse expects __init__.py when given a directory. Pass namespace
+    # package files explicitly without changing the package's structure.
+    input_sources = (
+        sorted(input_source.rglob("*.py"))
+        if input_source.is_dir() and not (input_source / "__init__.py").is_file()
+        else [input_source]
+    )
     if testfile.options["source_roots"]:
         source_roots = ",".join(
             [
                 os.path.realpath(
-                    os.path.expanduser(os.path.join(input_path, source_root))
+                    os.path.expanduser(os.path.join(config_directory, source_root))
                 )
                 for source_root in testfile.options["source_roots"]
             ]
@@ -42,9 +71,11 @@ def test_class_diagrams(testfile: FunctionalPyreverseTestfile, tmp_path: Path) -
         if source_roots:
             args += ["--source-roots", source_roots]
         args.extend(testfile.options["command_line_args"])
-        args += [str(input_file)]
+        args += [str(source) for source in input_sources]
         exit_code = Run(args).run()
         assert exit_code == 0
-        assert testfile.source.with_suffix(f".{output_format}").read_text(
-            encoding="utf8"
-        ) == (tmp_path / f"classes.{output_format}").read_text(encoding="utf8")
+        expected_output = testfile.config_file.with_suffix(f".{output_format}")
+        diagram_type = testfile.options["diagram_type"]
+        assert expected_output.read_text(encoding="utf8") == (
+            tmp_path / f"{diagram_type}.{output_format}"
+        ).read_text(encoding="utf8")
