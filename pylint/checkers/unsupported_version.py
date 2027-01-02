@@ -24,14 +24,19 @@ if TYPE_CHECKING:
 
 def _oldest_supported_value(
     node: nodes.NodeNG, py_version: tuple[int, ...]
-) -> int | tuple[int, ...] | None:
-    """Return the value of node at py-version, if node is ``sys.version_info``."""
+) -> tuple[int | tuple[int, ...], bool] | None:
+    """Return the value of node at py-version, if node is ``sys.version_info``.
+
+    The boolean is True when zeros can be appended to the value to compare it with a
+    longer tuple. ``sys.version_info`` has more parts than py-version gives, but a
+    bounded slice of it has exactly as many parts as it keeps.
+    """
     if is_module_member(node, "sys.version_info"):
-        return py_version
+        return py_version, True
     if isinstance(node, nodes.Attribute) and is_module_member(
         node.expr, "sys.version_info"
     ):
-        return py_version[0] if node.attrname == "major" else None
+        return (py_version[0], False) if node.attrname == "major" else None
     if not (
         isinstance(node, nodes.Subscript)
         and is_module_member(node.value, "sys.version_info")
@@ -39,7 +44,7 @@ def _oldest_supported_value(
         return None
     index = node.slice
     if isinstance(index, nodes.Const):
-        return py_version[0] if index.value == 0 else None
+        return (py_version[0], False) if index.value == 0 else None
     if not isinstance(index, nodes.Slice) or index.step is not None:
         return None
     if index.lower is not None and not (
@@ -47,9 +52,12 @@ def _oldest_supported_value(
     ):
         return None
     if index.upper is None:
-        return py_version
+        return py_version, True
     if isinstance(index.upper, nodes.Const) and isinstance(index.upper.value, int):
-        return py_version[: index.upper.value]
+        # The slice keeps exactly this many parts. Only major, minor and micro are
+        # integers, and the ones py-version omits are 0. Keeping fewer parts than
+        # the slice still gives a lower bound, as a prefix never compares greater.
+        return (*py_version, 0, 0, 0)[: min(index.upper.value, 3)], False
     return None
 
 
@@ -162,18 +170,22 @@ class UnsupportedVersionChecker(BaseChecker):
         if operator not in REVERSED_COMPS:
             return
 
-        value = _oldest_supported_value(node.left, self._py_version)
+        supported = _oldest_supported_value(node.left, self._py_version)
         constant = _version_constant(right)
-        if value is None or constant is None:
+        if supported is None or constant is None:
             # I.e. ``(3, 8) <= sys.version_info``
-            value = _oldest_supported_value(right, self._py_version)
+            supported = _oldest_supported_value(right, self._py_version)
             constant = _version_constant(node.left)
             operator = REVERSED_COMPS[operator]
+        if supported is None:
+            return
+        value, can_pad = supported
 
         match value, constant:
             case (tuple() as oldest, tuple() as expected):
-                # py-version omits the parts it does not constrain: 3.10 means 3.10.0
-                oldest += (0,) * (len(expected) - len(oldest))
+                if can_pad:
+                    # py-version omits the parts it does not constrain: 3.10 means 3.10.0
+                    oldest += (0,) * (len(expected) - len(oldest))
             case (int() as oldest_int, int() as expected_int):
                 oldest, expected = (oldest_int,), (expected_int,)
             case _:

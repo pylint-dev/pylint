@@ -12,3 +12,5 @@ useless-version-check:39:7:39:33:guarded_by_a_dead_check:'sys.version_info >= (3
 useless-version-check:44:3:44:25::'version_info >= (3, 9)' is always True for the Python versions supported by py-version (3.10):HIGH
 useless-version-check:47:3:47:31::'version_info_alias >= (3, 9)' is always True for the Python versions supported by py-version (3.10):HIGH
 useless-version-check:117:3:117:32::"'sys.version_info[:] >= (3, 8)' is always True for the Python versions supported by py-version (3.10)":HIGH
+useless-version-check:132:3:132:35::"'sys.version_info[:3] > (3, 9, 2)' is always True for the Python versions supported by py-version (3.10)":HIGH
+useless-version-check:136:3:136:33::"'sys.version_info[:4] >= (3, 8)' is always True for the Python versions supported by py-version (3.10)":HIGH
