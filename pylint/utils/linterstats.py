@@ -360,11 +360,10 @@ def merge_stats(stats: list[LinterStats]) -> LinterStats:
         for mod_key, mod_value in stat.by_module.items():
             merged.by_module[mod_key] = mod_value
 
+        merged.modules_names |= stat.modules_names
+
         for msg_key, msg_value in stat.by_msg.items():
-            try:
-                merged.by_msg[msg_key] += msg_value
-            except KeyError:
-                merged.by_msg[msg_key] = msg_value
+            merged.by_msg[msg_key] = merged.by_msg.get(msg_key, 0) + msg_value
 
         merged.code_type_count["code"] += stat.code_type_count["code"]
         merged.code_type_count["comment"] += stat.code_type_count["comment"]

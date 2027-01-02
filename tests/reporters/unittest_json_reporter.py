@@ -198,6 +198,7 @@ def get_linter_result_for_v2(message: dict[str, Any]) -> list[dict[str, Any]]:
         confidence=HIGH,
     )
     linter.stats.statement = 2
+    linter.stats.modules_names.add("0123.py")
     reporter.display_messages(None)
     return json.loads(output.getvalue())  # type: ignore[no-any-return]
 
