@@ -44,3 +44,5 @@ dict(  # [use-dict-literal]
     labore="et",
     dolore="magna",
 )
+
+dict(**baz, middle=2, **inst.prop, last=3)  # [use-dict-literal]

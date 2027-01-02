@@ -2260,10 +2260,10 @@ class RefactoringChecker(checkers.BaseTokenChecker):
 
         def _elements() -> Iterator[str]:
             for keyword in node.keywords:
-                if keyword not in node.kwargs:
+                if keyword.arg is None:
+                    yield keyword.as_string()
+                else:
                     yield f'"{keyword.arg}": {keyword.value.as_string()}'
-            for keyword in node.kwargs:
-                yield f"**{keyword.value.as_string()}"
 
         return truncated_dict_suggestion(_elements())
 
