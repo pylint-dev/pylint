@@ -1017,6 +1017,11 @@ Refactoring checker Messages
 :impossible-comparison (R1739): *This comparison always evaluates to False*
   Emitted when a boolean condition contains a chain of comparisons that is
   logically contradictory and can never be true (e.g. ``a > b and b > a``).
+:replace-if-with-loop (R1740): *Unnecessary if statement before looping over %s*
+  Emitted when an if statement only checks that an iterable is not empty and
+  its body is a single for loop iterating over that same iterable. The check is
+  unnecessary because iterating over an empty iterable does not execute the
+  loop body.
 :unnecessary-negation (C0117): *Consider changing "%s" to "%s"*
   Used when a boolean expression contains an unneeded negation, e.g. when two
   negation operators cancel each other out.

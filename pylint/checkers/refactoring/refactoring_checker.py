@@ -633,6 +633,14 @@ class RefactoringChecker(checkers.BaseTokenChecker):
             "Emitted when a boolean condition contains a chain of comparisons that "
             "is logically contradictory and can never be true (e.g. ``a > b and b > a``).",
         ),
+        "R1740": (
+            "Unnecessary if statement before looping over %s",
+            "replace-if-with-loop",
+            "Emitted when an if statement only checks that an iterable is not empty "
+            "and its body is a single for loop iterating over that same iterable. "
+            "The check is unnecessary because iterating over an empty iterable does "
+            "not execute the loop body.",
+        ),
     }
     options = (
         (
@@ -1025,6 +1033,7 @@ class RefactoringChecker(checkers.BaseTokenChecker):
     @utils.only_required_for_messages(
         "too-many-nested-blocks",
         "simplifiable-if-statement",
+        "replace-if-with-loop",
         "no-else-return",
         "no-else-raise",
         "no-else-break",
@@ -1035,6 +1044,7 @@ class RefactoringChecker(checkers.BaseTokenChecker):
     )
     def visit_if(self, node: nodes.If) -> None:
         self._check_simplifiable_if(node)
+        self._check_replace_if_with_loop(node)
         self._check_nested_blocks(node)
         self._check_superfluous_else_return(node)
         self._check_superfluous_else_raise(node)
@@ -1042,6 +1052,76 @@ class RefactoringChecker(checkers.BaseTokenChecker):
         self._check_superfluous_else_continue(node)
         self._check_consider_get(node)
         self._check_consider_using_min_max_builtin(node)
+
+    def _check_replace_if_with_loop(self, node: nodes.If) -> None:
+        """Check for an if statement that only checks that an iterable is
+        non-empty before a for loop iterating over that same iterable.
+        """
+        if self._is_actual_elif(node) or node.orelse or len(node.body) != 1:
+            return
+        loop = node.body[0]
+        if (
+            not isinstance(loop, nodes.For)
+            or isinstance(loop, nodes.AsyncFor)
+            or loop.orelse
+            or not isinstance(loop.iter, nodes.Name)
+        ):
+            return
+        checked = self._non_empty_iterable_name(node.test)
+        if checked is not None and checked.name == loop.iter.name:
+            self.add_message("replace-if-with-loop", node=node, args=(checked.name,))
+
+    @staticmethod
+    def _non_empty_iterable_name(test: nodes.NodeNG) -> nodes.Name | None:
+        """Return the name of the iterable that ``test`` checks for being
+        non-empty, or ``None`` if ``test`` is not such a check.
+        """
+
+        def as_len_call(node: nodes.NodeNG) -> nodes.Name | None:
+            if not isinstance(node, nodes.Call) or not isinstance(
+                node.func, nodes.Name
+            ):
+                return None
+            if node.func.name != "len" or len(node.args) != 1 or node.keywords:
+                return None
+            if not isinstance(node.args[0], nodes.Name):
+                return None
+            return node.args[0]
+
+        def is_empty_sequence(node: nodes.NodeNG) -> bool:
+            return isinstance(node, (nodes.List, nodes.Tuple)) and not node.elts
+
+        if isinstance(test, nodes.Name):
+            return test
+        if isinstance(test, nodes.Call):
+            return as_len_call(test)
+        if not isinstance(test, nodes.Compare) or len(test.ops) != 1:
+            return None
+
+        operator, right = test.ops[0]
+        left = test.left
+        if operator == "!=" and isinstance(left, nodes.Name):
+            if is_empty_sequence(right):
+                return left
+        if operator == "!=" and isinstance(right, nodes.Name):
+            if is_empty_sequence(left):
+                return right
+
+        # Normalize so that the len() call is on the left.
+        flips = {"<": ">", ">": "<", "<=": ">=", ">=": "<="}
+        for len_side, limit_side, normalized_op in (
+            (left, right, operator),
+            (right, left, flips.get(operator, operator)),
+        ):
+            arg = as_len_call(len_side)
+            if arg is not None and isinstance(limit_side, nodes.Const):
+                if (normalized_op, limit_side.value) in {
+                    (">", 0),
+                    (">=", 1),
+                    ("!=", 0),
+                }:
+                    return arg
+        return None
 
     def _check_consider_using_min_max_builtin(self, node: nodes.If) -> None:
         """Check if the given if node can be refactored as a min/max python builtin."""

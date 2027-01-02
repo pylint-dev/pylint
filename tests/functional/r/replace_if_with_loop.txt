@@ -1,0 +1,11 @@
+replace-if-with-loop:8:4:10:25:bad_cases:Unnecessary if statement before looping over numbers:UNDEFINED
+replace-if-with-loop:12:4:14:25:bad_cases:Unnecessary if statement before looping over numbers:UNDEFINED
+replace-if-with-loop:16:4:18:25:bad_cases:Unnecessary if statement before looping over numbers:UNDEFINED
+replace-if-with-loop:20:4:22:25:bad_cases:Unnecessary if statement before looping over numbers:UNDEFINED
+replace-if-with-loop:24:4:26:25:bad_cases:Unnecessary if statement before looping over numbers:UNDEFINED
+replace-if-with-loop:28:4:30:25:bad_cases:Unnecessary if statement before looping over numbers:UNDEFINED
+replace-if-with-loop:32:4:34:25:bad_cases:Unnecessary if statement before looping over numbers:UNDEFINED
+replace-if-with-loop:36:4:38:25:bad_cases:Unnecessary if statement before looping over numbers:UNDEFINED
+replace-if-with-loop:40:4:42:25:bad_cases:Unnecessary if statement before looping over numbers:UNDEFINED
+replace-if-with-loop:44:4:46:25:bad_cases:Unnecessary if statement before looping over numbers:UNDEFINED
+replace-if-with-loop:48:4:50:25:bad_cases:Unnecessary if statement before looping over numbers:UNDEFINED

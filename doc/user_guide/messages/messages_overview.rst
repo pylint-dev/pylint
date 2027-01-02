@@ -660,6 +660,7 @@ All messages in the refactor category:
    refactor/redefined-argument-from-local
    refactor/redefined-variable-type
    refactor/redundant-typehint-argument
+   refactor/replace-if-with-loop
    refactor/simplifiable-condition
    refactor/simplifiable-if-expression
    refactor/simplifiable-if-statement
