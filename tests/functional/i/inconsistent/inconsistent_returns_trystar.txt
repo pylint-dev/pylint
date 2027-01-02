@@ -1,0 +1,1 @@
+inconsistent-return-statements:6:0:6:35:falls_through_after_except_star:Either all return statements in a function should return an expression, or none of them should.:UNDEFINED

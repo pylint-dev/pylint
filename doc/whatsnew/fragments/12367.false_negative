@@ -1,0 +1,4 @@
+Fix a false negative for ``inconsistent-return-statements`` when a function can fall
+through a ``try/except*`` block whose handlers raise.
+
+Refs #12367
