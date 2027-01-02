@@ -1,0 +1,7 @@
+path-join-with-absolute-path:14:0:14:25::Path joining with an absolute path discards the previous path:HIGH
+path-join-with-absolute-path:15:0:15:32::Path joining with an absolute path discards the previous path:HIGH
+path-join-with-absolute-path:16:0:16:17::Path joining with an absolute path discards the previous path:HIGH
+path-join-with-absolute-path:17:0:17:27::Path joining with an absolute path discards the previous path:HIGH
+path-join-with-absolute-path:25:0:25:26::Path joining with an absolute path discards the previous path:HIGH
+path-join-with-absolute-path:26:0:26:18::Path joining with an absolute path discards the previous path:HIGH
+path-join-with-absolute-path:27:0:27:27::Path joining with an absolute path discards the previous path:HIGH

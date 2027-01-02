@@ -26,12 +26,14 @@ class "ExceptionsChecker" as pylint.checkers.exceptions.ExceptionsChecker #44BB9
 class "StdlibChecker" as pylint.checkers.stdlib.StdlibChecker #44BB99 {
   msgs : dict[str, MessageDefinitionTuple]
   name : str
+  options : tuple
   visit_asyncfunctiondef
   deprecated_arguments(method: str) -> tuple[tuple[int | None, str], ...]
   deprecated_attributes() -> Iterable[str]
   deprecated_classes(module: str) -> Iterable[str]
   deprecated_decorators() -> Iterable[str]
   deprecated_methods() -> set[str]
+  visit_binop(node: nodes.BinOp) -> None
   visit_boolop(node: nodes.BoolOp) -> None
   visit_call(node: nodes.Call) -> None
   visit_functiondef(node: nodes.FunctionDef) -> None
