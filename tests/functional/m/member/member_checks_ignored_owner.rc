@@ -1,0 +1,3 @@
+[TYPECHECK]
+ignored-classes=argparse.Namespace,DynamicError
+ignored-modules=xml.dom.mini*

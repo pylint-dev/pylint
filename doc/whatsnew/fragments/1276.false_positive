@@ -1,0 +1,3 @@
+Fix a false positive for ``no-member`` when a value has several possible types and one of them is excluded by ``ignored-classes`` (``argparse.Namespace`` is by default) or ``ignored-modules``. The other types were still reported, although the ignored one may have the attribute. Set ``ignore-on-opaque-inference`` to ``no`` to keep checking the other types.
+
+Closes #1276

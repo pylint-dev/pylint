@@ -1964,7 +1964,7 @@ Standard Checkers
 
 --ignore-on-opaque-inference
 """"""""""""""""""""""""""""
-*This flag controls whether pylint should warn about no-member and similar checks whenever an opaque object is returned when inferring. The inference can return multiple potential results while evaluating a Python object, but some branches might not be evaluated, which results in partial inference. In that case, it might be useful to still emit no-member and other checks for the rest of the inferred objects.*
+*This flag controls whether pylint should warn about no-member and similar checks whenever an opaque object is returned when inferring. The inference can return multiple potential results while evaluating a Python object, but some branches might not be evaluated, which results in partial inference. In that case, it might be useful to still emit no-member and other checks for the rest of the inferred objects. Objects matched by ignored-classes or ignored-modules are handled like opaque objects.*
 
 **Default:**  ``True``
 

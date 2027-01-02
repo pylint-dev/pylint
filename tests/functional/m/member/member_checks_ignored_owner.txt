@@ -1,0 +1,3 @@
+no-member:21:10:21:24:check_ignored_class:Instance of 'Plain' has no 'member' member:INFERENCE
+no-member:22:10:22:52:check_ignored_class:Instance of 'Plain' has no 'member' member:INFERENCE
+no-member:22:10:22:52:check_ignored_class:Instance of 'ValueError' has no 'member' member:INFERENCE
