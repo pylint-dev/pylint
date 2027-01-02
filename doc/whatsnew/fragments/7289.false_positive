@@ -1,0 +1,4 @@
+Fix a false positive for ``import-self`` when an extensionless script imports a
+module with the same name from a different file path.
+
+Closes #7289
