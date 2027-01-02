@@ -1,0 +1,4 @@
+Fix a ``pyreverse`` crash with a ``KeyError`` when a brain adds the nodes of another module
+to a module, as for ``multiprocessing``.
+
+Refs #12386
