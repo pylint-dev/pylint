@@ -23,10 +23,12 @@ from pylint.checkers.base.basic_checker import _BasicChecker
 from pylint.checkers.utils import infer_all
 from pylint.interfaces import HIGH
 
-ABC_METACLASSES = {"_py_abc.ABCMeta", "abc.ABCMeta"}  # Python 3.7+,
+ABC_METACLASSES = utils.QualifiedNames("_py_abc.ABCMeta", "abc.ABCMeta")  # Python 3.7+,
 # List of methods which can be redefined
 REDEFINABLE_METHODS = frozenset(("__module__",))
-FORWARD_REF_QNAME = {"typing.ForwardRef", "annotationlib.ForwardRef"}
+FORWARD_REF_QNAME = utils.QualifiedNames(
+    "typing.ForwardRef", "annotationlib.ForwardRef"
+)
 
 
 def _get_break_loop_node(break_node: nodes.Break) -> nodes.For | nodes.While | None:
@@ -132,9 +134,8 @@ def _inferred_has_singledispatchmethod(target: nodes.NodeNG) -> bool:
         if isinstance(decorators, nodes.Decorators):
             for dec in decorators.nodes:
                 inferred_dec = utils.safe_infer(dec)
-                if (
-                    inferred_dec
-                    and inferred_dec.qname() == "functools.singledispatchmethod"
+                if inferred_dec and utils.inferred_is_module_member(
+                    inferred_dec, "functools", "singledispatchmethod"
                 ):
                     return True
 
@@ -549,7 +550,7 @@ class BasicErrorChecker(_BasicChecker):
 
             return
 
-        if metaclass.qname() in ABC_METACLASSES:
+        if ABC_METACLASSES.includes(metaclass):
             self.add_message(
                 "abstract-class-instantiated", args=(inferred.name,), node=node
             )
@@ -661,7 +662,7 @@ class BasicErrorChecker(_BasicChecker):
                     if (
                         inferred
                         and isinstance(inferred, astroid.Instance)
-                        and inferred.qname() in FORWARD_REF_QNAME
+                        and FORWARD_REF_QNAME.includes(inferred)
                     ):
                         return
 

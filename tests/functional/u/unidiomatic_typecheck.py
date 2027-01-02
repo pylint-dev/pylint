@@ -86,3 +86,11 @@ def type_of_literals_positives(a):
     type(a) != type({})  # [unidiomatic-typecheck]
     type(a) == type("")  # [unidiomatic-typecheck]
     type(a) != type("")  # [unidiomatic-typecheck]
+
+
+def get_class(arg1):
+    return arg1.__class__
+
+
+def right_call_is_not_type(arg1, arg2):
+    type(arg1) == get_class(arg2)  # [unidiomatic-typecheck]

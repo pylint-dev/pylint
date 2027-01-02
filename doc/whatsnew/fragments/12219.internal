@@ -1,0 +1,8 @@
+``is_builtin_object``, ``is_super`` and ``is_enum`` from ``pylint.checkers.utils`` are
+deprecated and will be removed in pylint 5.0. Use
+``inferred_is_from_module(inferred, "builtins")`` for the first one, and
+``inferred_is_module_member(inferred, "builtins", "super")`` or
+``inferred_is_module_member(inferred, "enum", "Enum")`` for the others. They are the
+counterparts, for an inferred value, of ``is_module_member``.
+
+Refs #12219

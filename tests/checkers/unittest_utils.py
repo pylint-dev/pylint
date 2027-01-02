@@ -841,6 +841,24 @@ def test_is_typing_member_is_deprecated() -> None:
         assert utils.is_typing_member(code, ("Literal",)) is True
 
 
+def test_is_builtin_object_is_deprecated() -> None:
+    """It still answers, but inferred_is_from_module is the one to call now."""
+    code = astroid.extract_node("""
+    class Parent:
+        pass
+
+    len #@
+    Parent #@
+    """)
+
+    with pytest.warns(
+        DeprecationWarning, match="is_builtin_object has been deprecated"
+    ):
+        assert utils.is_builtin_object(utils.safe_infer(code[0])) is True
+        assert utils.is_builtin_object(utils.safe_infer(code[1])) is False
+        assert not utils.is_builtin_object(None)
+
+
 def test_is_reassigned_after_current_requires_isinstance_check() -> None:
     tree = astroid.parse("""
     CONSTANT = 1
@@ -1123,3 +1141,31 @@ def test_safe_slots_returns_nothing_for_inconsistent_bases() -> None:
         __slots__ = ("label",)
     """)
     assert utils.safe_slots(node) is None
+
+
+def test_is_super_is_deprecated() -> None:
+    """It still answers, but inferred_is_module_member is the one to call now."""
+    code = astroid.extract_node("""
+    super #@
+    len #@
+    """)
+
+    with pytest.warns(DeprecationWarning, match="is_super has been deprecated"):
+        assert utils.is_super(next(code[0].infer())) is True
+    with pytest.warns(DeprecationWarning, match="is_super has been deprecated"):
+        assert utils.is_super(next(code[1].infer())) is False
+
+
+def test_is_enum_is_deprecated() -> None:
+    """It still answers, but inferred_is_module_member is the one to call now."""
+    child = astroid.extract_node("""
+    import enum
+
+    class Child(enum.Enum):
+        pass
+    """)
+
+    with pytest.warns(DeprecationWarning, match="is_enum has been deprecated"):
+        assert utils.is_enum(child) is False
+    with pytest.warns(DeprecationWarning, match="is_enum has been deprecated"):
+        assert any(utils.is_enum(ancestor) for ancestor in child.ancestors())

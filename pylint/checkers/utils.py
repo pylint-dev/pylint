@@ -55,6 +55,27 @@ COMP_NODE_TYPES = (
     nodes.DictComp,
     nodes.GeneratorExp,
 )
+
+
+class QualifiedNames:
+    """Qualified names, to tell if an inferred value is one of them.
+
+    ``qname()`` builds the qualified name through every parent frame on each
+    call, so the name alone is compared first: the qualified name is only built
+    for a value named like one of them.
+    """
+
+    __slots__ = ("_names", "_qnames")
+
+    def __init__(self, *qnames: str) -> None:
+        self._qnames = frozenset(qnames)
+        self._names = frozenset(qname.rpartition(".")[2] for qname in qnames)
+
+    def includes(self, inferred: nodes.NodeNG | bases.Proxy) -> bool:
+        """Return True if the inferred value has one of the qualified names."""
+        return inferred.name in self._names and inferred.qname() in self._qnames
+
+
 EXCEPTIONS_MODULE = "builtins"
 ABC_MODULES = {"abc", "_py_abc"}
 ABC_METHODS = {
@@ -63,8 +84,8 @@ ABC_METHODS = {
     "abc.abstractclassmethod",
     "abc.abstractstaticmethod",
 }
-TYPING_PROTOCOLS = frozenset(
-    {"typing.Protocol", "typing_extensions.Protocol", ".Protocol"}
+TYPING_PROTOCOLS = QualifiedNames(
+    "typing.Protocol", "typing_extensions.Protocol", ".Protocol"
 )
 COMMUTATIVE_OPERATORS = frozenset({"*", "+", "^", "&", "|"})
 REVERSED_COMPS = {"<": ">", "<=": ">=", ">": "<", ">=": "<=", "==": "==", "!=": "!="}
@@ -256,14 +277,14 @@ SUBSCRIPTABLE_CLASSES_PEP585 = frozenset(
 
 SINGLETON_VALUES = {True, False, None}
 
-TERMINATING_FUNCS_QNAMES = frozenset(
-    {
-        "_sitebuiltins.Quitter",
-        "sys.exit",
-        "posix._exit",
-        "nt._exit",
-        "unittest.case.TestCase.fail",
-    }
+_PROPERTY_CLASSES = QualifiedNames("builtins.property", "functools.cached_property")
+_TYPING_NEVER_OR_NORETURN = QualifiedNames(*TYPING_NEVER, *TYPING_NORETURN)
+TERMINATING_FUNCS_QNAMES = QualifiedNames(
+    "_sitebuiltins.Quitter",
+    "sys.exit",
+    "posix._exit",
+    "nt._exit",
+    "unittest.case.TestCase.fail",
 )
 
 
@@ -286,11 +307,35 @@ def get_all_elements(
         yield node
 
 
+def inferred_is_from_module(inferred: nodes.NodeNG | bases.Proxy, module: str) -> bool:
+    """Return True if the inferred value is defined in 'module'."""
+    return inferred.root().name == module  # type: ignore[no-any-return]
+
+
+def inferred_is_module_member(
+    inferred: nodes.NodeNG | bases.Proxy, module: str, name: str
+) -> bool:
+    """Return True if the inferred value is the top-level object 'name' of 'module'.
+
+    The counterpart of ``is_module_member`` once a node has been inferred. The name
+    is compared first: unlike with ``inferred.qname() == "module.name"`` the module
+    is only searched when the name matches. Not for a value whose ``qname()`` is not
+    built from its name, like a slice or a PEP 695 type parameter.
+    """
+    return inferred.name == name and inferred.root().name == module  # type: ignore[no-any-return]
+
+
+# TODO: 5.0: Remove is_super, deprecated in favor of inferred_is_module_member.
 def is_super(node: nodes.NodeNG) -> bool:
     """Return True if the node is referencing the "super" builtin function."""
-    if node.name == "super" and node.root().name == "builtins":
-        return True
-    return False
+    warnings.warn(
+        "is_super has been deprecated. Use "
+        "inferred_is_module_member(node, 'builtins', 'super') instead. "
+        "It will be removed in pylint 5.0.",
+        DeprecationWarning,
+        stacklevel=2,
+    )
+    return inferred_is_module_member(node, "builtins", "super")
 
 
 def is_error(node: nodes.FunctionDef) -> bool:
@@ -299,12 +344,25 @@ def is_error(node: nodes.FunctionDef) -> bool:
 
 
 builtins = builtins.__dict__.copy()  # type: ignore[assignment]
-SPECIAL_BUILTINS = ("__builtins__",)  # '__path__', '__file__')
 
 
+# TODO: 5.0: Remove is_builtin_object, deprecated in favor of inferred_is_from_module.
 def is_builtin_object(node: nodes.NodeNG) -> bool:
-    """Returns True if the given node is an object from the __builtin__ module."""
-    return node and node.root().name == "builtins"  # type: ignore[no-any-return]
+    """Returns True if the given node is an object from the builtins module.
+
+    Deprecated: call ``inferred_is_from_module(node, "builtins")`` instead.
+    """
+    warnings.warn(
+        "is_builtin_object has been deprecated. Use "
+        "inferred_is_from_module(node, 'builtins') instead. "
+        "It will be removed in pylint 5.0.",
+        DeprecationWarning,
+        stacklevel=2,
+    )
+    return node and inferred_is_from_module(node, "builtins")
+
+
+SPECIAL_BUILTINS = ("__builtins__",)  # '__path__', '__file__')
 
 
 def is_builtin(name: str) -> bool:
@@ -826,7 +884,7 @@ def inherit_from_std_ex(node: nodes.NodeNG | astroid.Instance) -> bool:
     ancestors = node.ancestors() if hasattr(node, "ancestors") else []
     return any(
         ancestor.name in {"Exception", "BaseException"}
-        and ancestor.root().name == EXCEPTIONS_MODULE
+        and inferred_is_from_module(ancestor, EXCEPTIONS_MODULE)
         for ancestor in itertools.chain([node], ancestors)
     )
 
@@ -901,10 +959,10 @@ def is_property_setter_or_deleter(node: nodes.NodeNG) -> bool:
 def _is_property_decorator(decorator: nodes.Name) -> bool:
     for inferred in decorator.infer():
         if isinstance(inferred, nodes.ClassDef):
-            if inferred.qname() in {"builtins.property", "functools.cached_property"}:
+            if _PROPERTY_CLASSES.includes(inferred):
                 return True
             for ancestor in inferred.ancestors():
-                if ancestor.name == "property" and ancestor.root().name == "builtins":
+                if inferred_is_module_member(ancestor, "builtins", "property"):
                     return True
         elif isinstance(inferred, nodes.FunctionDef):
             # If decorator is function, check if it has exactly one return
@@ -1132,9 +1190,8 @@ def get_contextlib_suppressors(
         for item, _ in with_node.items:
             if isinstance(item, nodes.Call):
                 inferred = safe_infer(item.func)
-                if (
-                    isinstance(inferred, nodes.ClassDef)
-                    and inferred.qname() == "contextlib.suppress"
+                if isinstance(inferred, nodes.ClassDef) and inferred_is_module_member(
+                    inferred, "contextlib", "suppress"
                 ):
                     if _suppresses_exception(item, exception):
                         yield with_node
@@ -1762,13 +1819,13 @@ def is_protocol_class(cls: nodes.NodeNG) -> bool:
         return False
 
     # Return if klass is protocol
-    if cls.qname() in TYPING_PROTOCOLS:
+    if TYPING_PROTOCOLS.includes(cls):
         return True
 
     for base in cls.bases:
         try:
             for inf_base in base.infer():
-                if inf_base.qname() in TYPING_PROTOCOLS:
+                if TYPING_PROTOCOLS.includes(inf_base):
                     return True
         except astroid.InferenceError:
             continue
@@ -1819,8 +1876,17 @@ def is_attribute_typed_annotation(
     return False
 
 
+# TODO: 5.0: Remove is_enum, deprecated in favor of inferred_is_module_member.
 def is_enum(node: nodes.ClassDef) -> bool:
-    return node.name == "Enum" and node.root().name == "enum"  # type: ignore[no-any-return]
+    """Return True if the node is the "Enum" class of the "enum" module."""
+    warnings.warn(
+        "is_enum has been deprecated. Use "
+        "inferred_is_module_member(node, 'enum', 'Enum') instead. "
+        "It will be removed in pylint 5.0.",
+        DeprecationWarning,
+        stacklevel=2,
+    )
+    return inferred_is_module_member(node, "enum", "Enum")
 
 
 def is_assign_name_annotated_with(node: nodes.AssignName, typing_name: str) -> bool:
@@ -2454,7 +2520,7 @@ def _calls_terminating_func(node: nodes.Call) -> bool:
             # ``_sitebuiltins.Quitter`` (``exit``/``quit`` are instances of it).
             has_other_target = True
             continue
-        if inferred.qname() in TERMINATING_FUNCS_QNAMES:
+        if TERMINATING_FUNCS_QNAMES.includes(inferred):
             # Inference can also yield Uninferable for platform-specific exits.
             return True
         match inferred:
@@ -2471,15 +2537,11 @@ def _calls_terminating_func(node: nodes.Call) -> bool:
             )
             and isinstance(inferred.returns, (nodes.Name, nodes.Attribute))
             and (inferred_func := safe_infer(inferred.returns))
-            and inferred_func.qname()
-            in (
-                *TYPING_NEVER,
-                *TYPING_NORETURN,
-                # In Python 3.7 - 3.8, NoReturn is alias of '_SpecialForm'
-                # "typing._SpecialForm",
-                # But 'typing.Any' also inherits _SpecialForm
-                # See #9751
-            )
+            # In Python 3.7 - 3.8, NoReturn is alias of '_SpecialForm'
+            # "typing._SpecialForm",
+            # But 'typing.Any' also inherits _SpecialForm
+            # See #9751
+            and _TYPING_NEVER_OR_NORETURN.includes(inferred_func)
         ):
             has_annotated_terminator = True
         else:

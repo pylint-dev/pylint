@@ -38,10 +38,12 @@ from astroid.typing import InferenceResult, SuccessfulInferenceResult
 
 from pylint.checkers import BaseChecker, utils
 from pylint.checkers.utils import (
+    QualifiedNames,
     decorated_with,
     decorated_with_property,
     has_known_bases,
-    is_builtin_object,
+    inferred_is_from_module,
+    inferred_is_module_member,
     is_comprehension,
     is_hashable,
     is_inside_abstract_class,
@@ -52,7 +54,6 @@ from pylint.checkers.utils import (
     is_none,
     is_overload_stub,
     is_postponed_evaluation_enabled,
-    is_super,
     node_ignores_exception,
     only_required_for_messages,
     safe_infer,
@@ -75,9 +76,11 @@ CallableObjects: TypeAlias = (
     | nodes.ClassDef
 )
 
-STR_FORMAT = {"builtins.str.format"}
+STR_FORMAT = QualifiedNames("builtins.str.format")
+# ``EnumMeta`` was renamed to ``EnumType`` in Python 3.10.
+ENUM_METACLASSES = QualifiedNames("enum.EnumMeta", "enum.EnumType")
+NOT_CALLABLE_EXEMPTED = QualifiedNames("builtins.function", "typing.NamedTuple")
 ASYNCIO_COROUTINE = "asyncio.coroutines.coroutine"
-BUILTIN_TUPLE = "builtins.tuple"
 TYPE_ANNOTATION_NODES_TYPES = (
     nodes.AnnAssign,
     nodes.Arguments,
@@ -456,11 +459,7 @@ def _is_enum_owner(owner: astroid.Instance | nodes.ClassDef) -> bool:
         metaclass = owner.metaclass()
     except astroid.MroError:
         return False
-    # ``EnumMeta`` was renamed to ``EnumType`` in Python 3.10.
-    return metaclass is not None and metaclass.qname() in {
-        "enum.EnumMeta",
-        "enum.EnumType",
-    }
+    return metaclass is not None and ENUM_METACLASSES.includes(metaclass)
 
 
 def _has_mangled_attribute(owner: astroid.Instance | nodes.ClassDef, name: str) -> bool:
@@ -507,7 +506,10 @@ def _emit_no_member(
         return False
     if ignored_none and isinstance(owner, nodes.Const) and owner.value is None:
         return False
-    if is_super(owner) or getattr(owner, "type", None) == "metaclass":
+    if (
+        inferred_is_module_member(owner, "builtins", "super")
+        or getattr(owner, "type", None) == "metaclass"
+    ):
         return False
     if owner_name and ignored_mixins and mixin_class_rgx.match(owner_name):
         return False
@@ -835,7 +837,7 @@ def _is_invalid_metaclass(metaclass: nodes.ClassDef) -> bool:
         mro = metaclass.mro()
     except (astroid.DuplicateBasesError, astroid.InconsistentMroError):
         return True
-    return not any(is_builtin_object(cls) and cls.name == "type" for cls in mro)
+    return not any(inferred_is_module_member(cls, "builtins", "type") for cls in mro)
 
 
 def _infer_from_metaclass_constructor(
@@ -902,7 +904,9 @@ def _is_invalid_isinstance_type(arg: nodes.NodeNG) -> bool:
             return any(_is_invalid_isinstance_type(elt) for elt in inferred.elts)
         case nodes.ClassDef():
             return False
-        case astroid.Instance() if inferred.qname() == BUILTIN_TUPLE:
+        case astroid.Instance() if inferred_is_module_member(
+            inferred, "builtins", "tuple"
+        ):
             return False
         case bases.UnionType():
             return any(
@@ -1777,7 +1781,7 @@ accessed. Python regular expressions are accepted.",
                     # by keyword argument, as in `.format(self=self)`.
                     # It's perfectly valid to so, so we're just skipping
                     # it if that's the case.
-                    if not (keyword == "self" and called.qname() in STR_FORMAT):
+                    if not (keyword == "self" and STR_FORMAT.includes(called)):
                         self.add_message(
                             "redundant-keyword-arg",
                             node=node,
@@ -1953,7 +1957,7 @@ accessed. Python regular expressions are accepted.",
             return None
         if not (
             isinstance(itemmethod, nodes.FunctionDef)
-            and itemmethod.root().name == "builtins"
+            and inferred_is_from_module(itemmethod, "builtins")
             and itemmethod.parent
             and itemmethod.parent.frame().name in SEQUENCE_TYPES
         ):
@@ -2011,7 +2015,7 @@ accessed. Python regular expressions are accepted.",
             if "__get__" in inferred_call.locals:
                 return
             # These instances are callable despite not exposing __call__ in astroid.
-            if inferred_call.qname() in {"builtins.function", "typing.NamedTuple"}:
+            if NOT_CALLABLE_EXEMPTED.includes(inferred_call):
                 return
 
         self.add_message("not-callable", node=node, args=node.func.as_string())
@@ -2242,7 +2246,7 @@ accessed. Python regular expressions are accepted.",
         """
         is_py310_builtin = all(
             isinstance(attr, (nodes.FunctionDef, astroid.BoundMethod))
-            and attr.parent.qname() == "builtins.type"
+            and inferred_is_module_member(attr.parent, "builtins", "type")
             for attr in attrs
         )
         return not is_py310_builtin or self._py310_plus

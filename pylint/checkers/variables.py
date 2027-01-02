@@ -56,8 +56,10 @@ SPECIAL_OBJ = re.compile("^_{2}[a-z]+_{2}$")
 FUTURE = "__future__"
 # regexp for ignored argument name
 IGNORED_ARGUMENT_NAMES = re.compile("_.*|^ignored_|^unused_")
-BUILTIN_RANGE = "builtins.range"
 TYPING_MODULE = "typing"
+NEVER_RETURNING_ANNOTATIONS = utils.QualifiedNames(
+    *TYPING_NORETURN, *TYPING_NEVER, "typing._SpecialForm"
+)
 
 DICT_TYPES = (
     objects.DictValues,
@@ -493,7 +495,7 @@ def _has_locals_call_after_node(stmt: nodes.NodeNG, scope: nodes.FunctionDef) ->
     )
     for call in scope.nodes_of_class(nodes.Call, skip_klass=skip_nodes):
         inferred = utils.safe_infer(call.func)
-        if inferred and inferred.name == "locals" and utils.is_builtin_object(inferred):
+        if inferred and utils.inferred_is_module_member(inferred, "builtins", "locals"):
             if stmt.lineno < call.lineno:
                 return True
     return False
@@ -3057,11 +3059,7 @@ class VariablesChecker(BaseChecker):
                     inferred_return = utils.safe_infer(inferred_func.returns)
                     if isinstance(
                         inferred_return, nodes.FunctionDef
-                    ) and inferred_return.qname() in {
-                        *TYPING_NORETURN,
-                        *TYPING_NEVER,
-                        "typing._SpecialForm",
-                    }:
+                    ) and NEVER_RETURNING_ANNOTATIONS.includes(inferred_return):
                         return
                     # typing_extensions.NoReturn returns a _SpecialForm
                     if (
@@ -3092,10 +3090,9 @@ class VariablesChecker(BaseChecker):
         try:
             inferred = next(assign.iter.infer())
             # Prefer the target of enumerate() rather than the enumerate object itself
-            if (
-                isinstance(inferred, astroid.Instance)
-                and inferred.qname() == "builtins.enumerate"
-            ):
+            if isinstance(
+                inferred, astroid.Instance
+            ) and utils.inferred_is_module_member(inferred, "builtins", "enumerate"):
                 likely_call = assign.iter
                 if isinstance(assign.iter, nodes.IfExp):
                     likely_call = assign.iter.body
@@ -3104,10 +3101,9 @@ class VariablesChecker(BaseChecker):
         except astroid.InferenceError:
             self.add_message("undefined-loop-variable", args=node.name, node=node)
         else:
-            if (
-                isinstance(inferred, astroid.Instance)
-                and inferred.qname() == BUILTIN_RANGE
-            ):
+            if isinstance(
+                inferred, astroid.Instance
+            ) and utils.inferred_is_module_member(inferred, "builtins", "range"):
                 # Consider range() objects safe, even if they might not yield any results.
                 return
 
@@ -3510,7 +3506,8 @@ class VariablesChecker(BaseChecker):
         if isinstance(node, (nodes.Tuple, nodes.List, nodes.Set, *DICT_TYPES)):
             return node.itered()  # type: ignore[no-any-return]
         if isinstance(node, astroid.Instance) and any(
-            ancestor.qname() == "typing.NamedTuple" for ancestor in node.ancestors()
+            utils.inferred_is_module_member(ancestor, "typing", "NamedTuple")
+            for ancestor in node.ancestors()
         ):
             return [i for i in node.values() if isinstance(i, nodes.AssignName)]
         return None

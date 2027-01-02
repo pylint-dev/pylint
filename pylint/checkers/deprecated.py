@@ -112,7 +112,7 @@ class DeprecatedMixin(BaseChecker):
 
             if (  # pylint: disable=too-many-boolean-expressions
                 isinstance(inferred, nodes.FunctionDef)
-                and inferred.qname() == "builtins.__import__"
+                and utils.inferred_is_module_member(inferred, "builtins", "__import__")
                 and len(node.args) == 1
                 and (mod_path_node := utils.safe_infer(node.args[0]))
                 and isinstance(mod_path_node, nodes.Const)

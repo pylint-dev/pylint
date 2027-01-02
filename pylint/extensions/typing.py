@@ -13,7 +13,9 @@ from astroid import bases, nodes
 
 from pylint.checkers import BaseChecker
 from pylint.checkers.utils import (
+    QualifiedNames,
     in_type_checking_block,
+    inferred_is_module_member,
     is_node_in_type_annotation_context,
     is_postponed_evaluation_enabled,
     only_required_for_messages,
@@ -78,6 +80,9 @@ DEPRECATED_TYPING_ALIASES: dict[str, TypingAlias] = {
 
 ALIAS_NAMES = frozenset(key.split(".")[1] for key in DEPRECATED_TYPING_ALIASES)
 UNION_NAMES = ("Optional", "Union")
+OPTIONAL_OR_UNION = QualifiedNames("typing.Optional", "typing.Union")
+GENERATOR_ALIASES = QualifiedNames("typing.Generator", "typing.AsyncGenerator")
+NORETURN = QualifiedNames(*TYPING_NORETURN)
 
 
 class DeprecatedTypingAliasMsg(NamedTuple):
@@ -275,10 +280,7 @@ class TypingChecker(BaseChecker):
         if (  # pylint: disable=too-many-boolean-expressions
             isinstance(inferred, nodes.ClassDef)
             and (
-                (
-                    inferred.qname() in {"typing.Generator", "typing.AsyncGenerator"}
-                    and self._py313_plus
-                )
+                (GENERATOR_ALIASES.includes(inferred) and self._py313_plus)
                 or inferred.qname()
                 in {"_collections_abc.Generator", "_collections_abc.AsyncGenerator"}
             )
@@ -364,7 +366,7 @@ class TypingChecker(BaseChecker):
         if not (
             (
                 isinstance(inferred, (nodes.FunctionDef, nodes.ClassDef))
-                and inferred.qname() in {"typing.Optional", "typing.Union"}
+                and OPTIONAL_OR_UNION.includes(inferred)
             )
             or (
                 isinstance(inferred, bases.Instance)
@@ -404,9 +406,9 @@ class TypingChecker(BaseChecker):
             return
 
         if self._py39_plus:
-            if inferred.qname() == "typing.Callable" and self._broken_callable_location(
-                node
-            ):
+            if inferred_is_module_member(
+                inferred, "typing", "Callable"
+            ) and self._broken_callable_location(node):
                 self._found_broken_callable_location = True
             self._deprecated_typing_alias_msgs.append(
                 DeprecatedTypingAliasMsg(
@@ -493,7 +495,7 @@ class TypingChecker(BaseChecker):
             if (
                 (
                     isinstance(inferred, (nodes.FunctionDef, nodes.ClassDef))
-                    and inferred.qname() in TYPING_NORETURN
+                    and NORETURN.includes(inferred)
                 )
                 # In Python 3.7 - 3.8, NoReturn is alias of '_SpecialForm'
                 or (
@@ -510,7 +512,7 @@ class TypingChecker(BaseChecker):
         inferred = safe_infer(node)
         if not (
             isinstance(inferred, nodes.ClassDef)
-            and inferred.qname() == "_collections_abc.Callable"
+            and inferred_is_module_member(inferred, "_collections_abc", "Callable")
             and self._broken_callable_location(node)
         ):
             return
@@ -546,7 +548,7 @@ class TypingChecker(BaseChecker):
         if not (
             (
                 isinstance(inferred_parent, (nodes.FunctionDef, nodes.ClassDef))
-                and inferred_parent.qname() in {"typing.Optional", "typing.Union"}
+                and OPTIONAL_OR_UNION.includes(inferred_parent)
             )
             or (
                 isinstance(inferred_parent, bases.Instance)

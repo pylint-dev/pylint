@@ -141,3 +141,19 @@ class BadClassTwo(abc.ABC):
 def main_two():
     """ do nothing """
     BadClassTwo() # [abstract-class-instantiated]
+
+
+class OtherMeta(type):
+    pass
+
+
+class AbstractWithOtherMeta(metaclass=OtherMeta):
+    """Abstract methods need a metaclass from ``abc`` to prevent the instantiation."""
+    @abc.abstractmethod
+    def test(self):
+        pass
+
+
+def main_three():
+    """ do nothing """
+    AbstractWithOtherMeta()

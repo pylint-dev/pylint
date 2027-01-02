@@ -36,9 +36,10 @@ from pylint.checkers.utils import (
     get_outer_class,
     has_known_bases,
     infer_all,
+    inferred_is_from_module,
+    inferred_is_module_member,
     is_attr_private,
     is_attr_protected,
-    is_builtin_object,
     is_comprehension,
     is_in_stub_file,
     is_iterable,
@@ -447,7 +448,7 @@ def _different_parameters(
 
 
 def _is_invalid_base_class(cls: nodes.ClassDef) -> bool:
-    return cls.name in INVALID_BASE_CLASSES and is_builtin_object(cls)
+    return cls.name in INVALID_BASE_CLASSES and inferred_is_from_module(cls, "builtins")
 
 
 def _has_data_descriptor(cls: nodes.ClassDef, attr: str) -> bool:
@@ -485,8 +486,7 @@ def _is_classic_property_setter(func: nodes.FunctionDef) -> bool:
         inferred_func = safe_infer(call.func)
         if not (
             isinstance(inferred_func, nodes.ClassDef)
-            and is_builtin_object(inferred_func)
-            and inferred_func.name == "property"
+            and inferred_is_module_member(inferred_func, "builtins", "property")
         ):
             continue
         fset_arg: nodes.NodeNG | None = call.args[1] if len(call.args) > 1 else None
@@ -568,8 +568,7 @@ def _setattr_attr_name(node: nodes.Call, frame: nodes.FunctionDef) -> str | None
     inferred = safe_infer(node.func)
     if not (
         isinstance(inferred, nodes.FunctionDef)
-        and is_builtin_object(inferred)
-        and inferred.name == "setattr"
+        and inferred_is_module_member(inferred, "builtins", "setattr")
     ):
         return None
     return attr
@@ -1540,7 +1539,7 @@ a metaclass class method.",
         """Names an ancestor of *cnode* sets with ``setattr`` in a defining method."""
         names: set[str] = set()
         for parent in cnode.ancestors():
-            if parent.root().name == "builtins":
+            if inferred_is_from_module(parent, "builtins"):
                 continue
             names |= _setattr_names_in_defining_methods(parent, defining_methods)
         return names
@@ -1622,9 +1621,8 @@ a metaclass class method.",
                 inferred = safe_infer(decorator)
                 if not inferred:
                     return
-                if (
-                    isinstance(inferred, nodes.ClassDef)
-                    and inferred.qname() == "functools.cached_property"
+                if isinstance(inferred, nodes.ClassDef) and inferred_is_module_member(
+                    inferred, "functools", "cached_property"
                 ):
                     return
                 if isinstance(inferred, nodes.FunctionDef):
@@ -2121,13 +2119,16 @@ a metaclass class method.",
         if any(
             base.locals.get("__setattr__")
             for base in safe_mro(klass)
-            if base.qname() != "builtins.object"
+            if not inferred_is_module_member(base, "builtins", "object")
         ):
             return
 
         # If 'typing.Generic' is a base of bases of klass, the cached version
         # of 'slots()' might have been evaluated incorrectly, thus deleted cache entry.
-        if any(base.qname() == "typing.Generic" for base in safe_mro(klass)):
+        if any(
+            inferred_is_module_member(base, "typing", "Generic")
+            for base in safe_mro(klass)
+        ):
             cache = getattr(klass, "__cache", None)
             if cache and cache.get(klass.slots) is not None:
                 del cache[klass.slots]
@@ -2644,7 +2645,7 @@ a metaclass class method.",
                     match klass:
                         case astroid.Instance(
                             _proxied=nodes.ClassDef(name="super") as p
-                        ) if is_builtin_object(p):
+                        ) if inferred_is_from_module(p, "builtins"):
                             return
                         case objects.Super():
                             return
