@@ -1,0 +1,6 @@
+Fix false negatives for ``unsubscriptable-object``, ``broken-collections-callable`` and
+``redundant-default-type-arg``, and false positives for ``too-many-ancestors``, with
+astroid versions that report public ``collections.abc`` qualified names instead of
+``_collections_abc`` ones. The checks now recognize both spellings.
+
+Closes #12051
