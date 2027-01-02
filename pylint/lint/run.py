@@ -224,6 +224,12 @@ group are mutually exclusive.",
                 sys.exit(code)
             return
 
+        # An unknown option is a usage error, on the command line or in a config file.
+        # The message is not in the stats if it was disabled.
+        if "unrecognized-option" in linter.stats.by_msg:
+            linter.reporter.display_messages(None)
+            sys.exit(32)
+
         # Display help if there are no files to lint or only internal checks enabled (`--disable=all`)
         disable_all_msg_set = {msg.symbol for msg in linter.msgs_store.messages} - {
             msg[1] for msg in linter.default_enabled_messages.values()

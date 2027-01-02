@@ -4,6 +4,7 @@
 
 from __future__ import annotations
 
+import json
 import os
 import re
 import sys
@@ -74,6 +75,57 @@ def test_unknown_option_name(capsys: CaptureFixture) -> None:
     output = capsys.readouterr()
     assert "usage: pylint" in output.err
     assert "Unrecognized option" in output.err
+
+
+@pytest.mark.parametrize(
+    "config_name, content",
+    [
+        (".pylintrc", "[MAIN]\nunknown-option=yes\n"),
+        ("pyproject.toml", "[tool.pylint.main]\nunknown-option = 'yes'\n"),
+        ("tox.ini", "[pylint]\nunknown-option = yes\n"),
+    ],
+)
+@pytest.mark.parametrize("extra_args", [[], ["--exit-zero"]])
+def test_unknown_option_name_in_config_file(
+    capsys: CaptureFixture[str],
+    tmp_path: Path,
+    config_name: str,
+    content: str,
+    extra_args: list[str],
+) -> None:
+    """An unknown option is a usage error in a config file too, not only in the CLI."""
+    config_file = tmp_path / config_name
+    config_file.write_text(content, encoding="utf-8")
+    with pytest.raises(SystemExit) as ex:
+        Run([str(FIXME_MODULE), f"--rcfile={config_file}", *extra_args])
+    assert ex.value.code == 32
+    output = capsys.readouterr()
+    assert "E0015: Unrecognized option found: unknown-option" in output.out
+    assert "fixme" not in output.out, "Nothing should be linted"
+
+
+def test_unknown_option_name_in_config_file_json(
+    capsys: CaptureFixture[str], tmp_path: Path
+) -> None:
+    """Reporters that only write at the end still report the unknown option."""
+    config_file = tmp_path / ".pylintrc"
+    config_file.write_text("[MAIN]\nunknown-option=yes\n", encoding="utf-8")
+    with pytest.raises(SystemExit) as ex:
+        Run([str(EMPTY_MODULE), f"--rcfile={config_file}", "--output-format=json2"])
+    assert ex.value.code == 32
+    messages = json.loads(capsys.readouterr().out)["messages"]
+    assert [message["symbol"] for message in messages] == ["unrecognized-option"]
+
+
+def test_unknown_option_name_in_config_file_disabled(tmp_path: Path) -> None:
+    """Disabling the message is the way to keep an unknown option in a config file."""
+    config_file = tmp_path / ".pylintrc"
+    config_file.write_text(
+        "[MAIN]\nunknown-option=yes\ndisable=unrecognized-option\n", encoding="utf-8"
+    )
+    with pytest.raises(SystemExit) as ex:
+        Run([str(EMPTY_MODULE), f"--rcfile={config_file}"])
+    assert ex.value.code == 0
 
 
 def test_unknown_short_option_name(capsys: CaptureFixture) -> None:
