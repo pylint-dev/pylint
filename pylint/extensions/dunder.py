@@ -9,7 +9,12 @@ from typing import TYPE_CHECKING
 from astroid import nodes
 
 from pylint.checkers import BaseChecker
-from pylint.constants import DUNDER_METHODS, DUNDER_PROPERTIES, EXTRA_DUNDER_METHODS
+from pylint.constants import (
+    DUNDER_METHODS,
+    DUNDER_METHODS_SINCE,
+    DUNDER_PROPERTIES,
+    EXTRA_DUNDER_METHODS,
+)
 from pylint.interfaces import HIGH
 
 if TYPE_CHECKING:
@@ -100,27 +105,34 @@ class DunderChecker(BaseChecker):
     )
 
     def open(self) -> None:
-        self._dunder_methods = DUNDER_PROPERTIES + self.linter.config.good_dunder_names
-        for since_vers, extra_dunder_methods in EXTRA_DUNDER_METHODS.items():
-            if since_vers <= self.linter.config.py_version:
-                self._dunder_methods.extend(extra_dunder_methods)
-        for since_vers, dunder_methods in DUNDER_METHODS.items():
-            if since_vers <= self.linter.config.py_version:
-                self._dunder_methods.extend(list(dunder_methods.keys()))
+        self._dunder_methods = set(DUNDER_PROPERTIES)
+        for extra_dunder_methods in EXTRA_DUNDER_METHODS.values():
+            self._dunder_methods.update(extra_dunder_methods)
+        for dunder_methods in DUNDER_METHODS.values():
+            self._dunder_methods.update(dunder_methods)
+        # Dunder methods that Python does not call yet at py-version.
+        self._newer_dunder_methods = {
+            name: since_vers
+            for since_vers, dunder_names in DUNDER_METHODS_SINCE.items()
+            if since_vers > self.linter.config.py_version
+            for name in dunder_names
+        }
+        for dunder_names in DUNDER_METHODS_SINCE.values():
+            self._dunder_methods.update(dunder_names)
+        self._dunder_methods.difference_update(self._newer_dunder_methods)
+        self._dunder_methods.update(self.linter.config.good_dunder_names)
 
     def visit_functiondef(self, node: nodes.FunctionDef) -> None:
         """Check if known dunder method is misspelled or dunder name is not one
         of the pre-defined names.
         """
-        if self._is_unknown_dunder_name(node):
-            self._add_bad_dunder_name(node, node.name)
+        self._check_dunder_name(node)
 
     def visit_asyncfunctiondef(self, node: nodes.AsyncFunctionDef) -> None:
         """Also check that Python can await the coroutine an async dunder method
         returns.
         """
-        if self._is_unknown_dunder_name(node):
-            self._add_bad_dunder_name(node, node.name)
+        if self._check_dunder_name(node):
             return
         if not node.is_method() or node.name in self.linter.config.good_dunder_names:
             return
@@ -140,14 +152,24 @@ class DunderChecker(BaseChecker):
             )
             self._add_bad_dunder_name(node, f"{node.name} ({reason})")
 
-    def _is_unknown_dunder_name(self, node: nodes.FunctionDef) -> bool:
+    def _check_dunder_name(self, node: nodes.FunctionDef) -> bool:
+        """Report a dunder name Python never calls, return True if reported."""
         # ignore module-level functions
-        return (
-            node.is_method()
-            and node.name.startswith("_")
-            and node.name.endswith("_")
-            and node.name not in self._dunder_methods
-        )
+        if (
+            not node.is_method()
+            or not node.name.startswith("_")
+            or not node.name.endswith("_")
+            or node.name in self._dunder_methods
+        ):
+            return False
+        if node.name in self._newer_dunder_methods:
+            major, minor = self._newer_dunder_methods[node.name]
+            self._add_bad_dunder_name(
+                node, f"{node.name} (not called before Python {major}.{minor})"
+            )
+        else:
+            self._add_bad_dunder_name(node, node.name)
+        return True
 
     def _add_bad_dunder_name(self, node: nodes.FunctionDef, name: str) -> None:
         self.add_message("bad-dunder-name", node=node, args=(name,), confidence=HIGH)

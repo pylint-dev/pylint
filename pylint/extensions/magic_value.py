@@ -68,24 +68,21 @@ class MagicValueChecker(BaseChecker):
         Magic values in any side of the comparison should be avoided,
         Detects comparisons that `comparison-of-constants` core checker cannot detect.
         """
-        const_operands = []
-        LEFT_OPERAND = 0
-        RIGHT_OPERAND = 1
-
         left_operand = node.left
-        const_operands.append(isinstance(left_operand, nodes.Const))
-
         right_operand = node.ops[0][1]
-        const_operands.append(isinstance(right_operand, nodes.Const))
 
-        if all(const_operands):
+        if isinstance(left_operand, nodes.Const) and isinstance(
+            right_operand, nodes.Const
+        ):
             # `comparison-of-constants` avoided
             return
 
         operand_value = None
-        if const_operands[LEFT_OPERAND] and self._is_magic_value(left_operand):
+        if isinstance(left_operand, nodes.Const) and self._is_magic_value(left_operand):
             operand_value = left_operand.as_string()
-        elif const_operands[RIGHT_OPERAND] and self._is_magic_value(right_operand):
+        elif isinstance(right_operand, nodes.Const) and self._is_magic_value(
+            right_operand
+        ):
             operand_value = right_operand.as_string()
         if operand_value is not None:
             self.add_message(

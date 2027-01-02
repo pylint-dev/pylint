@@ -4,7 +4,6 @@
 
 from __future__ import annotations
 
-import tokenize
 from tokenize import TokenInfo
 from typing import TYPE_CHECKING
 
@@ -37,7 +36,7 @@ class ElseifUsedChecker(BaseTokenChecker):
         self._init()
 
     def _init(self) -> None:
-        self._elifs: dict[tokenize._Position, str] = {}
+        self._elifs: dict[tuple[int | None, int | None], str] = {}
 
     def process_tokens(self, tokens: list[TokenInfo]) -> None:
         """Process tokens and look for 'if' or 'elif'."""

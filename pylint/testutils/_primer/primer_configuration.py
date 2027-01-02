@@ -56,6 +56,12 @@ def get_argument_parser(prog: str, *, with_batches: bool) -> argparse.ArgumentPa
             type=int,
             help="Portion of primer packages to run.",
         )
+        run_parser.add_argument(
+            "--cache",
+            help="Reuse the stored result of a package if nothing changed.",
+            action="store_true",
+            default=False,
+        )
 
     compare_parser = subparsers.add_parser("compare")
     compare_parser.add_argument(

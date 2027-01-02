@@ -2,6 +2,10 @@
 # For details: https://github.com/pylint-dev/pylint/blob/main/LICENSE
 # Copyright (c) https://github.com/pylint-dev/pylint/blob/main/CONTRIBUTORS.txt
 
+# Errors to fix: remove a line once the file is clean for it
+# pyright: reportArgumentType=false
+# pyright: reportAttributeAccessIssue=false
+
 """Checker for anything related to the async protocol (PEP 492)."""
 
 from __future__ import annotations
@@ -70,6 +74,10 @@ class AsyncChecker(checkers.BaseChecker):
                     try:
                         inferred.getattr("__aenter__")
                         inferred.getattr("__aexit__")
+                    except astroid.exceptions.InferenceError:
+                        # The lookup through the metaclass hit an attribute
+                        # that cannot be inferred, so the protocol may exist.
+                        continue
                     except astroid.exceptions.NotFoundError:
                         if isinstance(inferred, astroid.Instance):
                             # If we do not know the bases of this class,
@@ -85,23 +93,7 @@ class AsyncChecker(checkers.BaseChecker):
                                 continue
                     else:
                         continue
-            # Only read ``name`` from nodes known to define it; any other
-            # inferred result (e.g. a ``Slice`` from ``slice(...)``) has no
-            # ``name``, so fall back to the inferred type's name to keep the
-            # message informative without risking an ``AttributeError``.
-            if isinstance(
-                inferred,
-                (
-                    nodes.ClassDef,
-                    nodes.FunctionDef,
-                    nodes.Lambda,
-                    nodes.Module,
-                    astroid.bases.BaseInstance,
-                ),
-            ):
-                inferred_name = inferred.name
-            else:
-                inferred_name = inferred.pytype().rsplit(".", 1)[-1]
+            inferred_name = checker_utils.inferred_display_name(inferred)
             self.add_message(
                 "not-async-context-manager", node=node, args=(inferred_name,)
             )

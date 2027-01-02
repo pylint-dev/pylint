@@ -94,6 +94,32 @@ def _is_symbol_rename(old: JSONMessage, new: JSONMessage) -> bool:
     return ratio >= SYMBOL_RENAME_SIMILARITY_THRESHOLD
 
 
+_QUOTED_SUBJECT = re.compile(r"'([^']+)'")
+_PRAGMA_BOOKKEEPING_SYMBOLS = frozenset(
+    {"file-ignored", "locally-disabled", "suppressed-message", "useless-suppression"}
+)
+
+
+def _is_same_subject(old: JSONMessage, new: JSONMessage) -> bool:
+    """True when both messages name the same quoted subject.
+
+    ``Undefined variable 'offset'`` becoming ``Possibly using variable
+    'offset' before assignment`` at the same position is one diagnosis
+    reclassified, even though the symbols look nothing alike.  Pragma
+    bookkeeping quotes the symbol it is about, not the code, so it never
+    pairs this way.
+    """
+    if {old["symbol"], new["symbol"]} & _PRAGMA_BOOKKEEPING_SYMBOLS:
+        return False
+    old_subjects = set(_QUOTED_SUBJECT.findall(old["message"]))
+    return bool(old_subjects & set(_QUOTED_SUBJECT.findall(new["message"])))
+
+
+def _is_same_diagnosis(old: JSONMessage, new: JSONMessage) -> bool:
+    """True when two messages at one position report the same thing."""
+    return _is_symbol_rename(old, new) or _is_same_subject(old, new)
+
+
 def _mirrored_suppressed_message(useless_suppression: JSONMessage) -> tuple[str, str]:
     """The (path, message) of the ``suppressed-message`` mirroring this pragma.
 
@@ -243,7 +269,7 @@ def _pair_residuals(
             m.get("endLine"),
             m.get("endColumn"),
         ),
-        accept=_is_symbol_rename,
+        accept=_is_same_diagnosis,
     )
     return paired_by_symbol + paired_by_location, missing + old_errors, new + new_errors
 

@@ -1,0 +1,22 @@
+{
+  "ansible": {
+    "commit": "123456789abcdef",
+    "messages": [
+      {
+        "type": "error",
+        "module": "ansible.plugins.action.copy",
+        "obj": "_walk_dirs",
+        "line": 186,
+        "column": 8,
+        "endLine": 186,
+        "endColumn": 14,
+        "path": "tests/.pylint_primer_tests/ansible/ansible/lib/ansible/plugins/action/copy.py",
+        "absolutePath": "tests/.pylint_primer_tests/ansible/ansible/lib/ansible/plugins/action/copy.py",
+        "symbol": "possibly-used-before-assignment",
+        "message": "Possibly using variable 'offset' before assignment",
+        "messageId": "E0606",
+        "confidence": "CONTROL_FLOW"
+      }
+    ]
+  }
+}

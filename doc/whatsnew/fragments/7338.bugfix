@@ -1,3 +1,0 @@
-``--jobs=0`` no longer runs a single process on cgroup v1 hosts.
-
-Closes #7338

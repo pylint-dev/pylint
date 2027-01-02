@@ -1,5 +1,0 @@
-A ``# pylint: disable`` or ``# pylint: enable`` pragma in the middle of a block no
-longer enables the message on the lines before it, which overrode the configuration
-and earlier pragmas.
-
-Closes #3945

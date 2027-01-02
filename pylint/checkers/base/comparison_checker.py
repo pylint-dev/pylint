@@ -5,6 +5,7 @@
 """Comparison checker from the basic checker."""
 
 import math
+from typing import TypeGuard
 
 import astroid
 from astroid import nodes
@@ -19,7 +20,7 @@ TYPECHECK_COMPARISON_OPERATORS = frozenset(("is", "is not", "==", "!="))
 TYPE_QNAME = "builtins.type"
 
 
-def _is_one_arg_pos_call(call: nodes.NodeNG) -> bool:
+def _is_one_arg_pos_call(call: nodes.NodeNG) -> TypeGuard[nodes.Call]:
     """Is this a call with exactly 1 positional argument ?"""
     return isinstance(call, nodes.Call) and len(call.args) == 1 and not call.keywords
 
@@ -168,7 +169,7 @@ class ComparisonChecker(_BasicChecker):
                     ):
                         return node.inferred()[0].pytype() == "builtins.float"  # type: ignore[no-any-return]
                 return False
-            except (AttributeError, astroid.InferenceError):
+            except astroid.InferenceError:
                 return False
 
         def _is_decimal_nan(node: nodes.NodeNG) -> bool:
@@ -408,7 +409,7 @@ class ComparisonChecker(_BasicChecker):
                 self._check_type_x_is_y(node=node, left=right, right=left)
 
     def _check_type_x_is_y(
-        self, node: nodes.Compare, left: nodes.NodeNG, right: nodes.NodeNG
+        self, node: nodes.Compare, left: nodes.Call, right: nodes.NodeNG
     ) -> None:
         """Check for expressions like type(x) == Y."""
         left_func = utils.safe_infer(left.func)

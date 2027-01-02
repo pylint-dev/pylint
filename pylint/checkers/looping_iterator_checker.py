@@ -4,7 +4,7 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Literal
 
 from astroid import nodes
 
@@ -66,7 +66,7 @@ class RepeatedIteratorLoopChecker(checkers.BaseChecker):
 
     def __init__(self, linter: PyLinter) -> None:
         super().__init__(linter)
-        self._scope_stack: list[dict[str, nodes.NodeNG | str]] = []
+        self._scope_stack: list[dict[str, nodes.NodeNG | Literal["SAFE"]]] = []
 
     # --- Scope Management ---
 

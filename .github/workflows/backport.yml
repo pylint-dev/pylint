@@ -34,8 +34,15 @@ jobs:
           permission-contents: write # push branch to Github
           permission-pull-requests: write # create PR / add comment for manual backport
           permission-workflows: write # modify files in .github/workflows
-      - uses: pylint-dev/backport@3adad52e5a8ba2ea731c32037442d507eed68b4c # v2.1.8
+      - uses: pylint-dev/backport@212e6689e6f1c2a46167fc41f684101174488a8d # v2.2.0
         with:
           github_token: ${{ steps.app-token.outputs.token }}
           user_name: ${{ vars.BACKPORT_USER_NAME }}
           user_email: ${{ vars.BACKPORT_USER_EMAIL }}
+          # Same labels as the original PR, without the backport ones.
+          labels_template: "<%= JSON.stringify(labels) %>"
+          # Lowest open patch milestone of the base branch:
+          # maintenance/4.2.x -> 4.2.1 while it is open, then 4.2.2...
+          milestone_pattern:
+            '^<%= base.replace(/^maintenance\/|\.x$/g, "").replaceAll(".", "\\.")
+            %>\.\d+$'

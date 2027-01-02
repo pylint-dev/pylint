@@ -2,6 +2,11 @@
 # For details: https://github.com/pylint-dev/pylint/blob/main/LICENSE
 # Copyright (c) https://github.com/pylint-dev/pylint/blob/main/CONTRIBUTORS.txt
 
+# Errors to fix: remove a line once the file is clean for it
+# pyright: reportArgumentType=false
+# pyright: reportAttributeAccessIssue=false
+# pyright: reportOptionalOperand=false
+
 """Checker for string formatting operations."""
 
 from __future__ import annotations
@@ -586,11 +591,21 @@ class StringFormatChecker(BaseChecker):
                 if is_attribute:
                     try:
                         previous = previous.getattr(specifier)[0]
+                    except astroid.InferenceError:
+                        # The lookup through the metaclass hit an attribute
+                        # that cannot be inferred, so it may exist.
+                        break
                     except astroid.NotFoundError:
-                        if (
-                            hasattr(previous, "has_dynamic_getattr")
-                            and previous.has_dynamic_getattr()
-                        ):
+                        try:
+                            has_dynamic_getattr = (
+                                hasattr(previous, "has_dynamic_getattr")
+                                and previous.has_dynamic_getattr()
+                            )
+                        except astroid.InferenceError:
+                            # The __getattr__ lookup through the metaclass
+                            # failed, so the attribute may exist.
+                            break
+                        if has_dynamic_getattr:
                             # Don't warn if the object has a custom __getattr__
                             break
                         path = get_access_path(key, parsed)

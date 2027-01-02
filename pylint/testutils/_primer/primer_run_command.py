@@ -8,17 +8,26 @@ import json
 import sys
 import warnings
 from io import StringIO
+from pathlib import Path
 
 from git.repo import Repo
 
 from pylint.lint import Run
 from pylint.message import Message
 from pylint.reporters.json_reporter import JSON2Reporter, JSONMessage
-from pylint.testutils._primer.package_to_lint import PackageToLint
+from pylint.testutils._primer.package_to_lint import (
+    PRIMER_DIRECTORY_PATH,
+    PackageToLint,
+)
 from pylint.testutils._primer.primer_command import (
     PackageData,
     PackageMessages,
     PrimerCommand,
+)
+from pylint.testutils._primer.result_cache import (
+    get_result_path,
+    load_result,
+    store_result,
 )
 
 GITHUB_CRASH_TEMPLATE_LOCATION = "/home/runner/.cache"
@@ -26,27 +35,34 @@ CRASH_TEMPLATE_INTRO = "There is a pre-filled template"
 
 
 class RunCommand(PrimerCommand):
+    @property
+    def packages_to_run(self) -> dict[str, PackageToLint]:
+        """The packages of the current batch, or all of them without batches."""
+        if self.config.batches is None:
+            return self.packages
+        return dict(
+            list(self.packages.items())[self.config.batchIdx :: self.config.batches]
+        )
+
+    @property
+    def output_path(self) -> Path:
+        """The output of 'main' is next to the clones, so git worktrees share it."""
+        is_main = self.config.type == "main"
+        directory = (
+            PRIMER_DIRECTORY_PATH.resolve() if is_main else self.primer_directory
+        )
+        version = ".".join(str(i) for i in sys.version_info[:2])
+        batch = f"_batch{self.config.batchIdx}.txt" if self.config.batches else ""
+        return directory / f"output_{version}_{self.config.type}{batch}"
+
     def run(self) -> None:
         packages: PackageMessages = {}
         fatal_msgs: list[Message] = []
-        package_data_iter = (
-            self.packages.items()
-            if self.config.batches is None
-            else list(self.packages.items())[
-                self.config.batchIdx :: self.config.batches
-            ]
-        )
-        for package, data in package_data_iter:
-            messages, p_fatal_msgs = self._lint_package(package, data)
+        for package, data in self.packages_to_run.items():
+            packages[package], p_fatal_msgs = self._get_result(package, data)
             fatal_msgs += p_fatal_msgs
-            local_commit = Repo(data.clone_directory).head.object.hexsha
-            packages[package] = PackageData(commit=local_commit, messages=messages)
-        path = self.primer_directory / (
-            f"output_{'.'.join(str(i) for i in sys.version_info[:2])}_{self.config.type}"
-            + (f"_batch{self.config.batchIdx}.txt" if self.config.batches else "")
-        )
-        print(f"Writing result in {path}")
-        with open(path, "w", encoding="utf-8") as f:
+        print(f"Writing result in {self.output_path}")
+        with open(self.output_path, "w", encoding="utf-8") as f:
             json.dump(packages, f)
         # Assert that a PR run does not introduce new fatal errors
         if self.config.type == "pr":
@@ -54,6 +70,24 @@ class RunCommand(PrimerCommand):
             assert (
                 not fatal_msgs
             ), f"We encountered {len(fatal_msgs)} fatal error message{plural} (see log)."
+
+    def _get_result(
+        self, package_name: str, data: PackageToLint
+    ) -> tuple[PackageData, list[Message]]:
+        """Lint the package, unless '--cache' is used and nothing changed."""
+        result_path = get_result_path(data) if self.config.cache else None
+        if result_path and (stored_result := load_result(result_path)):
+            print(f"Reusing the stored result of {package_name}.")
+            return stored_result, []
+        messages, fatal_msgs = self._lint_package(package_name, data)
+        with Repo(data.clone_directory) as repo:
+            local_commit = repo.head.object.hexsha
+        result = PackageData(commit=local_commit, messages=messages)
+        # Fatal errors have to be reported each time. Do not store a result either
+        # if the code or the clone changed while linting.
+        if result_path and not fatal_msgs and result_path == get_result_path(data):
+            store_result(result_path, result)
+        return result, fatal_msgs
 
     @staticmethod
     def _filter_fatal_errors(

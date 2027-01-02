@@ -1,6 +1,7 @@
 # pylint: disable=missing-class-docstring, missing-function-docstring,
 # pylint: disable=too-few-public-methods, unused-argument
-"""Data model methods newer than the configured py-version are still reported."""
+"""Data model methods newer than the configured py-version are still reported,
+with the version that first calls them."""
 
 
 class Meta(type):
@@ -25,3 +26,8 @@ class Buffer:
 class Point:
     def __replace__(self, **changes):  # [bad-dunder-name]
         return self
+
+
+class Color:
+    def _add_alias_(self, name):  # accepted: listed in good-dunder-names
+        return name

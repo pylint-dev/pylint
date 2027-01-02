@@ -6,7 +6,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from astroid import nodes
+from astroid import bases, nodes
 
 from pylint.checkers import BaseChecker
 from pylint.checkers.utils import only_required_for_messages, safe_infer
@@ -44,15 +44,18 @@ class ThreadingChecker(BaseChecker):
 
     @only_required_for_messages("useless-with-lock")
     def visit_with(self, node: nodes.With) -> None:
-        context_managers = (c for c, _ in node.items if isinstance(c, nodes.Call))
-        for context_manager in context_managers:
-            if isinstance(context_manager, nodes.Call):
-                infered_function = safe_infer(context_manager.func)
-                if infered_function is None:
-                    continue
-                qname = infered_function.qname()
-                if qname in self.LOCKS:
-                    self.add_message("useless-with-lock", node=node, args=qname)
+        for context_manager, _ in node.items:
+            if not isinstance(context_manager, nodes.Call):
+                continue
+            infered_function = safe_infer(context_manager.func)
+            if not isinstance(
+                infered_function,
+                (nodes.ClassDef, nodes.FunctionDef, bases.UnboundMethod),
+            ):
+                continue
+            qname = infered_function.qname()
+            if qname in self.LOCKS:
+                self.add_message("useless-with-lock", node=node, args=qname)
 
 
 def register(linter: PyLinter) -> None:

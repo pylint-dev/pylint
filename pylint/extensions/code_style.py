@@ -2,6 +2,10 @@
 # For details: https://github.com/pylint-dev/pylint/blob/main/LICENSE
 # Copyright (c) https://github.com/pylint-dev/pylint/blob/main/CONTRIBUTORS.txt
 
+# Errors to fix: remove a line once the file is clean for it
+# pyright: reportArgumentType=false
+# pyright: reportAttributeAccessIssue=false
+
 from __future__ import annotations
 
 import difflib
@@ -131,7 +135,7 @@ class CodeStyleChecker(BaseChecker):
                         c.isalpha() and c.lower() != "e" for c in node.args[0].value
                     )
                 ):
-                    value = node.args[0].value.lower()
+                    value = node.args[0].value.strip().lower()
                     math_call: str
                     if "nan" in value:
                         math_call = "nan"
@@ -282,11 +286,12 @@ class CodeStyleChecker(BaseChecker):
 
             # Build suggestion string. Check length of suggestion
             # does not exceed max-line-length-suggestions
-            test_str = node.test.as_string().replace(
-                node_name.name,
-                f"({node_name.name} := {prev_sibling.value.as_string()})",
-                1,
-            )
+            walrus = f"({node_name.name} := {prev_sibling.value.as_string()})"
+            if isinstance(node.test, nodes.UnaryOp):
+                # Don't replace the name inside the ``not`` keyword
+                test_str = f"not {walrus}"
+            else:
+                test_str = node.test.as_string().replace(node_name.name, walrus, 1)
             suggestion = f"if {test_str}:"
             if (
                 node.col_offset is not None

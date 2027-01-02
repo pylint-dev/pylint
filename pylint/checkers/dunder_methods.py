@@ -2,6 +2,9 @@
 # For details: https://github.com/pylint-dev/pylint/blob/main/LICENSE
 # Copyright (c) https://github.com/pylint-dev/pylint/blob/main/CONTRIBUTORS.txt
 
+# Errors to fix: remove a line once the file is clean for it
+# pyright: reportAttributeAccessIssue=false
+
 from __future__ import annotations
 
 from typing import TYPE_CHECKING
@@ -29,6 +32,7 @@ class DunderCallChecker(BaseChecker):
 
     Additionally, we exclude classes that are not instantiated since these
     might be used to access the dunder methods of a base class of an instance.
+    This includes type(obj) and obj.__class__ when they can't be inferred.
     We also exclude dunder method calls on super() since
     these can't be written in an alternative manner.
     """
@@ -71,6 +75,16 @@ class DunderCallChecker(BaseChecker):
             and node.func.attrname in UNNECESSARY_DUNDER_CALL_LAMBDA_EXCEPTIONS
         )
 
+    @staticmethod
+    def is_class_of_object(node: nodes.NodeNG) -> bool:
+        """Check if ``node`` is ``type(obj)`` or ``obj.__class__``."""
+        match node:
+            case nodes.Call(func=nodes.Name(name="type")):
+                return True
+            case nodes.Attribute(attrname="__class__"):
+                return True
+        return False
+
     def visit_call(self, node: nodes.Call) -> None:
         """Check if method being called is an unnecessary dunder method."""
         if (
@@ -82,6 +96,7 @@ class DunderCallChecker(BaseChecker):
                 and isinstance(node.func.expr.func, nodes.Name)
                 and node.func.expr.func.name == "super"
             )
+            and not self.is_class_of_object(node.func.expr)
         ):
             inf_expr = safe_infer(node.func.expr)
             if not (

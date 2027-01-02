@@ -2,6 +2,10 @@
 # For details: https://github.com/pylint-dev/pylint/blob/main/LICENSE
 # Copyright (c) https://github.com/pylint-dev/pylint/blob/main/CONTRIBUTORS.txt
 
+# Errors to fix: remove a line once the file is clean for it
+# pyright: reportArgumentType=false
+# pyright: reportAttributeAccessIssue=false
+
 """Check for imports on private external modules and names."""
 
 from __future__ import annotations
@@ -184,11 +188,17 @@ class PrivateImportChecker(BaseChecker):
         """Adds all names used as type annotation in the arguments and return type of
         the function node into the dict `all_used_type_annotations`.
         """
-        if node.args and node.args.annotations:
-            for annotation in node.args.annotations:
-                self._populate_type_annotations_annotation(
-                    annotation, all_used_type_annotations
-                )
+        arguments = node.args
+        for annotation in (
+            *arguments.posonlyargs_annotations,
+            *arguments.annotations,
+            arguments.varargannotation,
+            *arguments.kwonlyargs_annotations,
+            arguments.kwargannotation,
+        ):
+            self._populate_type_annotations_annotation(
+                annotation, all_used_type_annotations
+            )
         if node.returns:
             self._populate_type_annotations_annotation(
                 node.returns, all_used_type_annotations

@@ -117,6 +117,19 @@ Tips for Getting Started with Pylint Development
   message to find where the warning is raised,
   and therefore where the logic for that code exists.
 
+* The ``pylint`` job in CI also checks spelling in comments and docstrings, which the
+  ``pre-commit`` hook does not do when you commit. Run it before you push::
+
+    pre-commit run --hook-stage manual pylint-with-spelling --files <changed files>
+
+  The dictionary does not know the possessive form of the project words it adds, such as
+  ``astroid's`` or ``mypy's``: write the sentence another way.
+
+* Pylint reads ``pylint:`` anywhere in a comment as a pragma, even in a sentence. A
+  comment like ``# Only for the checkers that ship with pylint: an extension can ...``
+  fails pylint's own check with ``unrecognized-inline-option``. Do not put a colon right
+  after the word ``pylint`` in a comment.
+
 * When adding a new checker class you can use the :file:`get_unused_message_id_category.py`
   script in :file:`./script` to get a message id that is not used by
   any of the other checkers.

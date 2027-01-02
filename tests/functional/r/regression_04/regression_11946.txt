@@ -1,0 +1,1 @@
+protected-access:22:8:22:17:Child:Access to a protected member _a of a client class:UNDEFINED

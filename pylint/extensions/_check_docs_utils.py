@@ -2,6 +2,11 @@
 # For details: https://github.com/pylint-dev/pylint/blob/main/LICENSE
 # Copyright (c) https://github.com/pylint-dev/pylint/blob/main/CONTRIBUTORS.txt
 
+# Errors to fix: remove a line once the file is clean for it
+# pyright: reportArgumentType=false
+# pyright: reportAttributeAccessIssue=false
+# pyright: reportReturnType=false
+
 """Utility methods for docstring checking."""
 
 from __future__ import annotations
@@ -61,8 +66,9 @@ def get_setters_property(node: nodes.FunctionDef) -> nodes.FunctionDef | None:
     property_name = get_setters_property_name(node)
     class_node = utils.node_frame_class(node)
     if property_name and class_node:
-        class_attrs: list[nodes.FunctionDef] = class_node.getattr(node.name)
-        for attr in class_attrs:
+        # '@name.setter' reads 'name' in the body of the class: only the
+        # class's own definitions can be the property.
+        for attr in class_node.locals.get(node.name, ()):
             if utils.decorated_with_property(attr):
                 property_ = attr
                 break

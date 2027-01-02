@@ -2,6 +2,14 @@
 # For details: https://github.com/pylint-dev/pylint/blob/main/LICENSE
 # Copyright (c) https://github.com/pylint-dev/pylint/blob/main/CONTRIBUTORS.txt
 
+# Errors to fix: remove a line once the file is clean for it
+# pyright: reportArgumentType=false
+# pyright: reportAssignmentType=false
+# pyright: reportAttributeAccessIssue=false
+# pyright: reportOperatorIssue=false
+# pyright: reportOptionalSubscript=false
+# pyright: reportReturnType=false
+
 """Try to find more bugs in the code using astroid inference capabilities."""
 
 from __future__ import annotations
@@ -135,8 +143,7 @@ def _is_owner_ignored(
 
     # Match against ignored classes.
     ignored_classes = set(ignored_classes)
-    qname = owner.qname() if hasattr(owner, "qname") else ""
-    return any(ignore in (attrname, qname) for ignore in ignored_classes)
+    return any(ignore in (attrname, owner.qname()) for ignore in ignored_classes)
 
 
 @singledispatch
@@ -1210,7 +1217,11 @@ accessed. Python regular expressions are accepted.",
             # whenever the inference returns an opaque inference object.
             return
         for owner in non_opaque_inference_results:
-            name = getattr(owner, "name", None)
+            name = owner.name
+            if not isinstance(name, str):
+                # e.g. a super() call whose first argument is a PEP 695
+                # TypeVar: its name is the TypeVar's AssignName node.
+                name = None
             if _is_owner_ignored(
                 owner,
                 name,
@@ -1227,12 +1238,15 @@ accessed. Python regular expressions are accepted.",
             # other inferred owners). Enums are excluded: their ``__getattr__``
             # lives on the metaclass and isn't invoked for member access, so
             # they must still be checked (see issue #2565).
-            if (
-                isinstance(owner, (astroid.Instance, nodes.ClassDef))
-                and owner.has_dynamic_getattr()
-                and not _is_enum_owner(owner)
-            ):
-                return
+            if isinstance(owner, (astroid.Instance, nodes.ClassDef)):
+                try:
+                    has_dynamic_getattr = owner.has_dynamic_getattr()
+                except astroid.InferenceError:
+                    # The __getattr__ lookup through the metaclass failed,
+                    # so the attribute may exist at runtime.
+                    return
+                if has_dynamic_getattr and not _is_enum_owner(owner):
+                    return
 
             qualname = f"{owner.pytype()}.{node.attrname}"
             if any(
@@ -1520,8 +1534,16 @@ accessed. Python regular expressions are accepted.",
                     # We were unable to infer return values of the call, skipping
                     continue
 
-                if any(return_node.callable() for return_node in call_results):
-                    # Only raise this issue if *all* the inferred values are not callable
+                if any(
+                    return_node.callable()
+                    or (
+                        isinstance(return_node, astroid.Instance)
+                        and not has_known_bases(return_node)
+                    )
+                    for return_node in call_results
+                ):
+                    # Only raise this issue if *all* the inferred values are not
+                    # callable. An unknown base may define ``__call__``.
                     continue
 
                 self.add_message("not-callable", node=node, args=node.func.as_string())
@@ -2121,6 +2143,10 @@ accessed. Python regular expressions are accepted.",
                     try:
                         inferred.getattr("__enter__")
                         inferred.getattr("__exit__")
+                    except astroid.InferenceError:
+                        # The lookup through the metaclass hit an attribute
+                        # that cannot be inferred, so the protocol may exist.
+                        continue
                     except astroid.NotFoundError:
                         if isinstance(inferred, astroid.Instance):
                             # If we do not know the bases of this class,
@@ -2135,24 +2161,7 @@ accessed. Python regular expressions are accepted.",
                                 if inferred.name[-5:].lower() == "mixin":
                                     continue
 
-                        # Only read ``name`` from nodes known to define it; any
-                        # other inferred result (e.g. a ``Slice`` from
-                        # ``slice(...)``) has no ``name``, so fall back to the
-                        # inferred type's name to keep the message informative
-                        # without risking an ``AttributeError``.
-                        if isinstance(
-                            inferred,
-                            (
-                                nodes.ClassDef,
-                                nodes.FunctionDef,
-                                nodes.Lambda,
-                                nodes.Module,
-                                bases.BaseInstance,
-                            ),
-                        ):
-                            inferred_name = inferred.name
-                        else:
-                            inferred_name = inferred.pytype().rsplit(".", 1)[-1]
+                        inferred_name = utils.inferred_display_name(inferred)
                         self.add_message(
                             "not-context-manager", node=node, args=(inferred_name,)
                         )

@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import sys
 import warnings
+from collections.abc import Sequence
 from glob import glob
 from itertools import chain
 from pathlib import Path
@@ -17,10 +18,26 @@ from pylint.config.exceptions import (
     ArgumentPreprocessingError,
     _UnrecognizedOptionError,
 )
+from pylint.config.find_default_config_files import find_default_py_version
 from pylint.utils import utils
 
 if TYPE_CHECKING:
     from pylint.lint import PyLinter
+
+
+def _py_version_from_requires_python(
+    config_file: Path | None, config_file_is_explicit: bool
+) -> tuple[int, ...] | None:
+    """Return the lower bound of the 'requires-python' that applies, if any.
+
+    A configuration file the user chose is the only one read, even when it is not a
+    pyproject.toml and so cannot have a 'requires-python'.
+    """
+    if config_file is None or not config_file_is_explicit:
+        return find_default_py_version()
+    if config_file.suffix == ".toml":
+        return find_default_py_version(config_file)
+    return None
 
 
 def _config_initialization(  # pylint: disable=too-many-statements
@@ -29,9 +46,18 @@ def _config_initialization(  # pylint: disable=too-many-statements
     reporter: reporters.BaseReporter | reporters.MultiReporter | None = None,
     config_file: str | Path | None = None,
     verbose_mode: bool = False,
+    *,
+    positional_args: Sequence[str] = (),
+    py_version_from_requires_python: bool = True,
+    config_file_is_explicit: bool = True,
 ) -> None:
     """Parse all available options, read config files and command line arguments and
     set options accordingly.
+
+    Unless ``py_version_from_requires_python`` is False, a 'py-version' the user did
+    not set comes from 'requires-python': in ``config_file`` when the user chose it,
+    see ``config_file_is_explicit``, otherwise in the pyproject.toml closest to the
+    current working directory.
     """
     linter.verbose = verbose_mode
     config_file = Path(config_file) if config_file else None
@@ -60,6 +86,18 @@ def _config_initialization(  # pylint: disable=too-many-statements
     # Load plugins if specified in the config file
     if "load-plugins" in config_data:
         linter.load_plugin_modules(utils._splitstrip(config_data["load-plugins"]))
+
+    # 'py-version' falls back to the interpreter running pylint, but the project
+    # being linted usually supports an older one and says so in its metadata.
+    # Set it before parsing, so that the configuration file and the command line
+    # still override it, and so that a generated configuration already has it.
+    requires_python = (
+        _py_version_from_requires_python(config_file, config_file_is_explicit)
+        if py_version_from_requires_python
+        else None
+    )
+    if requires_python is not None:
+        linter.config.py_version = requires_python
 
     unrecognized_options_message = None
     # First we parse any options from a configuration file
@@ -98,12 +136,6 @@ def _config_initialization(  # pylint: disable=too-many-statements
     args_list = _order_all_first(args_list, joined=True)
     parsed_args_list = linter._parse_command_line_configuration(args_list)
 
-    # Remove the positional arguments separator from the list of arguments if it exists
-    try:
-        parsed_args_list.remove("--")
-    except ValueError:
-        pass
-
     # Check if there are any options that we do not recognize
     unrecognized_options: list[str] = []
     for opt in parsed_args_list:
@@ -112,9 +144,10 @@ def _config_initialization(  # pylint: disable=too-many-statements
         elif opt.startswith("-"):
             unrecognized_options.append(opt[1:])
     if unrecognized_options:
-        msg = ", ".join(unrecognized_options)
         try:
-            linter._arg_parser.error(f"Unrecognized option found: {msg}")
+            linter._arg_parser.error(
+                f"Unrecognized option found: {', '.join(unrecognized_options)}"
+            )
         except SystemExit:
             sys.exit(32)
 
@@ -124,6 +157,18 @@ def _config_initialization(  # pylint: disable=too-many-statements
         linter.set_current_module(str(config_file) if config_file else "")
         linter.add_message(
             "unrecognized-option", args=unrecognized_options_message, line=0
+        )
+
+    # Parsing an explicit 'py-version' creates a new tuple, even an equal one
+    if (
+        verbose_mode
+        and requires_python is not None
+        and linter.config.py_version is requires_python
+    ):
+        print(
+            f"Using py-version {'.'.join(str(part) for part in requires_python)} "
+            "from 'requires-python'",
+            file=sys.stderr,
         )
 
     # TODO: Change this to be checked only when upgrading the configuration
@@ -162,6 +207,8 @@ def _config_initialization(  # pylint: disable=too-many-statements
     # Link the base Namespace object on the current directory
     linter._directory_namespaces[Path.cwd()] = (linter.config, {})
 
+    parsed_args_list.extend(positional_args)
+
     # parsed_args_list should now only be a list of inputs to lint.
     # All other options have been removed from the list. If there are any
     # positional arguments, they override any `files` set in the configuration
@@ -193,7 +240,7 @@ def _order_all_first(config_args: list[str], *, joined: bool) -> list[str]:
     for i, arg in enumerate(config_args):
         if joined and arg.startswith(("--enable=", "--disable=")):
             value = arg.split("=")[1]
-        elif arg in {"--enable", "--disable"}:
+        elif arg in {"--enable", "--disable"} and i + 1 < len(config_args):
             value = config_args[i + 1]
         else:
             continue

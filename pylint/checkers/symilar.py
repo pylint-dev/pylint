@@ -2,6 +2,12 @@
 # For details: https://github.com/pylint-dev/pylint/blob/main/LICENSE
 # Copyright (c) https://github.com/pylint-dev/pylint/blob/main/CONTRIBUTORS.txt
 
+# Errors to fix: remove a line once the file is clean for it
+# pyright: reportArgumentType=false
+# pyright: reportAttributeAccessIssue=false
+# pyright: reportOptionalContextManager=false
+# pyright: reportOptionalOperand=false
+
 """A similarities / code duplication command line tool and pylint checker.
 
 The algorithm is based on comparing the hash value of n successive lines of a file.
@@ -47,6 +53,7 @@ import astroid
 from astroid import nodes
 
 from pylint.checkers import BaseChecker, BaseRawFileChecker, table_lines_from_stats
+from pylint.reporters.base_reporter import BaseReporter
 from pylint.reporters.ureports.nodes import Section, Table
 from pylint.typing import MessageDefinitionTuple, Options
 from pylint.utils import LinterStats, decoding_stream
@@ -236,6 +243,11 @@ def _count_files(couples: set[LinesChunkLimits_T]) -> int:
     return len({lineset for lineset, _, _ in couples})
 
 
+def _percent_duplicated(duplicated: int, total: int) -> float:
+    """Return the percentage of duplicated lines, 0 when there are no lines."""
+    return float(total and duplicated * 100.0 / total)
+
+
 def remove_successive(all_couples: CplIndexToCplLines_T) -> None:
     """Removes all successive entries in the dictionary in argument.
 
@@ -262,7 +274,12 @@ def remove_successive(all_couples: CplIndexToCplLines_T) -> None:
      (23, 79): ([15, 19], [45, 49])}
     """
     couple: LineSetStartCouple
-    for couple in tuple(all_couples.keys()):
+    # Ascending order, so that the first couple of a run is reached before the rest
+    for couple in sorted(
+        all_couples, key=lambda c: (c.fst_lineset_index, c.snd_lineset_index)
+    ):
+        if couple not in all_couples:
+            continue
         to_remove = []
         test = couple.increment(Index(1))
         while test in all_couples:
@@ -427,6 +444,10 @@ class Symilar:
     ) -> None:
         """Display computed similarities on stdout."""
         report = self._get_similarity_report(similarities)
+        if encoding := getattr(sys.stdout, "encoding", None):
+            # Replace what stdout cannot encode (e.g. when it is redirected on
+            # Windows with a code page such as cp1252), as the reporters do.
+            report = BaseReporter.reencode_output_after_unicode_error(report, encoding)
         print(report)
 
     def _get_similarity_report(
@@ -446,10 +467,11 @@ class Symilar:
                     report += f"   {line.rstrip()}\n" if line.rstrip() else "\n"
             duplicated_line_number += number * (len(couples_l) - 1)
         total_line_number: int = sum(len(lineset) for lineset in self.linesets)
+        percent = _percent_duplicated(duplicated_line_number, total_line_number)
         report += (
             f"TOTAL lines={total_line_number} "
             f"duplicates={duplicated_line_number} "
-            f"percent={duplicated_line_number * 100.0 / total_line_number:.2f}\n"
+            f"percent={percent:.2f}\n"
         )
         return report
 
@@ -889,8 +911,12 @@ class SimilaritiesChecker(BaseRawFileChecker, Symilar):
 
             self.add_message("R0801", args=(_count_files(couples), "\n".join(msg)))
             duplicated += num * (len(couples) - 1)
-        stats.nb_duplicated_lines += int(duplicated)
-        stats.percent_duplicated_lines += float(total and duplicated * 100.0 / total)
+        nb_duplicated_lines = int(duplicated)
+        percent_duplicated_lines = _percent_duplicated(duplicated, total)
+        stats.nb_duplicated_lines += nb_duplicated_lines
+        stats.percent_duplicated_lines += percent_duplicated_lines
+        stats.duplicated_lines["nb_duplicated_lines"] += nb_duplicated_lines
+        stats.duplicated_lines["percent_duplicated_lines"] += percent_duplicated_lines
 
     def get_map_data(self) -> list[LineSet]:
         """Passthru override."""

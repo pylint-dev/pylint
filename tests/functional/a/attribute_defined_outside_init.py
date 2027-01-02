@@ -347,3 +347,33 @@ class EnumChild(Enum):
 
     def later(self):
         self.later_attr = 1  # [attribute-defined-outside-init]
+
+
+class UninferableHookMeta(type):
+    setUp, tearDown = UNKNOWN_HOOKS  # pylint: disable=undefined-variable
+
+
+class ChildOfUninferableHookMeta(metaclass=UninferableHookMeta):
+    def start(self):
+        self._value = 1  # [attribute-defined-outside-init]
+
+
+class OwnHookWithUninferableMeta(metaclass=UninferableHookMeta):
+    def setUp(self):
+        self._init()
+
+    def _init(self):
+        self._value = 1
+
+
+class PlainHookBase:
+    def setUp(self):
+        self._init()
+
+    def _init(self):
+        pass
+
+
+class InheritedHookWithUninferableMeta(PlainHookBase, metaclass=UninferableHookMeta):
+    def _init(self):
+        self._value = 1

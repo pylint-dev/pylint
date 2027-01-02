@@ -8,21 +8,39 @@
 Benchmarks
 ----------
 
-`CodSpeed <https://codspeed.io/>`_ runs the benchmarks in ``tests/benchmark`` on every
-pull request that changes ``pylint``, and comments when a benchmark gets slower or
-faster than on ``main``. Most benchmarks count CPU instructions, so their results do
-not depend on the machine, and the CodSpeed dashboard shows which function changed.
-Benchmarks marked ``wall_clock`` measure time instead, because their work happens in
-other processes.
+`CodSpeed <https://codspeed.io/>`_ runs the benchmarks in ``tests/benchmark`` on ``main``,
+and comments on a pull request when a benchmark gets slower or faster than on ``main``.
+In a pull request, the benchmarks of a single checker run when a checker or the
+benchmarks change. The others run when the pull request changes ``pylint`` and has the
+``performance`` label, that a maintainer can add at any time.
+
+Most benchmarks count CPU instructions, so their results do not depend on the machine,
+and the CodSpeed dashboard shows which function changed.
+
+``test_bench_cold_start`` is the exception: it measures the time to lint one file in a
+new interpreter, to catch a slower startup. That time depends on the machine GitHub
+gives the job, and it often changes by 20 to 30% between two runs of the same code.
+Unless your change touches imports or startup, ignore what CodSpeed reports for it.
 
 To run the benchmarks on your machine, measuring time:
 
 .. sourcecode:: bash
 
+    pip install -e ".[testutils,spelling]" --group benchmark
     pytest tests/benchmark --codspeed
+
+The ``benchmark`` dependency group pins numpy and pandas, for the benchmarks linting code
+that uses them.
 
 Without ``--codspeed``, each benchmark runs once as a normal test, and the ones linting
 a primer project are skipped.
+
+The ``test_bench_one_checker`` benchmarks run each checker on the functional tests. With
+``--codspeed`` they use the functional tests of the last minor release, cloned at the
+commit pinned in ``tests/benchmark/frozen_functional_tests.json``: a pull request that
+adds a functional test does not change their results. The release of a minor version
+moves that pin, like the commits of the primer projects. Without ``--codspeed`` they use
+the functional tests of your checkout.
 
 Performance analysis for Pylint
 -------------------------------

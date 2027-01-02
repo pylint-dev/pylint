@@ -11,7 +11,6 @@ from typing import TYPE_CHECKING
 from pylint import exceptions, interfaces
 from pylint.constants import (
     MSG_TYPES,
-    MSG_TYPES_LONG,
     MessageDisableReason,
 )
 from pylint.interfaces import HIGH
@@ -102,14 +101,8 @@ class _MessageStateHandler:
 
         # msgid is a category?
         category_id = msgid.upper()
-        if category_id not in MSG_TYPES:
-            category_id_formatted = MSG_TYPES_LONG.get(category_id)
-        else:
-            category_id_formatted = category_id
-        if category_id_formatted is not None:
-            for _msgid in self.linter.msgs_store._msgs_by_category[
-                category_id_formatted
-            ]:
+        if category_id in MSG_TYPES:
+            for _msgid in self.linter.msgs_store._msgs_by_category[category_id]:
                 message_definitions.extend(
                     self._get_messages_to_set(_msgid, enable, ignore_unknown)
                 )

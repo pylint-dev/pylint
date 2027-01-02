@@ -167,7 +167,13 @@ def test_inherit_from_std_ex_recursive_definition() -> None:
       datetime.datetime = First
       datetime.datetime = Second
       """)
-    assert not utils.inherit_from_std_ex(node)
+    try:
+        assert not utils.inherit_from_std_ex(node)
+    finally:
+        # astroid adds the two assignments to datetime.datetime above to the
+        # cached datetime module: clear the cache so that the tests running
+        # after this one in the same process don't infer First and Second.
+        astroid.MANAGER.clear_cache()
 
 
 def test_get_node_last_lineno_simple() -> None:
@@ -910,6 +916,31 @@ def test_is_reassigned_after_current_with_assignname() -> None:
     assert utils.is_reassigned_after_current(third_assign_name, "x") is False
 
 
+def test_is_reassigned_before_or_after_current() -> None:
+    tree = astroid.parse("""
+    x = 1
+    x = 2
+    y = 3
+    def func():
+        y = 4
+    """)
+    first_x, second_x, only_y = (assign.targets[0] for assign in tree.body[:3])
+    assert isinstance(first_x, nodes.AssignName)
+    assert isinstance(second_x, nodes.AssignName)
+    assert isinstance(only_y, nodes.AssignName)
+
+    # Reassigned after, and reassigned before
+    assert utils.is_reassigned_before_or_after_current(first_x, "x") is True
+    assert utils.is_reassigned_before_or_after_current(second_x, "x") is True
+    # The other ``y`` is in a different scope, and a node never counts itself
+    assert utils.is_reassigned_before_or_after_current(only_y, "y") is False
+    for target in (first_x, second_x, only_y):
+        assert utils.is_reassigned_before_or_after_current(target, target.name) is (
+            utils.is_reassigned_before_current(target, target.name)
+            or utils.is_reassigned_after_current(target, target.name)
+        )
+
+
 def test_is_reassigned_with_node_no_lineno() -> None:
     tree = astroid.parse("""
     x = 1
@@ -944,6 +975,31 @@ def test_is_terminating_func_unittest_fail() -> None:
     """)
     result = utils.is_terminating_func(node)
     assert result is True
+
+
+def test_is_terminating_func_inside_generator_expression() -> None:
+    node = astroid.extract_node("""
+    import sys
+    (sys.exit(item) for item in [1, 2])  #@
+    """)
+    assert utils.is_terminating_func(node.elt) is False
+
+
+def test_is_terminating_func_in_first_iterable_of_generator_expression() -> None:
+    node = astroid.extract_node("""
+    import sys
+    (item for item in sys.exit(1))  #@
+    """)
+    assert utils.is_terminating_func(node.generators[0].iter) is True
+
+
+def test_is_terminating_func_in_first_iterable_of_nested_generator_expression() -> None:
+    node = astroid.extract_node("""
+    import sys
+    (item for item in (other for other in sys.exit(1)))  #@
+    """)
+    inner_call = node.generators[0].iter.generators[0].iter
+    assert utils.is_terminating_func(inner_call) is True
 
 
 def test_is_terminating_func_ignored_overload_noreturn() -> None:

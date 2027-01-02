@@ -1,5 +1,0 @@
-The spelling checker is faster: about 20% on a run of only the spelling checks
-over pylint's own code. Words go through one filter instead of seven nested ones,
-and the dictionary's answer for each word is remembered for the rest of the run.
-
-Closes #2249

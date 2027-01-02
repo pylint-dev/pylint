@@ -41,7 +41,8 @@ _StatementNodes: TypeAlias = (
 
 _SubGraphNodes: TypeAlias = nodes.If | nodes.Try | nodes.For | nodes.While | nodes.Match
 _AppendableNodeT = TypeVar(
-    "_AppendableNodeT", bound=_StatementNodes | nodes.While | nodes.FunctionDef
+    "_AppendableNodeT",
+    bound=_StatementNodes | nodes.With | _SubGraphNodes | nodes.FunctionDef,
 )
 
 

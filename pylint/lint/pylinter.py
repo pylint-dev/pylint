@@ -87,7 +87,7 @@ WARN_BOTH_COLOR_SET = "Both NO_COLOR and FORCE_COLOR are set! (disabling colors)
 class GetAstProtocol(Protocol):
     def __call__(
         self, filepath: str, modname: str, data: str | None = None
-    ) -> nodes.Module: ...
+    ) -> nodes.Module | None: ...
 
 
 def _read_stdin() -> str:
@@ -553,7 +553,7 @@ class PyLinter(
         try:
             reporter_class = _load_reporter_by_class(reporter_name)
         except (ImportError, AttributeError, AssertionError) as e:
-            raise exceptions.InvalidReporterError(name) from e
+            raise exceptions.InvalidReporterError(reporter_name) from e
 
         return reporter_class()
 

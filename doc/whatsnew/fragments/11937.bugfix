@@ -1,0 +1,4 @@
+Fix a false negative for ``deprecated-method`` with ``unittest.makeSuite()``, ``unittest.findTestCases()``
+and ``unittest.getTestCaseNames()`` (deprecated in Python 3.11). Their entries in the deprecation table could never match.
+
+Closes #11937

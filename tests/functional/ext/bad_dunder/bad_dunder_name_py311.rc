@@ -1,3 +1,4 @@
 [MAIN]
 load-plugins=pylint.extensions.dunder
 py-version=3.11
+good-dunder-names=_add_alias_

@@ -41,9 +41,6 @@ ALL_MESSAGES = "*"
 
 # The message cannot apply to the async form.
 SYNC_ONLY = {
-    ("ImportsChecker", "visit_for", ALL_MESSAGES): (
-        "only module level statements are tracked, where 'async for' is a syntax error"
-    ),
     **{
         ("ModifiedIterationChecker", "visit_for", message): (
             "a list, dict or set modified while iterated is never an async iterable"
