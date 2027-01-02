@@ -419,24 +419,29 @@ class NameChecker(_BasicChecker):
 
     @utils.only_required_for_messages("disallowed-name", "invalid-name")
     def visit_functiondef(self, node: nodes.FunctionDef) -> None:
-        # Do not emit any warnings if the method is just an implementation
-        # of a base class method.
+        # Do not emit any warnings for the name of the method if it is just an
+        # implementation of a base class method: the name is dictated by the
+        # base class. The names of the arguments are checked in any case, as
+        # they are chosen by the subclass itself, except for the ones that are
+        # inherited from the overridden method.
         confidence = interfaces.HIGH
+        overrides_base_method = node.is_method() and utils.overrides_a_method(
+            node.parent.frame(), node.name
+        )
         if node.is_method():
-            if utils.overrides_a_method(node.parent.frame(), node.name):
-                return
             confidence = (
                 interfaces.INFERENCE
                 if utils.has_known_bases(node.parent.frame())
                 else interfaces.INFERENCE_FAILURE
             )
 
-        self._check_name(
-            _determine_function_name_type(node, config=self.linter.config),
-            node.name,
-            node,
-            confidence,
-        )
+        if not overrides_base_method:
+            self._check_name(
+                _determine_function_name_type(node, config=self.linter.config),
+                node.name,
+                node,
+                confidence,
+            )
         # Check argument names
         args = node.args.args
         if args is not None:
@@ -675,10 +680,28 @@ class NameChecker(_BasicChecker):
             return True
         return False
 
+    @staticmethod
+    def _inherited_argument_names(node: nodes.FunctionDef) -> set[str]:
+        """Return the argument names that the overridden method dictates.
+
+        An argument that keeps the name of an argument of the overridden
+        method is dictated by the base class and must not be reported.
+        """
+        overridden = utils.overridden_method(node.parent.frame(), node.name)
+        if overridden is None:
+            return set()
+        return set(overridden.argnames())
+
     def _recursive_check_names(self, args: list[nodes.AssignName]) -> None:
         """Check names in a possibly recursive list <arg>."""
+        inherited: set[str] = set()
+        if args:
+            function = args[0].frame()
+            if isinstance(function, nodes.FunctionDef) and function.is_method():
+                inherited = self._inherited_argument_names(function)
         for arg in args:
-            self._check_name("argument", arg.name, arg)
+            if arg.name not in inherited:
+                self._check_name("argument", arg.name, arg)
 
     def _find_name_group(self, node_type: str) -> str:
         return self._name_group.get(node_type, node_type)
