@@ -19,6 +19,7 @@ Pylint provides the following optional plugins:
 - :ref:`pylint.extensions.docstyle`
 - :ref:`pylint.extensions.dunder`
 - :ref:`pylint.extensions.empty_comment`
+- :ref:`pylint.extensions.enum_match`
 - :ref:`pylint.extensions.eq_without_hash`
 - :ref:`pylint.extensions.for_any_all`
 - :ref:`pylint.extensions.magic_value`
@@ -349,6 +350,20 @@ Empty-Comment checker Messages
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 :empty-comment (R2044): *Line with empty comment*
   Used when a # symbol appears on a line not followed by an actual comment
+
+
+.. _pylint.extensions.enum_match:
+
+Enum-Match checker
+~~~~~~~~~~~~~~~~~~
+
+This checker is provided by ``pylint.extensions.enum_match``.
+Verbatim name of the checker is ``enum-match``.
+
+Enum-Match checker Messages
+^^^^^^^^^^^^^^^^^^^^^^^^^^^
+:non-exhaustive-enum-match (W3801): *Match does not cover %s*
+  Used when a match on an enum parameter omits one or more members.
 
 
 .. _pylint.extensions.eq_without_hash:

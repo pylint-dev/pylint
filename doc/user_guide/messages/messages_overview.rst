@@ -325,6 +325,7 @@ All messages in the warning category:
    warning/nan-comparison
    warning/nested-min-max
    warning/non-ascii-file-name
+   warning/non-exhaustive-enum-match
    warning/non-parent-init-called
    warning/non-str-assignment-to-dunder-name
    warning/overlapping-except
