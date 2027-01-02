@@ -1,0 +1,11 @@
+too-many-function-args:14:0:14:16::Too many positional arguments for constructor call:UNDEFINED
+too-many-function-args:15:0:15:22::Too many positional arguments for constructor call:UNDEFINED
+too-many-function-args:25:0:25:20::Too many positional arguments for constructor call:UNDEFINED
+too-many-function-args:29:0:29:8::Too many positional arguments for constructor call:UNDEFINED
+too-many-function-args:33:14:33:30:Whale:Too many positional arguments for constructor call:UNDEFINED
+too-many-function-args:42:0:42:18::Too many positional arguments for constructor call:UNDEFINED
+too-many-function-args:50:8:50:27:Mathematician:Too many positional arguments for constructor call:UNDEFINED
+too-many-function-args:54:8:54:26:ThreeDMathematician:Too many positional arguments for constructor call:UNDEFINED
+too-many-function-args:59:0:59:18::Too many positional arguments for constructor call:UNDEFINED
+too-many-function-args:67:0:67:17::Too many positional arguments for constructor call:UNDEFINED
+too-many-function-args:76:0:76:22::Too many positional arguments for constructor call:UNDEFINED
