@@ -128,3 +128,68 @@ def _cpu_count() -> int:
         print(sched_getaffinity)
     elif multiprocessing:
         multiprocessing.cpu_count()
+
+
+class Thing:
+    """Regression test for https://github.com/pylint-dev/pylint/issues/8680"""
+
+    def __init__(self):
+        self.status = "off"
+
+    def is_on(self):
+        return self.status == "on"
+
+    @classmethod
+    def is_supported(cls):
+        return True
+
+    @property
+    def is_off(self):
+        return self.status == "off"
+
+    def check(self):
+        if self.is_on:  # [missing-parentheses-for-call-in-test]
+            pass
+        if self.is_off:
+            pass
+
+
+my_thing = Thing()
+
+if my_thing.is_on:  # [missing-parentheses-for-call-in-test]
+    pass
+
+if not my_thing.is_on():
+    pass
+
+if my_thing.is_off:
+    pass
+
+if Thing.is_on:  # [missing-parentheses-for-call-in-test]
+    pass
+
+if Thing.is_supported:  # [missing-parentheses-for-call-in-test]
+    pass
+
+if my_thing.is_supported:  # [missing-parentheses-for-call-in-test]
+    pass
+
+# pylint: disable-next=import-error, wrong-import-position, wrong-import-order
+from unknown_library import cached_property
+
+
+class Lock:
+    """An unknown decorator, such as a third-party cached_property, may turn a
+    method into a value, so no parentheses are missing."""
+
+    def __init__(self):
+        self.status = "locked"
+
+    @cached_property
+    def is_locked(self):
+        return self.status == "locked"
+
+    def state(self):
+        if self.is_locked:
+            return "locked"
+        return "unlocked"
