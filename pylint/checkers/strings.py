@@ -739,12 +739,8 @@ class StringConstantChecker(BaseTokenChecker, BaseRawFileChecker):
 
     def process_tokens(self, tokens: list[tokenize.TokenInfo]) -> None:
         self._next_string_tokens.clear()
-        encoding = "ascii"
         for i, (token_type, token, start, _, line) in enumerate(tokens):
             match token_type:
-                case tokenize.ENCODING:
-                    # this is always the first token processed
-                    encoding = token
                 case tokenize.STRING:
                     # 'token' is the whole un-parsed token; we can look at the start
                     # of it to see whether it's a raw or unicode string etc.
@@ -758,10 +754,9 @@ class StringConstantChecker(BaseTokenChecker, BaseRawFileChecker):
                     ):
                         j += 1
                     next_token = tokens[j] if j < len(tokens) else None
-                    if encoding != "ascii":
-                        # We convert `tokenize` character count into a byte count,
-                        # to match with astroid `.col_offset`
-                        start = (start[0], len(line[: start[1]].encode(encoding)))
+                    # AST column offsets are UTF-8 byte offsets, independent
+                    # of the source file encoding.
+                    start = (start[0], len(line[: start[1]].encode("utf-8")))
                     self.string_tokens[start] = (str_eval(token), tokens[i])
                     if next_token is not None and next_token.type == tokenize.STRING:
                         self._next_string_tokens[tokens[i]] = next_token
@@ -903,8 +898,6 @@ class StringConstantChecker(BaseTokenChecker, BaseRawFileChecker):
                 continue
             token_index = (elt.lineno, elt.col_offset)
             if token_index not in self.string_tokens:
-                # This may happen with Latin1 encoding
-                # cf. https://github.com/pylint-dev/pylint/issues/2610
                 continue
             matching_token, token = self.string_tokens[token_index]
             # The AST Const combines the values of all concatenated literals.
