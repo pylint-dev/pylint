@@ -1792,7 +1792,9 @@ def is_test_condition(
         case nodes.While() | nodes.If() | nodes.IfExp() | nodes.Assert():
             return node is parent.test or parent.test.parent_of(node)
         case nodes.Comprehension():
-            return node in parent.ifs
+            return any(node is test or test.parent_of(node) for test in parent.ifs)
+        case nodes.MatchCase(guard=nodes.NodeNG() as guard):
+            return node is guard or guard.parent_of(node)
     return is_call_of_name(parent, "bool") and parent.parent_of(node)
 
 

@@ -1,0 +1,5 @@
+Fix false negatives for ``use-implicit-booleaness-not-len`` when ``len()`` is used in the
+guard of a ``match`` case, or is combined with other conditions in the ``if`` of a
+comprehension. ``simplifiable-condition`` now also checks the guards of ``match`` cases.
+
+Closes #12324

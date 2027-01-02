@@ -20,6 +20,9 @@ while CONSTANT and True:  # [simplifiable-condition]
     break
 1 if CONSTANT or False else 2  # [simplifiable-condition]
 Z = [x for x in range(10) if x or False]  # [simplifiable-condition]
+match OTHER:
+    case 200 if CONSTANT or False:  # [simplifiable-condition]
+        pass
 
 # Simplifies recursively
 assert CONSTANT or (True and False)  # [simplifiable-condition]
