@@ -235,7 +235,9 @@ def _preprocess_options(run: Run, args: Sequence[str]) -> list[str]:
             if to_match == 0:
                 if option == option_name:
                     matched_option = option_name
-            elif option.startswith(option_name[:to_match]):
+            elif option.startswith(option_name[:to_match]) and option_name.startswith(
+                option
+            ):
                 matched_option = option_name
 
         if matched_option is None:

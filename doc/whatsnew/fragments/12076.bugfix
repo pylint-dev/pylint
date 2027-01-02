@@ -1,0 +1,6 @@
+Require abbreviated pre-processable CLI options to be true prefixes of the
+option name, preventing unrelated flags such as ``-vr``, ``--verify=true``,
+``--enable-custom``, and ``--rc-mode=strict`` from being hijacked during
+argument preprocessing.
+
+Refs #12076
