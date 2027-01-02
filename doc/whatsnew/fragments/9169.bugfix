@@ -1,0 +1,4 @@
+Report the actual tabs, spaces or mixed indentation in ``bad-indentation`` when
+the indentation characters differ from the configured ``indent-string``.
+
+Refs #9169
