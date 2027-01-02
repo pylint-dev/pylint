@@ -2,14 +2,11 @@
 # For details: https://github.com/pylint-dev/pylint/blob/main/LICENSE
 # Copyright (c) https://github.com/pylint-dev/pylint/blob/main/CONTRIBUTORS.txt
 
-# Errors to fix: remove a line once the file is clean for it
-# pyright: reportArgumentType=false
-# pyright: reportAttributeAccessIssue=false
-
 from __future__ import annotations
 
 import astroid
 from astroid import bases, nodes, util
+from astroid.typing import InferenceResult
 
 from pylint import checkers
 from pylint.checkers import utils
@@ -154,7 +151,20 @@ class ImplicitBooleanessChecker(checkers.BaseChecker):
             )
 
     @staticmethod
-    def instance_has_bool(class_def: nodes.ClassDef) -> bool:
+    def instance_has_bool(class_def: InferenceResult) -> bool:
+        if not isinstance(
+            class_def,
+            (
+                bases.Proxy,
+                nodes.ClassDef,
+                nodes.FunctionDef,
+                nodes.Module,
+                nodes.Lambda,
+                nodes.Slice,
+                util.UninferableBase,
+            ),
+        ):
+            return False
         try:
             class_def.getattr("__bool__")
             return True
@@ -375,24 +385,24 @@ class ImplicitBooleanessChecker(checkers.BaseChecker):
                 case nodes.Comprehension() if current in parent.ifs:
                     return True
 
-                case nodes.GeneratorExp() if (
+                case nodes.GeneratorExp(parent=nodes.Call() as call) if (
                     current is parent.elt
                     and (
-                        utils.is_call_of_name(parent.parent, "all")
-                        or utils.is_call_of_name(parent.parent, "any")
+                        utils.is_call_of_name(call, "all")
+                        or utils.is_call_of_name(call, "any")
                     )
-                    and parent in parent.parent.args
+                    and parent in call.args
                 ):
                     return True
 
-                case nodes.Lambda() if (
+                case nodes.Lambda(parent=nodes.Call() as call) if (
                     current is parent.body
-                    and utils.is_call_of_name(parent.parent, "filter")
-                    and parent in parent.parent.args
+                    and utils.is_call_of_name(call, "filter")
+                    and parent in call.args
                 ):
                     return True
 
-                case _ if (
+                case nodes.Call() if (
                     utils.is_call_of_name(parent, "bool") and current in parent.args
                 ):
                     return True
@@ -409,7 +419,7 @@ class ImplicitBooleanessChecker(checkers.BaseChecker):
 
     @staticmethod
     def base_names_of_instance(
-        node: util.UninferableBase | bases.Instance,
+        node: InferenceResult,
     ) -> list[str]:
         """Return all names inherited by a class instance or those returned by a
         function.
