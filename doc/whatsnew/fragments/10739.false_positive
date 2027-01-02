@@ -1,0 +1,6 @@
+Fix a false positive for ``import-private-name`` in multi-root projects by adding
+the ``private-import-internal-packages`` option. This comma-separated list of
+top-level package names allows private imports from those packages, in addition
+to the existing check for imports within the same root directory.
+
+Closes #10739

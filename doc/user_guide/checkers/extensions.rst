@@ -374,6 +374,8 @@ Import-Private-Name checker
 This checker is provided by ``pylint.extensions.private_import``.
 Verbatim name of the checker is ``import-private-name``.
 
+See also :ref:`import-private-name checker's options' documentation <import-private-name-options>`
+
 Import-Private-Name checker Messages
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 :import-private-name (C2701): *Imported private %s (%s)*

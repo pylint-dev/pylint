@@ -1,0 +1,5 @@
+[MAIN]
+load-plugins=pylint.extensions.private_import
+
+[import-private-name]
+private-import-internal-packages=p1,p2,_internal

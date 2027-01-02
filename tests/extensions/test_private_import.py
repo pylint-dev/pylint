@@ -2,11 +2,12 @@
 # For details: https://github.com/pylint-dev/pylint/blob/main/LICENSE
 # Copyright (c) https://github.com/pylint-dev/pylint/blob/main/CONTRIBUTORS.txt
 
-"""Tests the local module directory comparison logic which requires mocking file directories."""
+"""Tests the package comparison logic for private imports."""
 
 from unittest.mock import MagicMock, patch
 
 import astroid
+import pytest
 
 from pylint.extensions import private_import
 from pylint.interfaces import HIGH
@@ -14,7 +15,7 @@ from pylint.testutils import CheckerTestCase, MessageTest
 
 
 class TestPrivateImport(CheckerTestCase):
-    """The mocked dirname is the directory of the file being linted, the node is code inside that file."""
+    """Private imports are internal only within the same top-level package."""
 
     CHECKER_CLASS = private_import.PrivateImportChecker
 
@@ -70,6 +71,52 @@ class TestPrivateImport(CheckerTestCase):
             confidence=HIGH,
         )
         with self.assertAddsMessages(msg):
+            self.checker.visit_importfrom(import_from)
+
+    @pytest.mark.parametrize(
+        "imported_module", ["p1", "p1.subpackage", "_internal", "_internal.subpackage"]
+    )
+    def test_configured_internal_package(self, imported_module: str) -> None:
+        """Configured package roots allow private imports across a multi-root project."""
+        self.linter.set_option("private-import-internal-packages", "p1,p2,_internal")
+        module = astroid.parse(
+            f"from {imported_module} import _Dummy",
+            module_name="p2",
+            path="project/p2/__init__.py",
+        )
+
+        with self.assertNoMessages():
+            self.checker.visit_importfrom(module.body[0])
+
+    @pytest.mark.parametrize(
+        "internal_packages, imported_module",
+        [
+            ("", "p1"),
+            ("p2", "p1"),
+            ("p1,p2", "p10"),
+            ("p1,p2", "p10.subpackage"),
+            ("p1,p2", "external"),
+            ("p1.subpackage", "p1"),
+        ],
+    )
+    def test_unconfigured_external_package(
+        self, internal_packages: str, imported_module: str
+    ) -> None:
+        """Only exact top-level package names in the option are accepted."""
+        self.linter.set_option("private-import-internal-packages", internal_packages)
+        module = astroid.parse(
+            f"from {imported_module} import _Dummy",
+            module_name="p2",
+            path="project/p2/__init__.py",
+        )
+        import_from = module.body[0]
+        msg = MessageTest(
+            msg_id="import-private-name",
+            node=import_from,
+            args=("object", "_Dummy"),
+            confidence=HIGH,
+        )
+        with self.assertAddsMessages(msg, ignore_position=True):
             self.checker.visit_importfrom(import_from)
 
     def test_type_annotations_are_collected_per_module(self) -> None:
