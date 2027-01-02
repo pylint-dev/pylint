@@ -2,14 +2,13 @@
 # For details: https://github.com/pylint-dev/pylint/blob/main/LICENSE
 # Copyright (c) https://github.com/pylint-dev/pylint/blob/main/CONTRIBUTORS.txt
 
-# Errors to fix: remove a line once the file is clean for it
-# pyright: reportArgumentType=false
-
 from __future__ import annotations
 
+from collections.abc import Sequence
 from typing import TYPE_CHECKING, NamedTuple, TypeGuard
 
 from astroid import bases, nodes
+from astroid.typing import SuccessfulInferenceResult
 
 from pylint.checkers import BaseChecker
 from pylint.checkers.utils import (
@@ -308,7 +307,9 @@ class TypingChecker(BaseChecker):
                 return name == union_name  # type: ignore[no-any-return]
         return False
 
-    def _is_binop_union_annotation(self, annotation: nodes.NodeNG) -> bool:
+    def _is_binop_union_annotation(
+        self, annotation: nodes.NodeNG
+    ) -> TypeGuard[nodes.BinOp]:
         return self._should_check_alternative_union_syntax and isinstance(
             annotation, nodes.BinOp
         )
@@ -333,7 +334,7 @@ class TypingChecker(BaseChecker):
         return typehints_list
 
     def _check_union_types(
-        self, types: list[nodes.NodeNG], annotation: nodes.NodeNG
+        self, types: Sequence[SuccessfulInferenceResult], annotation: nodes.NodeNG
     ) -> None:
         types_set = set()
         for typehint in types:
