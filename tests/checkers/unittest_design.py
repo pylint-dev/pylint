@@ -2,6 +2,8 @@
 # For details: https://github.com/pylint-dev/pylint/blob/main/LICENSE
 # Copyright (c) https://github.com/pylint-dev/pylint/blob/main/CONTRIBUTORS.txt
 
+import re
+
 import astroid
 import pytest
 
@@ -173,3 +175,16 @@ def test_function_counters_are_popped_with_one_message_enabled() -> None:
     walker.walk(astroid.parse("def func(arg):\n    return arg\n"))
     assert not checker._returns
     assert not checker._stmts
+
+
+class TestDesignUnknownSignature(CheckerTestCase):
+    CHECKER_CLASS = design_analysis.MisdesignChecker
+
+    def test_builtin_function_without_args(self) -> None:
+        """``args.args`` is None for functions built from living objects."""
+        # Option registered by the variables checker.
+        self.linter.config.ignored_argument_names = re.compile("_.*")
+        node = next(astroid.MANAGER.ast_from_module_name("math").igetattr("acos"))
+        assert node.args.args is None
+        with self.assertNoMessages():
+            self.checker.visit_functiondef(node)
