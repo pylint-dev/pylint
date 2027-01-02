@@ -167,3 +167,9 @@ d2[key] = d2[previous] + d[key]
 # assignment cannot be rewritten as one without dropping the other targets.
 x = y = x + 1
 y = x = x + 1
+
+# Percent formatting is clearer than an augmented assignment.
+template = "value: %s"
+template = template % 1
+binary_template = b"value: %s"
+binary_template = binary_template % b"x"
