@@ -8,9 +8,11 @@ import sys
 from pathlib import Path
 
 import astroid
+import pytest
 from astroid import nodes
 
 from pylint.checkers import variables
+from pylint.constants import PY315_PLUS
 from pylint.interfaces import HIGH
 from pylint.testutils import CheckerTestCase, MessageTest, linter, set_config
 from pylint.testutils.reporter_for_tests import GenericTestReporter
@@ -194,6 +196,78 @@ class TestMissingSubmodule(CheckerTestCase):
             assert got == "E:  3: Undefined variable name 'missing' in __all__"
         finally:
             sys.path.pop(0)
+
+
+class TestSubmoduleBoundByWildcardImport(CheckerTestCase):
+    """Importing ``pkg.sub`` in ``pkg/__init__.py`` binds ``sub`` in ``pkg`` (#2222)."""
+
+    CHECKER_CLASS = variables.VariablesChecker
+
+    def _undefined_names(self, init: str, code: str) -> list[str]:
+        modules = {"pkg": init, "pkg.plain": "from .sub import name"}
+        for name, source in modules.items():
+            path = "pkg/__init__.py" if name == "pkg" else None
+            astroid.parse(source, module_name=name, path=path)
+        self.walk(astroid.parse(code))
+        for name in modules:
+            del astroid.MANAGER.astroid_cache[name]
+        return [
+            str(message.args)
+            for message in self.linter.release_messages()
+            if message.msg_id == "undefined-variable"
+        ]
+
+    @pytest.mark.parametrize(
+        "init, code",
+        [
+            ("from .sub.deep import name", "from pkg import *\nprint(sub)"),
+            ("from pkg.sub import name", "from pkg import *\nprint(sub)"),
+            (
+                "from .sub import name",
+                "from os import *\nfrom pkg import *\nprint(sub)",
+            ),
+        ],
+    )
+    def test_bound(self, init: str, code: str) -> None:
+        assert not self._undefined_names(init, code)
+
+    @pytest.mark.parametrize(
+        "init",
+        [
+            "from .sub_other import name",
+            "from .other.sub import name",
+            "from sub import name",
+            "def func():\n    from .sub import name",
+            "if False:\n    from .sub import name",
+            pytest.param(
+                "lazy from .sub import name",
+                marks=pytest.mark.skipif(not PY315_PLUS, reason="Needs lazy imports"),
+            ),
+            "from .sub import name\n__all__ = ['name']",
+            "__all__: list[str]\nif True:\n    __all__ = ['name']",
+        ],
+    )
+    def test_not_bound_by_package(self, init: str) -> None:
+        code = "from pkg import *\nprint(sub)"
+        assert self._undefined_names(init, code) == ["sub"]
+
+    @pytest.mark.parametrize(
+        "code",
+        [
+            "print(sub); from pkg import *",
+            "from pkg import name\nprint(sub)",
+            "from missing import *\nprint(sub)",
+            "from pkg.plain import *\nprint(sub)",
+            "if False:\n    from pkg import *\nprint(sub)",
+        ],
+    )
+    def test_not_bound_in_user(self, code: str) -> None:
+        init = "from .sub import name"
+        assert self._undefined_names(init, code) == ["sub"]
+
+    def test_missing_name_in_all(self) -> None:
+        code = "from pkg import *\nprint(missing)"
+        assert self._undefined_names("__all__ = ['missing']", code) == ["missing"]
 
 
 class TestShadowedModuleAlias(CheckerTestCase):
