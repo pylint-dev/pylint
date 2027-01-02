@@ -2,15 +2,19 @@
 # For details: https://github.com/pylint-dev/pylint/blob/main/LICENSE
 # Copyright (c) https://github.com/pylint-dev/pylint/blob/main/CONTRIBUTORS.txt
 
+import gc
 import sys
 import unittest.mock
+from collections.abc import Iterator
 from pathlib import Path, PosixPath
 
 import pytest
 
 from pylint.constants import full_version
 from pylint.lint.utils import (
+    _GC_YOUNG_THRESHOLD,
     _is_env_set_and_non_empty,
+    _less_frequent_garbage_collection,
     get_fatal_error_message,
     prepare_crash_report,
 )
@@ -102,3 +106,58 @@ def test_is_env_set_and_non_empty(
         monkeypatch.setenv(env_var, str(value))
 
     assert _is_env_set_and_non_empty(env_var) is expected
+
+
+INTERPRETER_GC_THRESHOLDS = (2000, 10, 10)
+LINTING_GC_THRESHOLDS = (_GC_YOUNG_THRESHOLD, 10, 10)
+
+
+@pytest.fixture
+def interpreter_gc_thresholds() -> Iterator[None]:
+    """Start from known thresholds and put back those of the test session."""
+    original = gc.get_threshold()
+    gc.set_threshold(*INTERPRETER_GC_THRESHOLDS)
+    yield
+    gc.set_threshold(*original)
+
+
+@pytest.mark.usefixtures("interpreter_gc_thresholds")
+def test_less_frequent_garbage_collection() -> None:
+    with _less_frequent_garbage_collection():
+        assert gc.get_threshold() == LINTING_GC_THRESHOLDS
+    assert gc.get_threshold() == INTERPRETER_GC_THRESHOLDS
+
+
+@pytest.mark.usefixtures("interpreter_gc_thresholds")
+def test_less_frequent_garbage_collection_keeps_older_generations_thresholds() -> None:
+    gc.set_threshold(700, 5, 20)
+    with _less_frequent_garbage_collection():
+        assert gc.get_threshold() == (_GC_YOUNG_THRESHOLD, 5, 20)
+    assert gc.get_threshold() == (700, 5, 20)
+
+
+@pytest.mark.usefixtures("interpreter_gc_thresholds")
+def test_less_frequent_garbage_collection_restored_after_exception() -> None:
+    with pytest.raises(ValueError, match="crash"):
+        with _less_frequent_garbage_collection():
+            raise ValueError("crash")
+    assert gc.get_threshold() == INTERPRETER_GC_THRESHOLDS
+
+
+@pytest.mark.usefixtures("interpreter_gc_thresholds")
+@pytest.mark.parametrize(
+    "thresholds",
+    [
+        pytest.param((0, 10, 10), id="automatic-collection-off"),
+        pytest.param((_GC_YOUNG_THRESHOLD, 5, 5), id="as-rare"),
+        pytest.param((_GC_YOUNG_THRESHOLD * 10, 5, 5), id="rarer"),
+    ],
+)
+def test_less_frequent_garbage_collection_keeps_rarer_collection(
+    thresholds: tuple[int, int, int],
+) -> None:
+    """A program that already collects less often than pylint keeps its setting."""
+    gc.set_threshold(*thresholds)
+    with _less_frequent_garbage_collection():
+        assert gc.get_threshold() == thresholds
+    assert gc.get_threshold() == thresholds

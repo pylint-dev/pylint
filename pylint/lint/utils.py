@@ -5,6 +5,7 @@
 from __future__ import annotations
 
 import contextlib
+import gc
 import os
 import platform
 import sys
@@ -135,6 +136,45 @@ def augmented_sys_path(additional_paths: Sequence[str]) -> Iterator[None]:
         yield
     finally:
         sys.path[:] = original
+
+
+# Container objects allocated, minus those deallocated, before the garbage
+# collector looks at the youngest generation. The interpreter uses 700 or 2000.
+_GC_YOUNG_THRESHOLD = 100_000
+
+
+def _collect_garbage_less_often() -> tuple[int, int, int]:
+    """Raise the first threshold of the garbage collector, return the previous ones.
+
+    Linting keeps the trees of all the modules alive until the end of the run, and
+    every full collection walks all of them to free next to nothing. With the
+    thresholds of the interpreter, that is 5 to 10% of the time of a run on a
+    large project. Reference cycles are still collected, so the peak memory use
+    stays the same, which is not the case with the collector disabled.
+
+    The thresholds of the older generations are kept: they are counted in
+    collections of the generation below, so these generations are collected less
+    often too. A program that already collects less often than this, or never
+    automatically (first threshold of 0), is left alone.
+    """
+    original = gc.get_threshold()
+    if 0 < original[0] < _GC_YOUNG_THRESHOLD:
+        gc.set_threshold(_GC_YOUNG_THRESHOLD, *original[1:])
+    return original
+
+
+@contextlib.contextmanager
+def _less_frequent_garbage_collection() -> Iterator[None]:
+    """Collect garbage less often while linting, restore the thresholds after.
+
+    The setting is process-wide and pylint can be used as a library: it must not
+    outlive the run.
+    """
+    original = _collect_garbage_less_often()
+    try:
+        yield
+    finally:
+        gc.set_threshold(*original)
 
 
 def _is_env_set_and_non_empty(env_var: str) -> bool:

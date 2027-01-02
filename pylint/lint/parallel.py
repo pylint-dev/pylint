@@ -10,7 +10,7 @@ from collections.abc import Iterable, Sequence
 from typing import TYPE_CHECKING, Any
 
 from pylint import reporters
-from pylint.lint.utils import _augment_sys_path
+from pylint.lint.utils import _augment_sys_path, _collect_garbage_less_often
 from pylint.message import Message
 from pylint.typing import FileItem
 from pylint.utils import LinterStats, merge_stats
@@ -34,6 +34,9 @@ def _worker_initialize(
     """
     if extra_packages_paths:
         _augment_sys_path(extra_packages_paths)
+
+    # The worker process only lints: no need to restore the thresholds.
+    _collect_garbage_less_often()
 
     global _worker_linter  # pylint: disable=global-statement
     import dill  # pylint: disable=import-outside-toplevel

@@ -53,6 +53,7 @@ from pylint.lint.report_functions import (
 )
 from pylint.lint.utils import (
     _is_env_set_and_non_empty,
+    _less_frequent_garbage_collection,
     augmented_sys_path,
     get_fatal_error_message,
     prepare_crash_report,
@@ -798,6 +799,7 @@ class PyLinter(
             else:
                 yield something
 
+    @_less_frequent_garbage_collection()
     def check(self, files_or_modules: Sequence[str]) -> None:
         """Main checking entry: check a list of files or modules from their name.
 
