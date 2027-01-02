@@ -1382,19 +1382,6 @@ class PyLinter(
             )
             return
 
-        # update stats
-        msg_cat = MSG_TYPES[message_definition.msgid[0]]
-        self.msg_status |= MSG_TYPES_STATUS[message_definition.msgid[0]]
-        self.stats.increase_single_message_count(msg_cat, 1)
-        self.stats.increase_single_module_message_count(self.current_name, msg_cat, 1)
-        try:
-            self.stats.by_msg[message_definition.symbol] += 1
-        except KeyError:
-            self.stats.by_msg[message_definition.symbol] = 1
-        # Interpolate arguments into message string
-        msg = message_definition.msg
-        if args is not None:
-            msg %= args
         # get module and object
         if node is None:
             module, obj = self.current_name, ""
@@ -1406,21 +1393,49 @@ class PyLinter(
             path = abspath.replace(self.reporter.path_strip_prefix, "", 1)
         else:
             path = "configuration"
-        # add the message
+        self._emit_message(
+            message_definition,
+            args,
+            confidence,
+            MessageLocationTuple(
+                abspath or "",
+                path,
+                module or "",
+                obj,
+                line or 1,
+                col_offset or 0,
+                end_lineno,
+                end_col_offset,
+            ),
+            self.current_name,
+        )
+
+    def _emit_message(
+        self,
+        message_definition: MessageDefinition,
+        args: Any | None,
+        confidence: interfaces.Confidence,
+        location: MessageLocationTuple,
+        stats_module: str,
+    ) -> None:
+        """Count an enabled message in ``stats_module`` and send it to the reporter."""
+        msg_cat = MSG_TYPES[message_definition.msgid[0]]
+        self.msg_status |= MSG_TYPES_STATUS[message_definition.msgid[0]]
+        self.stats.increase_single_message_count(msg_cat, 1)
+        self.stats.increase_single_module_message_count(stats_module, msg_cat, 1)
+        try:
+            self.stats.by_msg[message_definition.symbol] += 1
+        except KeyError:
+            self.stats.by_msg[message_definition.symbol] = 1
+        # Interpolate arguments into message string
+        msg = message_definition.msg
+        if args is not None:
+            msg %= args
         self.reporter.handle_message(
             Message(
                 message_definition.msgid,
                 message_definition.symbol,
-                MessageLocationTuple(
-                    abspath or "",
-                    path,
-                    module or "",
-                    obj,
-                    line or 1,
-                    col_offset or 0,
-                    end_lineno,
-                    end_col_offset,
-                ),
+                location,
                 msg,
                 confidence,
             )
@@ -1511,28 +1526,8 @@ class PyLinter(
                     lineno,
                 )
                 continue
-            # Same as the end of ``_add_one_message``, repeated here on purpose.
-            # In a shared helper it costs ``add_message`` one more call for each
-            # message, enough to slow down a checker that adds many by 1.5%.
-            msg_cat = MSG_TYPES[message_definition.msgid[0]]
-            self.msg_status |= MSG_TYPES_STATUS[message_definition.msgid[0]]
-            self.stats.increase_single_message_count(msg_cat, 1)
-            self.stats.increase_single_module_message_count(stats_module, msg_cat, 1)
-            try:
-                self.stats.by_msg[message_definition.symbol] += 1
-            except KeyError:
-                self.stats.by_msg[message_definition.symbol] = 1
-            msg = message_definition.msg
-            if args is not None:
-                msg %= args
-            self.reporter.handle_message(
-                Message(
-                    message_definition.msgid,
-                    message_definition.symbol,
-                    location,
-                    msg,
-                    confidence,
-                )
+            self._emit_message(
+                message_definition, args, confidence, location, stats_module
             )
 
     def add_ignored_message(
