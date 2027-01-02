@@ -184,3 +184,36 @@ def class_name_length(obj):
 
 def repr_of_new_instance(obj):
     return type(obj)().__repr__() # [unnecessary-dunder-call]
+
+
+# Calls passing more arguments than the replacement can express are necessary,
+# e.g. decimal.Decimal.__str__(eng=True) or x.__add__(y, context).
+class Money:
+    def __add__(self, other, context=None):
+        return self
+
+    def __neg__(self, context=None):
+        return self
+
+    def __str__(self, eng=False):
+        return "money"
+
+
+money = Money()
+money.__add__(money, "ctx")
+money.__neg__(context="ctx")
+money.__str__(eng=True)
+money.__str__("extra")
+some_num.__setitem__("key", "value", "extra")
+some_num.__ipow__(2, 3)
+
+# Arguments the replacement can express are still flagged: round(), pow(),
+# copy.deepcopy() and subscript assignment take the extra argument(s).
+some_num.__round__(2)  # [unnecessary-dunder-call]
+some_num.__pow__(2, 3)  # [unnecessary-dunder-call]
+some_num.__deepcopy__({})  # [unnecessary-dunder-call]
+some_num.__setitem__("key", "value")  # [unnecessary-dunder-call]
+
+# Instantiating and invoking accept any arguments, keywords included.
+my_list_bad.__init__({1, 2, 3}, extra=True)  # [unnecessary-dunder-call]
+my_object.__call__(1, extra=True)  # [unnecessary-dunder-call]

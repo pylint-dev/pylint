@@ -13,3 +13,9 @@ unnecessary-dunder-call:143:20:143:32:<lambda>:Unnecessarily calls dunder method
 unnecessary-dunder-call:144:20:144:35:<lambda>:Unnecessarily calls dunder method __rmul__. Use * operator.:HIGH
 unnecessary-dunder-call:183:11:183:43:class_name_length:Unnecessarily calls dunder method __len__. Use len built-in function.:HIGH
 unnecessary-dunder-call:186:11:186:33:repr_of_new_instance:Unnecessarily calls dunder method __repr__. Use repr built-in function.:HIGH
+unnecessary-dunder-call:212:0:212:21::Unnecessarily calls dunder method __round__. Use round built-in function.:HIGH
+unnecessary-dunder-call:213:0:213:22::Unnecessarily calls dunder method __pow__. Use ** operator or pow built-in function.:HIGH
+unnecessary-dunder-call:214:0:214:25::Unnecessarily calls dunder method __deepcopy__. Use copy.deepcopy function.:HIGH
+unnecessary-dunder-call:215:0:215:36::Unnecessarily calls dunder method __setitem__. Set item via subscript.:HIGH
+unnecessary-dunder-call:218:0:218:43::Unnecessarily calls dunder method __init__. Instantiate class directly.:HIGH
+unnecessary-dunder-call:219:0:219:33::Unnecessarily calls dunder method __call__. Invoke instance directly.:HIGH
