@@ -5,3 +5,6 @@ assignment-from-no-return:35:0:35:14::Assigning result of a function call, but '
 assignment-from-no-return:36:0:36:17::Assigning result of a function call, but 'reverse' returns None, did you mean to use 'reversed(...)' instead?:INFERENCE
 assignment-from-no-return:38:0:38:26::Assigning result of a function call, but 'update' returns None:INFERENCE
 assignment-from-no-return:40:0:40:43::Assigning result of a function call, but 'symmetric_difference_update' returns None:INFERENCE
+assignment-from-no-return:76:3:76:23::Assigning result of a function call, but 'func_no_return' returns None:INFERENCE
+assignment-from-none:79:3:79:25::Assigning result of a function call, where the function returns None:UNDEFINED
+assignment-from-none:82:3:82:34::Assigning result of a function call, where the function returns None:UNDEFINED

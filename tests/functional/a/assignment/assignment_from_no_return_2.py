@@ -65,3 +65,30 @@ class Abstract:
         """should not issue E1111"""
         var = self.abstract_method()
         print(var)
+
+
+def func_return_value():
+    """function returning a value"""
+    return 42
+
+
+# Using the result of a call in a boolean context (gh #10476)
+if not func_no_return():  # [assignment-from-no-return]
+    pass
+
+if not func_return_none():  # [assignment-from-none]
+    pass
+
+if not func_implicit_return_none():  # [assignment-from-none]
+    pass
+
+if not func_return_value():
+    pass
+
+if not lst:
+    pass
+
+if not my_dict:
+    pass
+
+B = -func_return_value()
