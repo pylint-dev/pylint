@@ -1,0 +1,4 @@
+Fix a false positive for ``unexpected-keyword-arg`` when a key from an unpacked dict
+variable was unconditionally removed before the call via ``dict.pop()`` or ``del``.
+
+Closes #9421

@@ -126,8 +126,7 @@ def opaque_options() -> dict[str, Any]:
 def via_opaque_dict() -> Point:
     options = opaque_options()
     options.pop("ignored")
-    # False positive unrelated to #8785: astroid does not model ``pop()``.
-    return Point(**options)  # [unexpected-keyword-arg]
+    return Point(**options)
 
 
 # Paired violation: a direct call to ``needs_two`` missing ``b`` is still

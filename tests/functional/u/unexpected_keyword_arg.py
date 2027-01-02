@@ -316,3 +316,56 @@ def decorated_by_uninferable_or_non_param(junk=None):
 
 
 decorated_by_uninferable_or_non_param(internal_arg=2)  # [unexpected-keyword-arg]
+
+
+# Regression tests for pylint-dev/pylint#9421
+# Keys unconditionally removed via pop() or del before **unpacking must not
+# trigger unexpected-keyword-arg.
+def _target_kwonly(*, right):
+    del right
+
+
+def dict_pop_before_unpack():
+    data = {"wrong": 1}
+    data.update({"right": 2})
+    data.pop("wrong")
+    _target_kwonly(**data)
+
+
+def dict_pop_with_default_before_unpack():
+    data = {"wrong": 1, "right": 2}
+    data.pop("wrong", None)
+    _target_kwonly(**data)
+
+
+def dict_del_before_unpack():
+    data = {"wrong": 1, "right": 2}
+    del data["wrong"]
+    _target_kwonly(**data)
+
+
+def dict_pop_then_reassigned():
+    data = {"wrong": 1, "right": 2}
+    data.pop("wrong")
+    data["wrong"] = 3
+    _target_kwonly(**data)  # [unexpected-keyword-arg]
+
+
+def dict_pop_then_update_readded():
+    data = {"wrong": 1, "right": 2}
+    data.pop("wrong")
+    data.update({"wrong": 3})
+    _target_kwonly(**data)  # [unexpected-keyword-arg]
+
+
+def dict_pop_conditional(cond):
+    data = {"wrong": 1, "right": 2}
+    if cond:
+        data.pop("wrong")
+    _target_kwonly(**data)  # [unexpected-keyword-arg]
+
+
+def dict_pop_after_call():
+    data = {"wrong": 1, "right": 2}
+    _target_kwonly(**data)  # [unexpected-keyword-arg]
+    data.pop("wrong")
