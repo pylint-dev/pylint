@@ -1,0 +1,4 @@
+Fix a false negative in ``multiple-statements`` for a statement on the same line as
+its ``case``.
+
+Closes #12332

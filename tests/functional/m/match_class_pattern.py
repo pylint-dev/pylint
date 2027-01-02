@@ -1,5 +1,5 @@
 # pylint: disable=missing-docstring,unused-variable,too-few-public-methods
-# pylint: disable=match-class-positional-attributes
+# pylint: disable=match-class-positional-attributes,multiple-statements
 
 from typing import NamedTuple
 
