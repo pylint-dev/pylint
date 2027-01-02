@@ -211,20 +211,14 @@ def _is_trailing_comma(tokens: list[tokenize.TokenInfo], index: int) -> bool:
     if not more_tokens_on_line:
         return False
 
-    def get_curline_index_start() -> int:
-        """Get the index denoting the start of the current line."""
-        for subindex, token in enumerate(reversed(tokens[:index])):
-            # See Lib/tokenize.py and Lib/token.py in cpython for more info
-            if token.type == tokenize.NEWLINE:
-                return index - subindex
-        return 0
-
-    curline_start = get_curline_index_start()
-    expected_tokens = {"return", "yield"}
-    return any(
-        "=" in prevtoken.string or prevtoken.string in expected_tokens
-        for prevtoken in tokens[curline_start:index]
-    )
+    # A comma ending a statement creates a tuple unless it ends a del target list.
+    for previous_index in range(index - 1, -1, -1):
+        previous = tokens[previous_index]
+        if previous.exact_type in (tokenize.NEWLINE, tokenize.SEMI):
+            break
+        if previous.type == tokenize.NAME and previous.string == "del":
+            return False
+    return True
 
 
 def _is_inside_context_manager(node: nodes.Call) -> bool:

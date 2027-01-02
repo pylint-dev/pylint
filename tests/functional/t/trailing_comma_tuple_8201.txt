@@ -1,0 +1,4 @@
+trailing-comma-tuple:3:0:None:None::Disallow trailing comma tuple:HIGH
+trailing-comma-tuple:5:0:None:None::Disallow trailing comma tuple:HIGH
+multiple-statements:11:11:11:25::More than one statement on a single line:HIGH
+trailing-comma-tuple:11:0:None:None::Disallow trailing comma tuple:HIGH

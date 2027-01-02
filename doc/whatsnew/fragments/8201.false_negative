@@ -1,0 +1,3 @@
+Fix a false negative for ``trailing-comma-tuple`` on standalone expressions such as ``print("demo"),``.
+
+Closes #8201
