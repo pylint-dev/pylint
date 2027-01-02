@@ -139,7 +139,7 @@ For each python module, Pylint will first display a few '*' characters followed
 by the name of the module. Then, a number of messages with the following format:
 ::
 
-  MESSAGE_TYPE: LINE_NUM:[OBJECT:] MESSAGE
+  {path}:{line}:{column}: {msg_id}: {msg} ({symbol})
 
 You can get another output format, useful since it's recognized by
 most editors or other development tools using the ``--output-format=parseable``
@@ -154,24 +154,14 @@ The message type can be:
   * [E]rror for important programming issues (i.e. most probably bug)
   * [F]atal for errors which prevented further processing
 
-Sometimes the line of code which caused the error is displayed with
-a caret pointing to the error. This may be generalized in future
-versions of Pylint.
+Example::
 
-Example (extracted from a run of Pylint on itself...):
-
-::
-
-  ************* Module pylint.checkers.format
-  W: 50: Too long line (86/80)
-  W:108: Operator not followed by a space
-       print >>sys.stderr, 'Unable to match %r', line
-              ^
-  W:141: Too long line (81/80)
-  W: 74:searchall: Unreachable code
-  W:171:FormatChecker.process_tokens: Redefining built-in (type)
-  W:150:FormatChecker.process_tokens: Too many local variables (20/15)
-  W:150:FormatChecker.process_tokens: Too many branches (13/12)
+  ************* Module report
+  report.py:1:0: C0114: Missing module docstring (missing-module-docstring)
+  report.py:5:0: C0116: Missing function or method docstring (missing-function-docstring)
+  report.py:7:9: W1514: Using open without explicitly specifying an encoding (unspecified-encoding)
+  report.py:5:33: W0613: Unused argument 'skip_blank' (unused-argument)
+  report.py:1:0: W0611: Unused import os (unused-import)
 
 
 Reports section
