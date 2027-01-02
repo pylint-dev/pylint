@@ -42,10 +42,13 @@ class FileState:
             collections.defaultdict(set)
         )
         self._suppression_mapping: dict[tuple[str, int], int] = {}
-        self._module = node
         if node:
+            self._module = node
             self._effective_max_line_number = node.tolineno
         else:
+            # The base state has no file, so an empty module stands in for it.
+            self._module = nodes.Module("")
+            self._module.postinit(body=[])
             self._effective_max_line_number = None
         self._msgs_store = msg_store
         self._is_base_filestate = is_base_filestate
@@ -199,7 +202,6 @@ class FileState:
         """Set status (enabled/disable) for a given message at a given line."""
         assert line > 0
         if scope != "line":
-            assert self._module is not None
             # Expand the status to cover all relevant block lines
             self._set_state_on_block_lines(
                 self._msgs_store, self._module, msg, {line: status}
