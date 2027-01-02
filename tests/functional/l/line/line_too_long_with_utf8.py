@@ -1,3 +1,4 @@
+# pylint: disable=unnecessary-encoding-declaration
 # coding: utf-8
 """Test data file files with non-ASCII content."""
 

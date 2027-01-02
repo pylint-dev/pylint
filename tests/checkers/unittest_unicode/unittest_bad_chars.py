@@ -22,6 +22,26 @@ import pylint.testutils
 from . import CODEC_AND_MSG, FakeNode
 
 
+def _unnecessary_encoding_declaration_msgs(
+    codec: str,
+) -> list[pylint.testutils.MessageTest]:
+    """The generated files contain a codec declaration, which is redundant for utf-8."""
+    if codec != "utf-8":
+        return []
+    return [
+        pylint.testutils.MessageTest(
+            msg_id="unnecessary-encoding-declaration",
+            line=1,
+            end_line=1,
+            # node=module,
+            args=None,
+            confidence=pylint.interfaces.HIGH,
+            col_offset=None,
+            end_col_offset=None,
+        )
+    ]
+
+
 @pytest.fixture()
 def bad_char_file_generator(tmp_path: Path) -> Callable[[str, bool, str], Path]:
     """Generates a test file for bad chars.
@@ -144,6 +164,7 @@ class TestBadCharsChecker(pylint.testutils.CheckerTestCase):
             module = cast(nodes.Module, FakeNode(file.read_bytes()))
 
         expected = [
+            *_unnecessary_encoding_declaration_msgs(codec),
             *start_msg,
             pylint.testutils.MessageTest(
                 msg_id="invalid-character-backspace",
@@ -228,6 +249,7 @@ class TestBadCharsChecker(pylint.testutils.CheckerTestCase):
         module = FakeNode(content.encode(codec))
 
         expected = [
+            *_unnecessary_encoding_declaration_msgs(codec),
             *start_msg,
             pylint.testutils.MessageTest(
                 msg_id=msg_id,
