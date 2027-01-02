@@ -116,3 +116,22 @@ if sys.version_info[:MAJOR_AND_MINOR] >= (3, 8):
 # A slice without an upper bound is the whole version.
 if sys.version_info[:] >= (3, 8):  # [useless-version-check]
     WHOLE_VERSION_AS_A_SLICE = 1
+
+# A slice keeps exactly as many parts as its bound: (3, 10) < (3, 10, 0), so these
+# depend on the minor version and are not padded with zeros like py-version.
+if sys.version_info[:2] < (3, 10, 0):
+    SLICE_SHORTER_THAN_THE_TUPLE = 1
+
+if sys.version_info[:2] >= (3, 10, 0):
+    SLICE_SHORTER_THAN_THE_TUPLE_REVERSED = 1
+
+if sys.version_info[:1] >= (3, 0):
+    MAJOR_SLICE_SHORTER_THAN_THE_TUPLE = 1
+
+# The micro version the py-version omits is 0 in a three parts slice.
+if sys.version_info[:3] > (3, 9, 2):  # [useless-version-check]
+    MICRO_VERSION_IN_A_SLICE = 1
+
+# Only the integer parts are compared, the release level is not known.
+if sys.version_info[:4] >= (3, 8):  # [useless-version-check]
+    SLICE_WITH_THE_RELEASE_LEVEL = 1
