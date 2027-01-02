@@ -1,0 +1,4 @@
+Fix a false positive for ``access-member-before-definition`` when the function has already
+called ``hasattr(self, "x")`` or ``getattr(self, "x", None)`` before it uses ``self.x``.
+
+Refs #2315

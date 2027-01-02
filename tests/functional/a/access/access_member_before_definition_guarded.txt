@@ -1,0 +1,6 @@
+access-member-before-definition:104:18:104:32:NotGuarded.other_attribute:Access to member 'attribute' before its definition line 105:UNDEFINED
+access-member-before-definition:109:18:109:28:NotGuarded.other_object:Access to member 'owned' before its definition line 110:UNDEFINED
+access-member-before-definition:114:18:114:30:NotGuarded.other_test:Access to member 'flagged' before its definition line 115:UNDEFINED
+access-member-before-definition:119:14:119:27:NotGuarded.without_default:Access to member 'required' before its definition line 120:UNDEFINED
+access-member-before-definition:123:14:123:23:NotGuarded.test_after_access:Access to member 'late' before its definition line 126:UNDEFINED
+access-member-before-definition:132:14:132:28:NotGuarded.access_in_other_method:Access to member 'elsewhere' before its definition line 133:UNDEFINED
