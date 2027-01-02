@@ -1,0 +1,4 @@
+Fix a false positive for ``cell-var-from-loop`` when a function defined in a loop
+is only called later in the same iteration, and never stored, passed on or returned.
+
+Closes #5263

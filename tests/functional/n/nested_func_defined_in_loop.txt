@@ -1,1 +1,15 @@
-cell-var-from-loop:7:18:7:19:example.nested:Cell variable i defined in loop:UNDEFINED
+cell-var-from-loop:68:18:68:19:passed_as_argument.nested:Cell variable i defined in loop:UNDEFINED
+cell-var-from-loop:78:18:78:19:returned_after_the_loop.nested:Cell variable i defined in loop:UNDEFINED
+cell-var-from-loop:86:18:86:19:never_referenced.nested:Cell variable i defined in loop:UNDEFINED
+cell-var-from-loop:94:18:94:19:decorated.nested:Cell variable i defined in loop:UNDEFINED
+cell-var-from-loop:102:18:102:19:partial_application.nested:Cell variable i defined in loop:UNDEFINED
+cell-var-from-loop:112:18:112:19:generator_function.nested:Cell variable i defined in loop:UNDEFINED
+cell-var-from-loop:122:20:122:21:returns_generator_expression.nested:Cell variable i defined in loop:UNDEFINED
+cell-var-from-loop:132:18:132:19:coroutine_function.nested:Cell variable i defined in loop:UNDEFINED
+cell-var-from-loop:143:22:143:23:deeper_nested_function.outer.inner:Cell variable i defined in loop:UNDEFINED
+cell-var-from-loop:155:19:155:20:called_before_the_definition.nested:Cell variable i defined in loop:UNDEFINED
+cell-var-from-loop:163:23:163:24:called_after_the_loop.nested:Cell variable i defined in loop:UNDEFINED
+cell-var-from-loop:173:19:173:20:called_in_a_generator_expression.nested:Cell variable i defined in loop:UNDEFINED
+cell-var-from-loop:182:19:182:20:loop_variable_assigned_after_the_definition.nested:Cell variable i defined in loop:UNDEFINED
+cell-var-from-loop:192:19:192:20:global_function.global_nested:Cell variable i defined in loop:UNDEFINED
+cell-var-from-loop:199:15:199:26:module_nested:Cell variable MODULE_ITEM defined in loop:UNDEFINED
