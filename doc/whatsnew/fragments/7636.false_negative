@@ -1,0 +1,4 @@
+Fix a false negative for ``redundant-typehint-argument`` when parentheses group
+the right side of a union, as in ``int | (str | int)``.
+
+Refs #7636
