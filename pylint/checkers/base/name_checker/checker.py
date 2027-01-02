@@ -552,6 +552,12 @@ class NameChecker(_BasicChecker):
                         inferred_assign_type, (nodes.FunctionDef, nodes.Lambda)
                     )
                     and not utils.is_reassigned_before_or_after_current(node, node.name)
+                    # Assignments via global bind the module name from a function.
+                    and not any(
+                        isinstance(binding, nodes.AssignName)
+                        and isinstance(binding.frame(), nodes.FunctionDef)
+                        for binding in frame.locals.get(node.name, ())
+                    )
                     and not utils.get_node_first_ancestor_of_type(
                         node, (nodes.For, nodes.While)
                     )
