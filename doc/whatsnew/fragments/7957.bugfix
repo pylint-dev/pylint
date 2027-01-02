@@ -1,0 +1,3 @@
+``preferred-modules`` now matches a configured module and its submodules only, so ``re:regex`` no longer flags ``import requests``, and ``os.path:pathlib`` now flags ``from os.path import join``. When several configured modules match, the longest one is used: with ``json:ujson,json.decoder:orjson``, ``import json.decoder`` suggests ``orjson``.
+
+Closes #7957
