@@ -111,10 +111,10 @@ MSGS: dict[str, MessageDefinitionTuple] = {
         {"scope": WarningScope.NODE},
     ),
     "C0325": (
-        "Unnecessary parens after %r keyword",
+        "Unnecessary parens %s",
         "superfluous-parens",
-        "Used when a single item in parentheses follows an if, for, or "
-        "other keyword.",
+        "Used when unnecessary parentheses surround a single call argument "
+        "or follow a keyword such as if or for.",
     ),
     "C0327": (
         "Mixed line endings LF and CRLF",
@@ -394,7 +394,9 @@ class FormatChecker(BaseTokenChecker, BaseRawFileChecker):
                         if not single_literal:
                             return
                     self.add_message(
-                        "superfluous-parens", line=line_num, args=keyword_token
+                        "superfluous-parens",
+                        line=line_num,
+                        args=f"after {keyword_token!r} keyword",
                     )
                 return
             elif depth == 1:
@@ -535,6 +537,22 @@ class FormatChecker(BaseTokenChecker, BaseRawFileChecker):
                     args=(line_ending, expected),
                     line=line_num,
                 )
+
+    @only_required_for_messages("superfluous-parens")
+    def visit_call(self, node: nodes.Call) -> None:
+        """Check for redundant grouping around a single call argument."""
+        if node.lineno != node.end_lineno or len(node.args) != 1 or node.keywords:
+            return
+        arg = node.args[0]
+        if isinstance(arg, nodes.Yield):
+            return
+        # AST offsets are UTF-8 bytes. Tuple and generator delimiters are part
+        # of the argument span, so only the call itself needs a closing paren.
+        line = self._lines.get(node.lineno, "").encode()
+        if line[arg.end_col_offset : node.end_col_offset].count(b")") > 1:
+            self.add_message(
+                "superfluous-parens", line=node.lineno, args="around call argument"
+            )
 
     @only_required_for_messages("multiple-statements")
     def visit_default(self, node: nodes.NodeNG) -> None:

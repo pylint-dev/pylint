@@ -1,0 +1,4 @@
+Report ``superfluous-parens`` for unnecessary parentheses around the only
+argument of a single-line call, such as ``print(((1)))``.
+
+Closes #5334

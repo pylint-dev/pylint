@@ -85,7 +85,7 @@ def pprint_bad():
     "{a.ids[3][400]}".format(a=Test()) # [invalid-format-index]
     "{a.ids[3]['string']}".format(a=Test()) # [invalid-format-index]
     "{[0][1]}".format(["a"]) # [invalid-format-index]
-    "{[0][0]}".format(((1, ))) # [invalid-format-index]
+    "{[0][0]}".format(((1, ))) # [invalid-format-index, superfluous-parens]
     # +1: [missing-format-argument-key, unused-format-string-argument]
     "{b[0]}".format(a=23)
     "{a[0]}".format(a=object) # [invalid-format-index]

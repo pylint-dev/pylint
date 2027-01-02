@@ -19,6 +19,7 @@ invalid-format-index:85:4:85:38:pprint_bad:Using invalid lookup key 400 in forma
 invalid-format-index:86:4:86:43:pprint_bad:"Using invalid lookup key ""'string'"" in format specifier 'a.ids[3][""\'string\'""]'":UNDEFINED
 invalid-format-index:87:4:87:28:pprint_bad:Using invalid lookup key 1 in format specifier '0[0][1]':UNDEFINED
 invalid-format-index:88:4:88:30:pprint_bad:Using invalid lookup key 0 in format specifier '0[0][0]':UNDEFINED
+superfluous-parens:88:0:None:None::Unnecessary parens around call argument:UNDEFINED
 missing-format-argument-key:90:4:90:25:pprint_bad:Missing keyword argument 'b' for format string:UNDEFINED
 unused-format-string-argument:90:4:90:25:pprint_bad:Unused format argument 'a':UNDEFINED
 invalid-format-index:91:4:91:29:pprint_bad:Using invalid lookup key 0 in format specifier 'a[0]':UNDEFINED

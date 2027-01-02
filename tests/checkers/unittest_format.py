@@ -43,40 +43,48 @@ class TestSuperfluousParentheses(CheckerTestCase):
 
     def testCheckKeywordParensHandlesUnnecessaryParens(self) -> None:
         cases = [
-            (MessageTest("superfluous-parens", line=1, args="if"), "if (foo):", 0),
             (
-                MessageTest("superfluous-parens", line=1, args="if"),
+                MessageTest("superfluous-parens", line=1, args="after 'if' keyword"),
+                "if (foo):",
+                0,
+            ),
+            (
+                MessageTest("superfluous-parens", line=1, args="after 'if' keyword"),
                 "if ((foo, bar)):",
                 0,
             ),
             (
-                MessageTest("superfluous-parens", line=1, args="if"),
+                MessageTest("superfluous-parens", line=1, args="after 'if' keyword"),
                 "if (foo(bar)):",
                 0,
             ),
-            (MessageTest("superfluous-parens", line=1, args="not"), "not (foo)", 0),
             (
-                MessageTest("superfluous-parens", line=1, args="not"),
+                MessageTest("superfluous-parens", line=1, args="after 'not' keyword"),
+                "not (foo)",
+                0,
+            ),
+            (
+                MessageTest("superfluous-parens", line=1, args="after 'not' keyword"),
                 "if not (foo):",
                 1,
             ),
             (
-                MessageTest("superfluous-parens", line=1, args="if"),
+                MessageTest("superfluous-parens", line=1, args="after 'if' keyword"),
                 "if (not (foo)):",
                 0,
             ),
             (
-                MessageTest("superfluous-parens", line=1, args="not"),
+                MessageTest("superfluous-parens", line=1, args="after 'not' keyword"),
                 "if (not (foo)):",
                 2,
             ),
             (
-                MessageTest("superfluous-parens", line=1, args="for"),
+                MessageTest("superfluous-parens", line=1, args="after 'for' keyword"),
                 "for (x) in (1, 2, 3):",
                 0,
             ),
             (
-                MessageTest("superfluous-parens", line=1, args="if"),
+                MessageTest("superfluous-parens", line=1, args="after 'if' keyword"),
                 "if (1) in (1, 2, 3):",
                 0,
             ),
@@ -101,11 +109,11 @@ class TestSuperfluousParentheses(CheckerTestCase):
         """Test positive superfluous parens cases with the walrus operator."""
         cases = [
             (
-                MessageTest("superfluous-parens", line=1, args="if"),
+                MessageTest("superfluous-parens", line=1, args="after 'if' keyword"),
                 "if ((x := y)):\n",
             ),
             (
-                MessageTest("superfluous-parens", line=1, args="not"),
+                MessageTest("superfluous-parens", line=1, args="after 'not' keyword"),
                 "if not ((x := y)):\n",
             ),
         ]
