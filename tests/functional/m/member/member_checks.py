@@ -282,3 +282,60 @@ def check_mangled_slots():
     # Slots are member descriptors on the class: false positive, also for
     # slots that are not private.
     print(SlotHolder._SlotHolder__slot_value)  # [no-member]
+
+
+from dataclasses import dataclass, field
+from unknown import UnknownBase  # pylint: disable=import-error
+
+
+class AnnotatedMember:
+    member: int
+
+
+class UnknownMember(UnknownBase):
+    pass
+
+
+class EnumMember(Enum):
+    ONE = 1
+
+    def __init__(self, value):
+        self.member = value
+
+
+class NoMember:
+    pass
+
+
+def field_wrapper():
+    return field()  # pylint: disable=invalid-field-call
+
+
+@dataclass
+class WrappedFields:
+    """Each attribute is inferred both as a ``Field`` and as its annotation."""
+
+    annotated: AnnotatedMember = field_wrapper()
+    unknown: UnknownMember = field_wrapper()
+    without: NoMember = field_wrapper()
+
+    def use(self):
+        print(self.annotated.member)
+        print(self.annotated.missing)  # [no-member, no-member]
+        print(self.unknown.member)
+        print(self.without.member)  # [no-member, no-member]
+
+
+def check_several_owners(flag):
+    """The access is correct if a single owner may have the attribute."""
+    print((AnnotatedMember() if flag else NoMember()).member)
+    print((NoMember() if flag else AnnotatedMember()).member)
+    print((NoMember if flag else AnnotatedMember).member)
+    print((NoMember() if flag else AnnotatedMember()).missing)  # [no-member, no-member]
+    print((NoMember() if flag else UnknownMember()).member)
+    print((NoMember() if flag else EnumMember.ONE).member)
+    print((NoMember() if flag else EnumMember.ONE).missing)  # [no-member, no-member]
+    print((NoMember() if flag else Mixin()).member)
+    # None is ignored, but it does not have the attribute.
+    print((NoMember() if flag else None).member)  # [no-member]
+    print((None if flag else NoMember()).member)  # [no-member]
