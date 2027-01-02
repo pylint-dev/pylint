@@ -70,6 +70,26 @@ class TestDeprecationOptions:
         assert run.linter.config.ignore_patterns == (re.compile("^\\.#"),)
         assert run.linter.config.ignore_patterns == run.linter.config.black_list_re
 
+    @staticmethod
+    @pytest.mark.parametrize("option", ["no-docstring-rgx", "skip-docstrings-rgx"])
+    def test_docstring_rgx_names(option: str) -> None:
+        """Check that both names of the docstring option set the same value."""
+        run = Run([EMPTY_MODULE, f"--{option}=^test"], exit=False)
+        assert run.linter.config.skip_docstrings_rgx == re.compile("^test")
+        assert run.linter.config.no_docstring_rgx == re.compile("^test")
+
+    @staticmethod
+    @pytest.mark.parametrize("command", ["--generate-rcfile", "--generate-toml-config"])
+    def test_deprecated_name_not_generated(
+        command: str, capsys: pytest.CaptureFixture[str]
+    ) -> None:
+        """Check that a deprecated name is not written to a generated config file."""
+        with pytest.raises(SystemExit):
+            Run([command])
+        output = capsys.readouterr().out
+        assert "skip-docstrings-rgx" in output
+        assert "no-docstring-rgx" not in output
+
 
 class TestArguments:
     @staticmethod

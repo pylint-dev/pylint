@@ -2,4 +2,4 @@
 load-plugins=pylint.extensions.docparams
 
 [Parameter_documentation]
-no-docstring-rgx=^(?!__init__$)_
+skip-docstrings-rgx=^(?!__init__$)_

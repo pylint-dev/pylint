@@ -40,6 +40,7 @@ GLOBAL_OPTION_INT = Literal["max-line-length", "docstring-min-length"]
 GLOBAL_OPTION_LIST = Literal["ignored-modules"]
 GLOBAL_OPTION_PATTERN = Literal[
     "no-docstring-rgx",
+    "skip-docstrings-rgx",
     "dummy-variables-rgx",
     "ignored-argument-names",
     "mixin-class-rgx",

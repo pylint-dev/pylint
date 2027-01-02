@@ -79,15 +79,28 @@ class DocStringChecker(_BasicChecker):
     }
     options = (
         (
-            "no-docstring-rgx",
+            "skip-docstrings-rgx",
             {
                 "default": NO_REQUIRED_DOC_RGX,
                 "type": "regexp",
                 "metavar": "<regexp>",
                 "help": "Regular expression matching function or class names "
-                "that do not require a docstring. For matching functions, the "
-                "docparams extension also skips all its checks, even when a docstring "
-                "is present.",
+                "whose docstrings are not checked, whether they are present or not. "
+                "For matching functions, the docparams extension also skips all its "
+                "checks.",
+                "kwargs": {"old_names": ["no_docstring_rgx"]},
+            },
+        ),
+        (
+            "no-docstring-rgx",
+            {
+                "default": NO_REQUIRED_DOC_RGX,
+                "type": "regexp",
+                "metavar": "<regexp>",
+                "help": "Former name of skip-docstrings-rgx, which it also sets.",
+                "hide": True,
+                "deprecated": True,
+                "kwargs": {"old_names": ["skip_docstrings_rgx"]},
             },
         ),
         (
@@ -113,12 +126,12 @@ class DocStringChecker(_BasicChecker):
 
     @utils.only_required_for_messages("missing-class-docstring", "empty-docstring")
     def visit_classdef(self, node: nodes.ClassDef) -> None:
-        if self.linter.config.no_docstring_rgx.match(node.name) is None:
+        if self.linter.config.skip_docstrings_rgx.match(node.name) is None:
             self._check_docstring("class", node)
 
     @utils.only_required_for_messages("missing-function-docstring", "empty-docstring")
     def visit_functiondef(self, node: nodes.FunctionDef) -> None:
-        if self.linter.config.no_docstring_rgx.match(node.name) is None:
+        if self.linter.config.skip_docstrings_rgx.match(node.name) is None:
             ftype = "method" if node.is_method() else "function"
             if (
                 is_property_setter(node)

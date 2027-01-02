@@ -125,6 +125,8 @@ def _create_checker_section(
                 "**This option is only available on the command line.**\n\n\n"
             )
             continue
+        if option.optdict.get("deprecated"):
+            continue
 
         # Get current value of option
         try:
