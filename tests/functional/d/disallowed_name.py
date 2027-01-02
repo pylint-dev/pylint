@@ -12,3 +12,13 @@ aaa = 42  # [invalid-name]
 
 def test(foo, /):  # [disallowed-name]
     foo += 1
+
+
+def lambda_parameters():
+    return (
+        lambda foo: foo,  # [disallowed-name]
+        lambda foo, /: foo,  # [disallowed-name]
+        lambda *foo: foo,  # [disallowed-name]
+        lambda *, foo: foo,  # [disallowed-name]
+        lambda **foo: foo,  # [disallowed-name]
+    )

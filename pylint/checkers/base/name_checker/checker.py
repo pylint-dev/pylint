@@ -445,6 +445,12 @@ class NameChecker(_BasicChecker):
 
     visit_asyncfunctiondef = visit_functiondef
 
+    @utils.only_required_for_messages("disallowed-name")
+    def visit_lambda(self, node: nodes.Lambda) -> None:
+        # Lambdas have no FunctionDef, so check their parameters here.
+        for arg in node.args.arguments:
+            self._check_name("argument", arg.name, arg, disallowed_check_only=True)
+
     @utils.only_required_for_messages(
         "disallowed-name",
         "invalid-name",
