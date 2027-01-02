@@ -1,0 +1,6 @@
+no-member:27:6:27:23::Class 'Foo' has no '__class_value' member:INFERENCE
+no-member:28:6:28:28::Instance of 'Foo' has no '__instance_value' member:INFERENCE
+no-member:29:6:29:20::Instance of 'Foo' has no '__method' member:INFERENCE
+no-member:30:6:30:25::Class 'Child' has no '__class_value' member:INFERENCE
+no-member:35:11:35:28:in_function:Class 'Foo' has no '__class_value' member:INFERENCE
+no-member:40:15:40:32:Other.use:Class 'Foo' has no '__class_value' member:INFERENCE
