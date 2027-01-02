@@ -84,12 +84,14 @@ class PackageEntity(DiagramEntity):
     """A diagram object representing a package."""
 
     default_shape = "package"
+    node: nodes.Module
 
 
 class ClassEntity(DiagramEntity):
     """A diagram object representing a class."""
 
     default_shape = "class"
+    node: nodes.ClassDef
 
     def __init__(self, title: str, node: nodes.ClassDef) -> None:
         super().__init__(title=title, node=node)

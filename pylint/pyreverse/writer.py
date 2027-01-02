@@ -2,10 +2,6 @@
 # For details: https://github.com/pylint-dev/pylint/blob/main/LICENSE
 # Copyright (c) https://github.com/pylint-dev/pylint/blob/main/CONTRIBUTORS.txt
 
-# Errors to fix: remove a line once the file is clean for it
-# pyright: reportArgumentType=false
-# pyright: reportAttributeAccessIssue=false
-
 """Utilities for creating diagrams."""
 
 from __future__ import annotations
@@ -21,7 +17,6 @@ from astroid import modutils, nodes
 from pylint.pyreverse.diagrams import (
     ClassDiagram,
     ClassEntity,
-    DiagramEntity,
     PackageDiagram,
     PackageEntity,
 )
@@ -197,7 +192,7 @@ class DiagramWriter:
             color=self.get_shape_color(obj) if self.config.colorized else "black",
         )
 
-    def get_shape_color(self, obj: DiagramEntity) -> str:
+    def get_shape_color(self, obj: ClassEntity | PackageEntity) -> str:
         """Get shape color."""
         qualified_name = obj.node.qname()
         if modutils.is_stdlib_module(qualified_name.split(".", maxsplit=1)[0]):
