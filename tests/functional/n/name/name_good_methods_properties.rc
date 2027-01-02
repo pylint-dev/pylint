@@ -1,0 +1,12 @@
+[MESSAGES CONTROL]
+disable=all
+enable=invalid-name,disallowed-name
+
+[BASIC]
+method-rgx=^[a-z_]{3,}$
+attr-rgx=^[a-z_]{3,}$
+function-rgx=^[a-z_]{3,}$
+variable-rgx=^[a-z_]{3,}$
+good-method-names=go,do
+good-property-names=id,pk
+bad-names=do

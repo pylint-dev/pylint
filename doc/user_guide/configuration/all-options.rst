@@ -709,6 +709,15 @@ Standard Checkers
 **Default:**  ``None``
 
 
+.. _good-method-names-option:
+
+--good-method-names
+"""""""""""""""""""
+*Comma-separated names to accept only for methods.*
+
+**Default:**  ``()``
+
+
 .. _good-names-option:
 
 --good-names
@@ -725,6 +734,15 @@ Standard Checkers
 *Good variable names regexes, separated by a comma. If names match any regex, they will always be accepted*
 
 **Default:** ``""``
+
+
+.. _good-property-names-option:
+
+--good-property-names
+"""""""""""""""""""""
+*Comma-separated names to accept only for properties.*
+
+**Default:**  ``()``
 
 
 .. _include-naming-hint-option:
@@ -923,9 +941,13 @@ Standard Checkers
 
    # function-rgx =
 
+   good-method-names = []
+
    good-names = ["i", "j", "k", "ex", "Run", "_"]
 
    good-names-rgxs = []
+
+   good-property-names = []
 
    include-naming-hint = false
 
