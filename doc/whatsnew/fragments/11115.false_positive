@@ -1,0 +1,6 @@
+Fix false positives for ``used-before-assignment`` and ``undefined-variable`` when the bound
+or the default of a type parameter uses a class defined later, the class itself, or a name
+from the class around it, like ``Item`` in ``class Container[T: Item]``. They are only
+evaluated when they are needed.
+
+Closes #11115

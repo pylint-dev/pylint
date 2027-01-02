@@ -186,6 +186,11 @@ def _has_outer_binding(
     return _is_bound_before_class(class_node, lookup_scope, bindings)
 
 
+def _without_type_parameters(definitions: list[nodes.NodeNG]) -> list[nodes.NodeNG]:
+    """Remove the PEP 695 type parameters from the definitions of a name."""
+    return [d for d in definitions if not isinstance(d.parent, TYPE_PARAMETERS)]
+
+
 def _detect_global_scope(
     node: nodes.Name,
     frame: nodes.LocalsDictNodeNG,
@@ -652,6 +657,9 @@ MSGS: dict[str, MessageDefinitionTuple] = {
 }
 
 
+TYPE_PARAMETERS = (nodes.TypeVar, nodes.ParamSpec, nodes.TypeVarTuple)
+
+
 class NamesConsumer:
     """A simple class to handle consumed, to consume and scope type info of node locals."""
 
@@ -674,7 +682,16 @@ class NamesConsumer:
         self.node = node
         self.scope_type = scope_type
 
-        self.to_consume = copy.copy(node.locals)
+        if scope_type == "type parameters":
+            self.to_consume = copy.copy(node.locals)
+        else:
+            # astroid also registers the type parameters in the locals of a scope
+            # around their own, they are consumed from their ``TypeParamScope``.
+            self.to_consume = {
+                name: definitions
+                for name, stmts in node.locals.items()
+                if (definitions := _without_type_parameters(stmts))
+            }
         self.consumed = {}
         self.consumed_uncertain = defaultdict(list)
         self.consumed_via_else_continue: dict[str, nodes.NodeNG] = {}
@@ -1736,6 +1753,7 @@ class VariablesChecker(BaseChecker):
     def visit_classdef(self, node: nodes.ClassDef) -> None:
         """Visit class: update consumption analysis variable."""
         self._check_metaclass(node)
+        self._enter_type_param_scope(node)
         self._to_consume.append(NamesConsumer(node, "class"))
 
     def leave_classdef(self, node: nodes.ClassDef) -> None:
@@ -1750,6 +1768,32 @@ class VariablesChecker(BaseChecker):
                             consumer.mark_as_consumed(name, consumer.to_consume[name])
                             break
         self._to_consume.pop()
+        self._leave_type_param_scope(node)
+
+    def visit_typealias(self, node: nodes.TypeAlias) -> None:
+        """Visit type alias: update consumption analysis variable."""
+        self._enter_type_param_scope(node)
+
+    def leave_typealias(self, node: nodes.TypeAlias) -> None:
+        """Leave type alias: update consumption analysis variable."""
+        self._leave_type_param_scope(node)
+
+    def _enter_type_param_scope(
+        self, node: nodes.ClassDef | nodes.FunctionDef | nodes.TypeAlias
+    ) -> None:
+        """Add the scope of the type parameters, that wraps their owner."""
+        if node.type_param_scope is not None:
+            self._to_consume.append(
+                NamesConsumer(node.type_param_scope, "type parameters")
+            )
+
+    def _leave_type_param_scope(
+        self, node: nodes.ClassDef | nodes.FunctionDef | nodes.TypeAlias
+    ) -> Consumption:
+        """Remove the scope of the type parameters, return the unused ones."""
+        if node.type_param_scope is None:
+            return {}
+        return self._to_consume.pop().to_consume
 
     def visit_lambda(self, node: nodes.Lambda) -> None:
         """Visit lambda: update consumption analysis variable."""
@@ -1789,6 +1833,7 @@ class VariablesChecker(BaseChecker):
 
     def visit_functiondef(self, node: nodes.FunctionDef) -> None:
         """Visit function: update consumption analysis variable and check locals."""
+        self._enter_type_param_scope(node)
         self._to_consume.append(NamesConsumer(node, "function"))
         if not (
             self.linter.is_message_enabled("redefined-outer-name")
@@ -1797,8 +1842,13 @@ class VariablesChecker(BaseChecker):
             return
         globs = node.root().globals
         for name, stmt in node.items():
-            if name in globs and not isinstance(stmt, nodes.Global):
-                definition = globs[name][0]
+            outer_definitions = (
+                []
+                if isinstance(stmt.parent, TYPE_PARAMETERS)
+                else _without_type_parameters(globs.get(name, []))
+            )
+            if outer_definitions and not isinstance(stmt, nodes.Global):
+                definition = outer_definitions[0]
                 if (
                     isinstance(definition, nodes.ImportFrom)
                     and definition.modname == FUTURE
@@ -1809,14 +1859,15 @@ class VariablesChecker(BaseChecker):
                 # Do not take in account redefined names for the purpose
                 # of type checking.:
                 if any(
-                    in_type_checking_block(definition) for definition in globs[name]
+                    in_type_checking_block(definition)
+                    for definition in outer_definitions
                 ):
                     continue
 
                 # Suppress emitting the message if the outer name is in the
                 # scope of an exception assignment.
                 # For example: the `e` in `except ValueError as e`
-                match globs[name][0]:
+                match definition:
                     case nodes.AssignName(parent=nodes.ExceptHandler()):
                         continue
 
@@ -1856,6 +1907,7 @@ class VariablesChecker(BaseChecker):
                 self._store_type_annotation_node(argument_annotation)
 
         not_consumed = self._to_consume.pop().to_consume
+        not_consumed = {**self._leave_type_param_scope(node), **not_consumed}
         if not (
             self.linter.is_message_enabled("unused-variable")
             or self.linter.is_message_enabled("possibly-unused-variable")
@@ -2035,6 +2087,16 @@ class VariablesChecker(BaseChecker):
             if self._should_node_be_skipped(node, current_consumer, i == start_index):
                 continue
 
+            if current_consumer.scope_type == "type parameters":
+                if node.name not in current_consumer.node.locals:
+                    continue
+                # Type parameters exist as soon as their scope does.
+                if node.name in current_consumer.to_consume:
+                    current_consumer.mark_as_consumed(
+                        node.name, current_consumer.to_consume[node.name]
+                    )
+                return
+
             action, nodes_to_consume = self._check_consumer(
                 node, stmt, frame, current_consumer, base_scope_type
             )
@@ -2076,7 +2138,13 @@ class VariablesChecker(BaseChecker):
         """Tests a consumer and node for various conditions in which the node shouldn't
         be checked for the undefined-variable and used-before-assignment checks.
         """
+        if consumer.scope_type == "type parameters":
+            return self._is_evaluated_before_type_params(node, consumer.node.parent)
+
         if consumer.scope_type == "class":
+            if self._is_in_type_param(node, consumer.node):
+                return True
+
             # The list of base classes in the class definition is not part
             # of the class body.
             # If the current scope is a class scope but it's not the inner
@@ -2086,11 +2154,6 @@ class VariablesChecker(BaseChecker):
             if utils.is_ancestor_name(consumer.node, node) or (
                 not is_start_index and self._ignore_class_scope(node)
             ):
-                if any(
-                    node.name == param.name.name for param in consumer.node.type_params
-                ):
-                    return False
-
                 return True
 
             match node.parent:
@@ -2101,12 +2164,9 @@ class VariablesChecker(BaseChecker):
         elif consumer.scope_type == "function" and self._defined_in_function_definition(
             node, consumer.node
         ):
-            if any(node.name == param.name.name for param in consumer.node.type_params):
-                return False
-
-            # If the name node is used as a function default argument's value or as
-            # a decorator, then start from the parent frame of the function instead
-            # of the function frame - and thus open an inner class scope
+            # If the name node is used as a function default argument's value, as a
+            # decorator or in a type parameter, then start from the parent frame of the
+            # function instead of the function frame - and thus open an inner class scope
             return True
 
         elif consumer.scope_type == "lambda" and utils.is_default_argument(
@@ -2217,13 +2277,15 @@ class VariablesChecker(BaseChecker):
             is_recursive_klass,
         )
 
-        if use_outer_definition:
+        # Type aliases, bounds and defaults of type parameters are evaluated lazily
+        if use_outer_definition and not utils.is_node_in_pep695_type_context(node):
             return (VariableVisitConsumerAction.CONTINUE, None)
 
         if (
             maybe_before_assign
             and not utils.is_defined_before(node)
             and not astroid.are_exclusive(stmt, defstmt, ("NameError",))
+            and not utils.is_node_in_pep695_type_context(node)
         ):
             # Used and defined in the same place, e.g `x += 1` and `del x`
             defined_by_stmt = defstmt is stmt and isinstance(
@@ -2257,8 +2319,7 @@ class VariablesChecker(BaseChecker):
                 # E0601 may *not* occurs in lambda scope.
 
                 # Skip postponed evaluation of annotations
-                # and unevaluated annotations inside a function body
-                # as well as TypeAlias nodes.
+                # and unevaluated annotations inside a function body.
                 if not (
                     self._postponed_evaluation_enabled  # noqa: RUF021
                     and (
@@ -2272,7 +2333,6 @@ class VariablesChecker(BaseChecker):
                     )
                     or isinstance(stmt, nodes.AnnAssign)  # noqa: RUF021
                     and utils.get_node_first_ancestor_of_type(stmt, nodes.FunctionDef)
-                    or isinstance(stmt, nodes.TypeAlias)
                 ):
                     # The definition found comes after the use, but an earlier
                     # one that may not have executed could still bind the name.
@@ -2330,9 +2390,7 @@ class VariablesChecker(BaseChecker):
                 )
             return (VariableVisitConsumerAction.RETURN, found_nodes)
 
-        elif (
-            isinstance(defstmt, nodes.ClassDef) and defnode not in defframe.type_params
-        ):
+        elif isinstance(defstmt, nodes.ClassDef):
             return self._is_first_level_self_reference(node, defstmt, found_nodes)
 
         elif isinstance(defnode, nodes.NamedExpr):
@@ -2549,8 +2607,37 @@ class VariablesChecker(BaseChecker):
                     frame.returns
                     and (node is frame.returns or frame.returns.parent_of(node))
                 )
+                or VariablesChecker._is_in_type_param(node, frame)
             )
         return in_annotation_or_default_or_decorator
+
+    @staticmethod
+    def _is_in_type_param(
+        node: nodes.Name, owner: nodes.ClassDef | nodes.FunctionDef
+    ) -> bool:
+        """Is the name used in the bound or the default of a type parameter of
+        owner?
+        """
+        return (
+            owner.type_param_scope is not None
+            and node.scope() is owner.type_param_scope
+        )
+
+    @staticmethod
+    def _is_evaluated_before_type_params(
+        node: nodes.Name, owner: nodes.ClassDef | nodes.FunctionDef | nodes.TypeAlias
+    ) -> bool:
+        """Is the name in a decorator or an argument default of owner?
+
+        They are evaluated outside the scope of the type parameters.
+        """
+        if isinstance(owner, nodes.TypeAlias):
+            return False
+        if owner.decorators is not None and owner.decorators.parent_of(node):
+            return True
+        return isinstance(owner, nodes.FunctionDef) and utils.is_default_argument(
+            node, owner
+        )
 
     @staticmethod
     def _in_lambda_or_comprehension_body(
@@ -2699,12 +2786,9 @@ class VariablesChecker(BaseChecker):
                     isinstance(defframe, nodes.FunctionDef)
                     and frame is defframe
                     and defframe.parent_of(node)
-                    and (
-                        defnode in defframe.type_params
-                        # Single statement function, with the statement on the
-                        # same line as the function definition
-                        or stmt is not defstmt
-                    )
+                    # Single statement function, with the statement on the
+                    # same line as the function definition
+                    and stmt is not defstmt
                 ):
                     maybe_before_assign = False
                 elif (
@@ -2743,13 +2827,6 @@ class VariablesChecker(BaseChecker):
                     # Assigned in the condition of a comprehension and used in
                     # its element, which is evaluated afterwards:
                     # [y for x in data if (y := f(x))]
-                    maybe_before_assign = False
-                elif (
-                    isinstance(defframe, nodes.ClassDef)
-                    and defnode in defframe.type_params
-                ):
-                    # Generic on parent class:
-                    # class Child[_T](Parent[_T])
                     maybe_before_assign = False
 
         return maybe_before_assign, annotation_return, use_outer_definition
@@ -2963,7 +3040,9 @@ class VariablesChecker(BaseChecker):
         in_annotation_or_default_or_decorator = self._defined_in_function_definition(
             node, frame
         )
-        in_ancestor_list = utils.is_ancestor_name(frame, node)
+        in_ancestor_list = utils.is_ancestor_name(frame, node) or (
+            isinstance(frame, nodes.ClassDef) and self._is_in_type_param(node, frame)
+        )
         if in_annotation_or_default_or_decorator or in_ancestor_list:
             frame_locals = frame.parent.scope().locals
         else:

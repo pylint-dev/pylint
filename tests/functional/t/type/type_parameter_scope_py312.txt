@@ -1,0 +1,10 @@
+unused-import:4:0:4:9::Unused import os:UNDEFINED
+undefined-variable:35:24:35:30:BoundInOwnBody:Undefined variable 'Member':UNDEFINED
+undefined-variable:67:20:67:21:default:Undefined variable 'T':UNDEFINED
+unused-variable:67:12:67:13:default:Unused variable 'T':UNDEFINED
+undefined-variable:71:47:71:48:keyword_default:Undefined variable 'T':UNDEFINED
+undefined-variable:75:1:75:2::Undefined variable 'T':UNDEFINED
+undefined-variable:80:1:80:2::Undefined variable 'T':UNDEFINED
+undefined-variable:93:6:93:7::Undefined variable 'B':UNDEFINED
+unused-variable:96:11:96:12:unused:Unused variable 'T':UNDEFINED
+redefined-builtin:100:17:100:19:hide_builtin:Redefining built-in 'id':UNDEFINED
