@@ -1,0 +1,5 @@
+Fix a false positive for ``unnecessary-ellipsis`` when an ellipsis is the only
+statement in an ``else`` block (of ``if``, ``for``, ``while`` or ``try``) whose
+parent statement has more than one statement in its body.
+
+Refs #12223
