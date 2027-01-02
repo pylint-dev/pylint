@@ -348,3 +348,34 @@ def flag_is_an_attribute(holder, split_lines, max_chars):
         if len(line) > max_chars:
             holder.found = True
     return holder.found
+
+
+async def is_ready(item):
+    """Return whether the item is ready."""
+    return item > 1
+
+
+async def no_suggestion_if_test_awaits(items):
+    """Do not emit when the condition awaits; any() would receive an async generator."""
+    for item in items:
+        if await is_ready(item):
+            return True
+    return False
+
+
+async def no_suggestion_if_nested_condition_awaits(items):
+    """Do not emit when part of the condition awaits."""
+    for item in items:
+        if await is_ready(item) and item:
+            return True
+    return False
+
+
+async def no_suggestion_if_flag_test_awaits(items):
+    """Do not emit for the flag form when the condition awaits."""
+    found = False
+    for item in items:
+        if await is_ready(item):
+            found = True
+            break
+    return found
