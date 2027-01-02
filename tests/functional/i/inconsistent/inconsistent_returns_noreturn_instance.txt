@@ -1,0 +1,5 @@
+unreachable:46:4:46:24:after_the_call:Unreachable code:INFERENCE
+unreachable:51:4:51:24:after_the_inherited_call:Unreachable code:INFERENCE
+not-callable:57:4:57:18:after_calls_that_return:not_callable is not callable:UNDEFINED
+possibly-used-before-assignment:75:10:75:13:print_possibly_undefined_command:Possibly using variable 'cmd' before assignment:CONTROL_FLOW
+inconsistent-return-statements:84:0:84:18:returns_or_not:Either all return statements in a function should return an expression, or none of them should.:UNDEFINED
