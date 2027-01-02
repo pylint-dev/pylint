@@ -1,4 +1,5 @@
 undefined-variable:12:19:12:26::Undefined variable 'unknown':UNDEFINED
+unused-argument:16:14:16:17:in_method:Unused argument 'var':HIGH
 undefined-variable:18:10:18:21:in_method:Undefined variable 'nomoreknown':UNDEFINED
 undefined-variable:21:19:21:31::Undefined variable '__revision__':UNDEFINED
 undefined-variable:23:8:23:20::Undefined variable '__revision__':UNDEFINED

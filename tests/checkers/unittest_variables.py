@@ -239,3 +239,55 @@ class TestUnusedArgumentInStubFile(CheckerTestCase):
         assert {
             (message.msg_id, message.args) for message in self.linter.release_messages()
         } == {("unused-argument", "path"), ("unused-argument", "value")}
+
+
+class TestArgumentsReplacedBeforeUse(CheckerTestCase):
+    """Arguments whose value is replaced before being read are unused."""
+
+    CHECKER_CLASS = variables.VariablesChecker
+
+    @staticmethod
+    def _function(source: str) -> nodes.FunctionDef:
+        return next(astroid.parse(source).nodes_of_class(nodes.FunctionDef))
+
+    def test_replaced_before_read_is_reported(self) -> None:
+        node = astroid.parse("def function(value):\n    value = 1\n    return value\n")
+        self.walk(node)
+        assert {
+            (message.msg_id, message.args) for message in self.linter.release_messages()
+        } == {("unused-argument", "value")}
+
+    def test_read_before_replacement_is_not_reported(self) -> None:
+        node = astroid.parse(
+            "def function(value):\n"
+            "    print(value)\n"
+            "    value = 1\n"
+            "    return value\n"
+        )
+        self.walk(node)
+        assert not self.linter.release_messages()
+
+    def test_bare_annotation_does_not_replace_the_value(self) -> None:
+        function = self._function(
+            "def function(value):\n    value: int\n    value = 1\n    return value\n"
+        )
+        assert not variables.VariablesChecker._is_argument_overwritten_before_use(
+            function, "value"
+        )
+
+    def test_argument_that_is_never_mentioned(self) -> None:
+        function = self._function("def function(value):\n    return 1\n")
+        assert not variables.VariablesChecker._is_argument_overwritten_before_use(
+            function, "value"
+        )
+
+    def test_conditional_replacement_is_not_considered(self) -> None:
+        function = self._function(
+            "def function(flag, value):\n"
+            "    if flag:\n"
+            "        value = 1\n"
+            "    return value\n"
+        )
+        assert not variables.VariablesChecker._is_argument_overwritten_before_use(
+            function, "value"
+        )

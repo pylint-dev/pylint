@@ -1,0 +1,6 @@
+unused-argument:7:28:7:31:overwritten_before_read:Unused argument 'who':HIGH
+unused-argument:12:31:12:34:comments_before_assignment:Unused argument 'who':HIGH
+unused-argument:19:17:19:20:with_default:Unused argument 'who':HIGH
+unused-argument:24:20:24:23:with_annotation:Unused argument 'who':HIGH
+unused-argument:29:21:29:24:tuple_assignment:Unused argument 'arg':HIGH
+unused-argument:87:21:87:26:Klass.method:Unused argument 'value':INFERENCE

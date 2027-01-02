@@ -13,7 +13,7 @@ if DEFINED != 1:
         DEFINED += 1
 
 
-def in_method(var):
+def in_method(var):  # [unused-argument]
     """method doc"""
     var = nomoreknown  # [undefined-variable]
     assert var
