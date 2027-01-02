@@ -1,0 +1,3 @@
+Fix a false positive for ``consider-using-f-string`` when the formatting arguments are implicit, such as a tuple variable for ``%`` or a dictionary unpacked with ``**`` into ``str.format``.
+
+Closes #8296

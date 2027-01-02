@@ -136,3 +136,28 @@ def invalid_format_string_good():
     print("{a[0] + a[1]}".format(a=[0, 1]))
     print("{".format(a=1))
     print("{".format(1))
+
+
+def implicit_arguments_good():
+    DATE = (2020, 1, 2, 3, 4, 5)
+    print("%4d-%02d-%02d %02d:%02d:%02d" % DATE)
+    rows = [{"alpha": 1, "power": 2, "nobs": 3}]
+    print(
+        [
+            "Alpha: {alpha:.0%}, Power: {power:.0%}, Nobs={nobs:.1f}".format(**row)
+            for row in rows
+        ]
+    )
+
+    def format_row(data):
+        return "{alpha} {beta}".format(**data)
+
+
+def implicit_arguments_bad():
+    def date_tuple():
+        return (2020, 1, 2, 3, 4, 5)
+
+    print("%04d" % date_tuple())  # [consider-using-f-string]
+
+    def format_row(data):
+        return "{alpha}".format(**data)  # [consider-using-f-string]
