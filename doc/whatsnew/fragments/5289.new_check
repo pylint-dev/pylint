@@ -1,0 +1,4 @@
+Add ``redundant-str-on-path`` to the optional ``code_style`` extension.
+It suggests passing a ``pathlib`` path directly to ``open()``.
+
+Closes #5289

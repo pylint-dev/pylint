@@ -1,0 +1,3 @@
+redundant-str-on-path:16:14:16:23:read_files:Pass the path directly to open() without converting it to str:INFERENCE
+redundant-str-on-path:18:22:18:47:read_files:Pass the path directly to open() without converting it to str:INFERENCE
+redundant-str-on-path:21:14:21:25:read_files:Pass the path directly to open() without converting it to str:INFERENCE
