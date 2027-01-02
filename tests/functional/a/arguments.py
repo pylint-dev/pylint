@@ -354,3 +354,16 @@ class MyClass(metaclass=Meta): # pylint: disable=too-few-public-methods
 MyClass(1, 2, 3, 4) # [too-many-function-args]
 MyClass(1, 2) # [no-value-for-parameter]
 MyClass(1, 2, 3)
+
+
+# The keywords of the call replace the ones stored by 'functools.partial'
+def keyword_only_func(first, *, second=2):
+    return first + second
+
+
+partial(some_func, 1, third=2)(2, third=3)
+partial(partial(some_func, 1, third=2), third=3)(2, third=4)
+partial(some_func, 1, third=2)(2, **{"third": 3})
+partial(keyword_only_func, second=3)(1, second=4)
+partial(some_func, 1, third=2)(third=3)  # [no-value-for-parameter]
+partial(some_func, 1, second=2)(2, 3)  # [redundant-keyword-arg]
