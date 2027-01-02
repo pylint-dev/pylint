@@ -1956,10 +1956,8 @@ class VariablesChecker(BaseChecker):
         if (
             current_consumer.scope_type == "class"
             and self._defined_in_function_definition(node, frame)
-            and all(
-                (getattr(n, "fromlineno", None) or n.lineno) > node.lineno
-                for n in found_nodes
-            )
+            # 'lineno' is the first decorator's line, the name is bound at the 'def'
+            and all(n.fromlineno > node.lineno for n in found_nodes)
             and (node.name in node.root().locals or node.root().lookup(node.name)[1])
         ):
             return (VariableVisitConsumerAction.CONTINUE, None)
