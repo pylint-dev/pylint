@@ -2,10 +2,6 @@
 # For details: https://github.com/pylint-dev/pylint/blob/main/LICENSE
 # Copyright (c) https://github.com/pylint-dev/pylint/blob/main/CONTRIBUTORS.txt
 
-# Errors to fix: remove a line once the file is clean for it
-# pyright: reportArgumentType=false
-# pyright: reportOptionalContextManager=false
-
 """Unicode and some other ASCII characters can be used to create programs that run
 much different compared to what a human reader would expect from them.
 
@@ -19,13 +15,12 @@ from __future__ import annotations
 
 import codecs
 import contextlib
-import io
 import re
 from collections import OrderedDict
 from collections.abc import Iterable
 from functools import lru_cache
 from tokenize import detect_encoding
-from typing import NamedTuple, TypeVar
+from typing import IO, NamedTuple, TypeVar
 
 from astroid import nodes
 
@@ -421,7 +416,7 @@ class UnicodeChecker(checkers.BaseRawFileChecker):
             )
 
     @staticmethod
-    def _determine_codec(stream: io.BytesIO) -> tuple[str, int]:
+    def _determine_codec(stream: IO[bytes]) -> tuple[str, int]:
         """Determine the codec from the given stream.
 
         first tries https://www.python.org/dev/peps/pep-0263/
@@ -525,7 +520,10 @@ class UnicodeChecker(checkers.BaseRawFileChecker):
 
     def process_module(self, node: nodes.Module) -> None:
         """Perform the actual check by checking module stream."""
-        with node.stream() as stream:
+        stream = node.stream()
+        if stream is None:
+            return
+        with stream:
             codec, codec_line = self._determine_codec(stream)
             self._check_codec(codec, codec_line)
 

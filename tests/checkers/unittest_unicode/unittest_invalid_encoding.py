@@ -146,3 +146,10 @@ class TestInvalidEncoding(pylint.testutils.CheckerTestCase):
     ) -> None:
         with self.assertAddsMessages(*msg):
             self.checker._check_codec(codec, 1)
+
+    def test_process_module_without_stream(self) -> None:
+        """Modules without a source stream should be skipped without error."""
+        module = nodes.Module("empty")
+        assert module.stream() is None
+        with self.assertNoMessages():
+            self.checker.process_module(module)
