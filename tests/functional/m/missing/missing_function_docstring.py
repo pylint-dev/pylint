@@ -2,6 +2,8 @@
 # pylint: disable=unused-argument, missing-class-docstring, too-few-public-methods, unused-variable
 import typing
 
+from missing_module import Unknown  # pylint: disable=import-error
+
 
 def func(tion):  # [missing-function-docstring]
     pass
@@ -25,46 +27,25 @@ T = typing.TypeVar("T")
 U = typing.TypeVar("U")
 
 
-class Bases(typing.Generic[T]):
+class Parent(typing.Generic[T]):
     def method(self):
         """Documented"""
 
 
-class TwoParamBase(typing.Generic[T, U]):
-    def method(self):
+class TwoParamParent(typing.Generic[T, U]):
+    def other_method(self):
         """Documented"""
-
-
-class Plain:
-    pass
-
-
-class ClassTypedDict(typing.TypedDict):
-    a: int
 
 
 FunctionalTypedDict = typing.TypedDict("FunctionalTypedDict", {"a": int})
 
 
-class Child(Bases[FunctionalTypedDict]):
-    def __init__(self):  # [missing-function-docstring]
-        pass
-
+class TypedDictChild(Parent[FunctionalTypedDict]):
     def method(self):
         pass
 
 
-class ClassTypedDictChild(Bases[ClassTypedDict]):
-    def method(self):
-        pass
-
-
-class PlainChild(Bases):
-    def method(self):
-        pass
-
-
-class OtherChild(Bases[Plain()]):
+class Child(Parent[Unknown]):
     def method(self):
         pass
 
@@ -72,13 +53,33 @@ class OtherChild(Bases[Plain()]):
         pass
 
 
-class MultiBaseChild(Plain, Bases[Plain()]):
+class GrandChild(Child):
     def method(self):
         pass
 
 
-class NestedSubscriptChild(TwoParamBase[T, int][Plain()]):
+class UndocumentedChild(Parent[Unknown]):
+    pass
+
+
+class IndirectChild(UndocumentedChild):
     def method(self):
+        pass
+
+
+class NestedSubscriptChild(TwoParamParent[T, int][Unknown]):
+    def other_method(self):
+        pass
+
+
+class MultipleParentsChild(Parent[Unknown], TwoParamParent[Unknown, int]):
+    def method(self):
+        pass
+
+    def other_method(self):
+        pass
+
+    def new_method(self):  # [missing-function-docstring]
         pass
 
 
@@ -91,6 +92,6 @@ class Subscriptable:
 SUBSCRIPTABLE = Subscriptable()
 
 
-class NonClassSubscriptChild(SUBSCRIPTABLE[Plain()]):
+class NonClassSubscriptChild(SUBSCRIPTABLE[Unknown]):
     def method(self):  # [missing-function-docstring]
         pass

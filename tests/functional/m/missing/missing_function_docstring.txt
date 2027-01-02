@@ -1,5 +1,5 @@
-missing-function-docstring:6:0:6:8:func:Missing function or method docstring:HIGH
-missing-function-docstring:19:4:19:16:MyClass.__init__:Missing function or method docstring:INFERENCE
-missing-function-docstring:50:4:50:16:Child.__init__:Missing function or method docstring:INFERENCE_FAILURE
-missing-function-docstring:71:4:71:18:OtherChild.new_method:Missing function or method docstring:INFERENCE_FAILURE
-missing-function-docstring:95:4:95:14:NonClassSubscriptChild.method:Missing function or method docstring:INFERENCE_FAILURE
+missing-function-docstring:8:0:8:8:func:Missing function or method docstring:HIGH
+missing-function-docstring:21:4:21:16:MyClass.__init__:Missing function or method docstring:INFERENCE
+missing-function-docstring:52:4:52:18:Child.new_method:Missing function or method docstring:INFERENCE_FAILURE
+missing-function-docstring:82:4:82:18:MultipleParentsChild.new_method:Missing function or method docstring:INFERENCE_FAILURE
+missing-function-docstring:96:4:96:14:NonClassSubscriptChild.method:Missing function or method docstring:INFERENCE_FAILURE
