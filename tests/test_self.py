@@ -203,6 +203,23 @@ class TestRunTC:
             ["--exit-zero", join(HERE, "regrtest_data", "syntax_error.py")], code=0
         )
 
+    @pytest.mark.parametrize(
+        ("options", "status"),
+        [
+            (["--disable=not-a-message"], 4),
+            (["--enable=not-a-message"], 4),
+            (["--disable=not-a-message", "--exit-zero"], 0),
+            (["--disable=unknown-option-value,not-a-message"], 0),
+        ],
+    )
+    def test_unknown_option_value_exit_status(
+        self, tmp_path: Path, options: list[str], status: int
+    ) -> None:
+        """A perfect score must not hide an unknown message in the configuration."""
+        module = tmp_path / "example.py"
+        module.write_text('"""Example."""\npass\n', encoding="utf-8")
+        self._runtest([*options, str(module)], code=status)
+
     def test_nonexistent_config_file(self) -> None:
         self._runtest(["--rcfile=/tmp/this_file_does_not_exist"], code=32)
 
@@ -227,7 +244,7 @@ class TestRunTC:
                 "--enable=foo",
             ],
             out=out,
-            code=0,
+            code=4,
         )
         assert (
             "W0012: Unknown option value for '--enable', expected a valid pylint message and got 'foo'"
