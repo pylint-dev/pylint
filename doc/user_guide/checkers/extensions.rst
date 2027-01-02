@@ -36,6 +36,14 @@ You can activate any or all of these extensions by adding a ``load-plugins`` lin
 
     load-plugins=pylint.extensions.docparams,pylint.extensions.docstyle
 
+To save all available extensions in a configuration file, pass
+``--enable-all-extensions`` on the command line **before** generating the file::
+
+    pylint --enable-all-extensions --generate-toml-config
+
+The generated ``load-plugins`` list records the extensions available at generation
+time. Regenerate it to include extensions added later.
+
 .. _pylint.extensions.broad_try_clause:
 
 Broad Try Clause checker

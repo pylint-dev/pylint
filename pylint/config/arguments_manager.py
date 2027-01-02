@@ -270,6 +270,9 @@ class _ArgumentsManager:
                 except KeyError:
                     continue
 
+                if optdict.get("hide_from_config_file"):
+                    continue
+
                 options.append(
                     (
                         optname,

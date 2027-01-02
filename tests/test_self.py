@@ -1820,6 +1820,17 @@ class TestCallbackOptions:
         assert "pylint.extensions.mccabe" in runner.linter._dynamic_plugins
 
     @staticmethod
+    def test_generated_rcfile_omits_command_line_options() -> None:
+        """The INI generator should only suggest options usable in a config file."""
+        generated = TestCallbackOptions._generate_config(
+            "--generate-rcfile", "--enable-all-extensions"
+        )
+        assert "enable-all-extensions=" not in generated
+        assert "verbose=" not in generated
+        assert "load-plugins=pylint.extensions." in generated
+        assert "pylint.extensions.mccabe" in generated
+
+    @staticmethod
     def test_generated_toml_config_includes_all_extensions() -> None:
         """--enable-all-extensions loads the extensions, so the config lists them."""
         generated = TestCallbackOptions._generate_config(
