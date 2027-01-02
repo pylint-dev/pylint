@@ -1,0 +1,4 @@
+Fix a false positive for ``cell-var-from-loop`` when the captured name is bound
+only once in a loop over a single-item list, tuple or set literal.
+
+Closes #1934

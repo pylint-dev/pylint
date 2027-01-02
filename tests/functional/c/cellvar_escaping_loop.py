@@ -233,3 +233,83 @@ class Test(Enum):
     @staticmethod
     def new_test(minimum=TEST[0], maximum=TEST[1]):
         return minimum, maximum
+
+
+# The module-level loop in #1934 cannot replace the captured set.
+for _ in [0]:
+    seen = set()
+
+    def collect():
+        for value in [0]:
+            seen.add(value)
+
+    collect()
+
+
+def single_item_targets():
+    callbacks = []
+    for first in (1,):
+        callbacks.append(lambda: first)
+    for second in {2}:  # pylint: disable=use-sequence-for-iteration
+        callbacks.append(lambda: second)
+    return callbacks
+
+
+def repeated_bindings(values):
+    callbacks = []
+    for item in [*values]:
+        callbacks.append(lambda: item)  # [cell-var-from-loop]
+    for number in [1, 2]:
+        for doubled in [number * 2]:
+            callbacks.append(lambda: doubled)  # [cell-var-from-loop]
+    for index in [1, 2]:
+        callbacks.append(lambda: index)  # [cell-var-from-loop]
+    for _ in [0]:
+        current = 1
+        callbacks.append(lambda: current)  # [cell-var-from-loop]
+        current = 2
+    return callbacks
+
+
+def separate_frames(values):
+    for _ in values:
+        def make_callbacks():
+            callbacks = []
+            for local in [0]:
+                callbacks.append(lambda: local)
+            return callbacks
+
+        yield make_callbacks()
+
+
+def nested_while(values):
+    callbacks = []
+    for _ in [0]:
+        while values:
+            current = values.pop()
+            callbacks.append(lambda: current)  # [cell-var-from-loop]
+    return callbacks
+
+
+def comprehension_binding(values):
+    callbacks = []
+    for _ in [0]:
+        callbacks = [
+            lambda: current  # [cell-var-from-loop]
+            for value in values
+            if (current := value)
+        ]
+    return callbacks
+
+
+def nonlocal_binding():
+    callbacks = []
+    for item in [0]:
+        def advance():
+            nonlocal item
+            item += 1
+
+        for _ in range(3):
+            callbacks.append(lambda: item)  # [cell-var-from-loop]
+            advance()
+    return callbacks
