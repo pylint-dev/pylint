@@ -302,7 +302,7 @@ Classes checker Messages
 :non-iterator-returned (E0301): *__iter__ returns non-iterator*
   Used when an __iter__ method returns something which is not an iterable (i.e.
   has no `__next__` method)
-:unexpected-special-method-signature (E0302): *The special method %r expects %s param(s), %d %s given*
+:unexpected-special-method-signature (E0302): *The special method %r expects %s, %d %s given*
   Emitted when a special method was defined with an invalid number of
   parameters. If it has too few or too many, it might not work at all.
 :invalid-length-returned (E0303): *__len__ does not return non-negative integer*

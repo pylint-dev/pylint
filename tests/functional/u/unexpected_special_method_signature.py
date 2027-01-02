@@ -108,6 +108,21 @@ class Valid:
     def __init_subclass__(cls, blabla):
         pass
 
+    def __pow__(self, other):
+        pass
+
+class PowWithVarargs:
+    def __pow__(self, *args):
+        pass
+
+class PowWithDefaults:
+    def __pow__(self, other=2, mod=None, extra=0):
+        pass
+
+class PowWithoutExponent:
+    def __pow__(self): # [unexpected-special-method-signature]
+        pass
+
 
 class FirstGoodContextManager:
     def __enter__(self):
