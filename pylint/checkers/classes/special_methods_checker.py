@@ -76,7 +76,7 @@ class SpecialMethodsChecker(BaseChecker):
             },
         ),
         "E0302": (
-            "The special method %r expects %s param(s), %d %s given",
+            "The special method %r expects %s, %d %s given",
             "unexpected-special-method-signature",
             "Emitted when a special method was defined with an "
             "invalid number of parameters. If it has too few or "
@@ -225,9 +225,7 @@ class SpecialMethodsChecker(BaseChecker):
             emit = mandatory > most or (
                 current_params < fewest and not node.args.vararg
             )
-            # mypy thinks that expected_params has type tuple[int, int] | int | None
-            # But at this point it must be 'tuple[int, int]' because of the type check
-            expected_params = f"between {fewest} or {most}"  # type: ignore[assignment]
+            expected = f"between {fewest} or {most} params"
         else:
             # If the number of mandatory parameters doesn't
             # suffice, the expected parameters for this
@@ -240,12 +238,13 @@ class SpecialMethodsChecker(BaseChecker):
                 emit = True
             elif rest > 0:
                 emit = not ((optional - rest) >= 0 or node.args.vararg)
+            expected = f"{expected_params} param{'' if expected_params == 1 else 's'}"
 
         if emit:
             verb = "was" if current_params <= 1 else "were"
             self.add_message(
                 "unexpected-special-method-signature",
-                args=(node.name, expected_params, current_params, verb),
+                args=(node.name, expected, current_params, verb),
                 node=node,
             )
 
