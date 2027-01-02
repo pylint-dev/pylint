@@ -1,0 +1,4 @@
+undefined-variable:33:5:33:9:Child:Undefined variable 'prop':UNDEFINED
+invalid-overridden-method:34:4:34:12:Child.prop:Method 'prop' was expected to be 'property', found it instead as 'method':UNDEFINED
+undefined-variable:39:5:39:11:SelfDecorated:Undefined variable 'method':UNDEFINED
+undefined-variable:43:9:43:19:SelfDecorated:Undefined variable 'arg_method':UNDEFINED

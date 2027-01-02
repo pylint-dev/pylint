@@ -2217,7 +2217,12 @@ class VariablesChecker(BaseChecker):
             is_recursive_klass,
         )
 
-        if use_outer_definition:
+        if use_outer_definition or (
+            isinstance(stmt, nodes.FunctionDef)
+            and defnode is stmt
+            and stmt.decorators
+            and stmt.decorators.parent_of(node)
+        ):
             return (VariableVisitConsumerAction.CONTINUE, None)
 
         if (
