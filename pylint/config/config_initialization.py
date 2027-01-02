@@ -19,6 +19,7 @@ from pylint.config.exceptions import (
     _UnrecognizedOptionError,
 )
 from pylint.config.find_default_config_files import find_default_py_version
+from pylint.config.per_file_ignores import _anchor
 from pylint.utils import utils
 
 if TYPE_CHECKING:
@@ -40,7 +41,7 @@ def _py_version_from_requires_python(
     return None
 
 
-def _config_initialization(  # pylint: disable=too-many-statements
+def _config_initialization(  # pylint: disable=too-many-statements,too-many-locals
     linter: PyLinter,
     args_list: list[str],
     reporter: reporters.BaseReporter | reporters.MultiReporter | None = None,
@@ -105,6 +106,16 @@ def _config_initialization(  # pylint: disable=too-many-statements
         linter._parse_configuration_file(config_args)
     except _UnrecognizedOptionError as exc:
         unrecognized_options_message = ", ".join(exc.options)
+
+    # Patterns from a configuration file are relative to its directory, the ones
+    # given on the command line below stay relative to the current directory
+    if config_file is not None:
+        for option in ("per_file_ignores", "extend_per_file_ignores"):
+            setattr(
+                linter.config,
+                option,
+                _anchor(getattr(linter.config, option), config_file.parent),
+            )
 
     # Run removes --load-plugins / --enable-all-extensions from the arguments after
     # loading them, so record them here or the generated config will leave them out.

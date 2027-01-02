@@ -23,6 +23,56 @@ In order to control messages, ``pylint`` accepts the following values:
 
 * All the checks with ``all``
 
+.. _per_file_ignores:
+
+Disabling messages for some files
+---------------------------------
+
+The ``per-file-ignores`` option disables messages in the files matching a pattern. It
+works like ruff's ``lint.per-file-ignores``, so the same patterns match the same files.
+In a ``pyproject.toml``, map each pattern to a list of messages:
+
+.. code-block:: toml
+
+    [tool.pylint."messages control".per-file-ignores]
+    "tests/*" = ["missing-function-docstring", "protected-access"]
+    "__init__.py" = ["unused-import"]
+
+In a ``pylintrc`` or on the command line, give ``<pattern>:<message>`` entries separated
+by commas:
+
+.. code-block:: ini
+
+    [MESSAGES CONTROL]
+    per-file-ignores =
+        tests/*:missing-function-docstring,
+        tests/*:protected-access,
+        __init__.py:unused-import
+
+A message can be anything ``--disable`` accepts: a symbol, an id, a checker, a category
+or ``all``. A pattern can use:
+
+* ``*`` for any characters, **including** ``/``: ``tests/*`` also matches
+  ``tests/fruits/test_apple.py``
+* ``?`` for any single character
+* ``**`` as a whole directory, for any number of directories: ``**/test_*.py``
+* ``[abc]`` for one of these characters, and ``[!abc]`` for any other one
+* ``{apple,banana}`` for any of these alternatives
+* ``\`` to match the next character as it is, except on Windows
+
+A pattern matches a file when it matches the file's name, wherever the file is, like
+``__init__.py`` above. A pattern with a directory, like ``tests/*``, matches the path
+from the directory of the configuration file, whatever the directory you run pylint
+from. On the command line, it is relative to the current directory. A pattern
+starting with ``!`` applies to every file it does **not** match: ``!src/*`` disables
+the messages everywhere outside ``src``.
+
+``--per-file-ignores`` on the command line replaces the entries of the configuration
+file, ``--extend-per-file-ignores`` adds to them.
+
+A ``# pylint: disable`` comment for a message already disabled by ``per-file-ignores``
+does nothing, so ``useless-suppression`` reports it.
+
 .. _block_disables:
 
 Block disables
