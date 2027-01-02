@@ -6,6 +6,8 @@
 
 from __future__ import annotations
 
+import re
+
 from pylint.pyreverse.printer import EdgeType, Layout, NodeProperties, NodeType, Printer
 from pylint.pyreverse.utils import get_annotation_label
 
@@ -27,6 +29,12 @@ class PlantUmlPrinter(Printer):
         EdgeType.USES: "-->",
         EdgeType.TYPE_DEPENDENCY: "..>",
     }
+
+    @staticmethod
+    def _sanitize_node_name(name: str) -> str:
+        """Return a valid unquoted PlantUML identifier for ``name``."""
+        sanitized = re.sub(r"[^\w.]", "_", name)
+        return re.sub(r"^\.+|\.{2,}|\.+$", "_", sanitized)
 
     def _open_graph(self) -> None:
         """Emit the header lines."""
@@ -78,7 +86,8 @@ class PlantUmlPrinter(Printer):
         label = properties.label if properties.label is not None else name
         if properties.fontcolor and properties.fontcolor != self.DEFAULT_COLOR:
             label = f"<color:{properties.fontcolor}>{label}</color>"
-        self.emit(f'{nodetype} "{label}" as {name}{color} {{')
+        alias = self._sanitize_node_name(name)
+        self.emit(f'{nodetype} "{label}" as {alias}{color} {{')
         self._inc_indent()
         for line in body:
             self.emit(line)
@@ -93,7 +102,9 @@ class PlantUmlPrinter(Printer):
         label: str | None = None,
     ) -> None:
         """Create an edge from one node to another to display relationships."""
-        edge = f"{from_node} {self.ARROWS[type_]} {to_node}"
+        from_alias = self._sanitize_node_name(from_node)
+        to_alias = self._sanitize_node_name(to_node)
+        edge = f"{from_alias} {self.ARROWS[type_]} {to_alias}"
         if label:
             edge += f" : {label}"
         self.emit(edge)
