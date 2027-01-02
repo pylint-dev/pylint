@@ -1,0 +1,4 @@
+Fix a false negative in ``multiple-statements`` for inline ``else`` clauses
+after conditionals and loops.
+
+Closes #12306

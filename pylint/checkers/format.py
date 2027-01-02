@@ -20,7 +20,7 @@ import re
 import tokenize
 from functools import reduce
 from re import Match
-from typing import TYPE_CHECKING, Literal
+from typing import TYPE_CHECKING
 
 from astroid import nodes
 
@@ -63,7 +63,6 @@ _KEYWORD_TOKENS = {
     "=",
     ":=",
 }
-_JUNK_TOKENS = {tokenize.COMMENT, tokenize.NL}
 
 
 MSGS: dict[str, MessageDefinitionTuple] = {
@@ -293,8 +292,8 @@ class FormatChecker(BaseTokenChecker, BaseRawFileChecker):
 
     def __init__(self, linter: PyLinter) -> None:
         super().__init__(linter)
-        self._lines: dict[int, str] = {}
-        self._visited_lines: dict[int, Literal[1, 2]] = {}
+        self._clause_lines: set[int] = set()
+        self._reported_lines: set[int] = set()
 
     def new_line(self, tokens: TokenWrapper, line_end: int, line_start: int) -> None:
         """A new line has been encountered, process it if necessary."""
@@ -303,8 +302,6 @@ class FormatChecker(BaseTokenChecker, BaseRawFileChecker):
 
         line_num = tokens.start_line(line_start)
         line = tokens.line(line_start)
-        if tokens.type(line_start) not in _JUNK_TOKENS:
-            self._lines[line_num] = line.split("\n")[0]
         self.check_lines(tokens, line_start, line, line_num)
 
     def process_module(self, node: nodes.Module) -> None:
@@ -434,8 +431,8 @@ class FormatChecker(BaseTokenChecker, BaseRawFileChecker):
         indents = [0]
         check_equal = False
         line_num = 0
-        self._lines = {}
-        self._visited_lines = {}
+        self._clause_lines.clear()
+        self._reported_lines.clear()
         self._last_line_ending: str | None = None
         last_blank_line_num = 0
         for idx, (tok_type, string, start, _, line) in enumerate(tokens):
@@ -484,6 +481,9 @@ class FormatChecker(BaseTokenChecker, BaseRawFileChecker):
                     # "indents" stack was seeded
                     if check_equal:
                         check_equal = False
+                        # These clauses have no AST node of their own.
+                        if string in {"else", "finally"}:
+                            self._clause_lines.add(line_num)
                         self.check_indent_level(line, indents[-1], line_num)
 
             if string in _KEYWORD_TOKENS:
@@ -538,63 +538,24 @@ class FormatChecker(BaseTokenChecker, BaseRawFileChecker):
 
     @only_required_for_messages("multiple-statements")
     def visit_default(self, node: nodes.NodeNG) -> None:
-        """Check the node line number and check it if not yet done."""
+        """Report at most one multiple-statements message per line."""
         if not node.is_statement:
             return
         if not node.root().pure_python:
             return
+        line = node.fromlineno
+        assert line, node
+        if line in self._reported_lines:
+            return
         prev_sibl = node.previous_sibling()
         if prev_sibl is not None:
             prev_line = prev_sibl.fromlineno
-        elif isinstance(
-            node.parent, nodes.Try
-        ) and self._is_first_node_in_else_finally_body(node, node.parent):
-            prev_line = self._infer_else_finally_line_number(node, node.parent)
         elif isinstance(node.parent, nodes.Module):
-            prev_line = 0
+            return
         else:
             prev_line = node.parent.statement().fromlineno
-        line = node.fromlineno
-        assert line, node
-        if prev_line == line and self._visited_lines.get(line) != 2:
+        if prev_line == line or line in self._clause_lines:
             self._check_multi_statement_line(node, line)
-            return
-        if line in self._visited_lines:
-            return
-        try:
-            tolineno = node.blockstart_tolineno
-        except AttributeError:
-            tolineno = node.tolineno
-        assert tolineno, node
-        lines: list[str] = []
-        for line in range(line, tolineno + 1):  # noqa: B020
-            self._visited_lines[line] = 1
-            try:
-                lines.append(self._lines[line].rstrip())
-            except KeyError:
-                lines.append("")
-
-    def _is_first_node_in_else_finally_body(
-        self, node: nodes.NodeNG, parent: nodes.Try
-    ) -> bool:
-        if parent.orelse and node == parent.orelse[0]:
-            return True
-        if parent.finalbody and node == parent.finalbody[0]:
-            return True
-        return False
-
-    def _infer_else_finally_line_number(
-        self, node: nodes.NodeNG, parent: nodes.Try
-    ) -> int:
-        last_line_of_prev_block = 0
-        if node in parent.finalbody and parent.orelse:
-            last_line_of_prev_block = parent.orelse[-1].tolineno
-        elif parent.handlers and parent.handlers[-1].body:
-            last_line_of_prev_block = parent.handlers[-1].body[-1].tolineno
-        elif parent.body:
-            last_line_of_prev_block = parent.body[-1].tolineno
-
-        return last_line_of_prev_block + 1 if last_line_of_prev_block else 0
 
     def _check_multi_statement_line(self, node: nodes.NodeNG, line: int) -> None:
         """Check for lines containing multiple statements."""
@@ -620,7 +581,7 @@ class FormatChecker(BaseTokenChecker, BaseRawFileChecker):
                 return
 
         self.add_message("multiple-statements", node=node, confidence=HIGH)
-        self._visited_lines[line] = 2
+        self._reported_lines.add(line)
 
     def check_trailing_whitespace_ending(self, line: str, i: int) -> None:
         """Check that there is no trailing white-space."""

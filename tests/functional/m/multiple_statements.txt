@@ -12,3 +12,10 @@ multiple-statements:50:9:50:13::More than one statement on a single line:HIGH
 multiple-statements:57:6:57:10::More than one statement on a single line:HIGH
 multiple-statements:64:6:64:10::More than one statement on a single line:HIGH
 multiple-statements:65:9:65:13::More than one statement on a single line:HIGH
+multiple-statements:69:13:69:26:check_inline_else:More than one statement on a single line:HIGH
+multiple-statements:70:10:70:24:check_inline_else:More than one statement on a single line:HIGH
+multiple-statements:77:10:77:28:check_loop_else:More than one statement on a single line:HIGH
+multiple-statements:82:11:82:25:check_loop_else:More than one statement on a single line:HIGH
+multiple-statements:89:10:89:18:check_async_else:More than one statement on a single line:HIGH
+multiple-statements:108:10:108:24:check_exception_group:More than one statement on a single line:HIGH
+multiple-statements:109:13:109:26:check_exception_group:More than one statement on a single line:HIGH

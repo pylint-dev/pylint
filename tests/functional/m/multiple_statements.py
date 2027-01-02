@@ -63,3 +63,47 @@ except:
     pass
 else: pass  # [multiple-statements]
 finally: pass  # [multiple-statements]
+
+
+def check_inline_else(flag):
+    if flag: print("true")  # [multiple-statements]
+    else: print("false")  # [multiple-statements]
+
+
+def check_loop_else(values):
+    for value in values:
+        if value:
+            break
+    else: print("not found")  # [multiple-statements]
+    while values:
+        if values.pop():
+            break
+    # A comment can separate the loop body from its else clause.
+    else : print("empty")  # [multiple-statements]
+
+
+async def check_async_else(values):
+    async for value in values:
+        if value:
+            break
+    else: return 0  # [multiple-statements]
+
+
+def check_multiline_else(value):
+    if value < 0:
+        print("negative")
+    elif value > 0:
+        print("positive")
+    else:
+        else_value = 0
+        print(else_value)
+
+
+def check_exception_group(value):
+    try:
+        int(value)
+    except* ValueError:
+        pass
+    # Unlike the handler, these clauses do not have their own AST nodes.
+    else: print("valid")  # [multiple-statements]
+    finally: print("done")  # [multiple-statements]
