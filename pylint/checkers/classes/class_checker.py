@@ -16,7 +16,7 @@ from __future__ import annotations
 
 import functools
 from collections import defaultdict
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
 from functools import cached_property
 from itertools import chain, zip_longest
 from re import Pattern
@@ -952,11 +952,28 @@ class _ClassUsages(NamedTuple):
     """Whether the class has an ``Attribute`` whose ``expr`` is not a ``Name``."""
 
 
+def _class_usage_nodes(
+    children: Iterable[nodes.NodeNG],
+) -> Iterator[nodes.Name | nodes.Attribute]:
+    """Visit uses in a class body, including headers of nested classes."""
+    for child in children:
+        if isinstance(child, (nodes.Name, nodes.Attribute)):
+            yield child
+        if isinstance(child, nodes.ClassDef):
+            # Only the body introduces a new private namespace.
+            decorators = child.decorators.nodes if child.decorators else ()
+            yield from _class_usage_nodes(
+                chain(decorators, child.bases, child.keywords, child.type_params)
+            )
+        else:
+            yield from _class_usage_nodes(child.get_children())
+
+
 def _collect_class_usages(klass: nodes.ClassDef) -> _ClassUsages:
     names: set[str] = set()
     attributes_by_name: defaultdict[str, list[nodes.Attribute]] = defaultdict(list)
     has_attribute_of_non_name = False
-    for child in klass.nodes_of_class((nodes.Name, nodes.Attribute)):
+    for child in _class_usage_nodes(klass.body):
         if isinstance(child, nodes.Name):
             names.add(child.name)
         else:
@@ -1325,19 +1342,14 @@ a metaclass class method.",
     def _check_unused_private_functions(
         self, node: nodes.ClassDef, usages: Callable[[], _ClassUsages]
     ) -> None:
-        for function_def in node.nodes_of_class(nodes.FunctionDef):
+        for function_def in node.nodes_of_class(
+            nodes.FunctionDef, skip_klass=nodes.ClassDef
+        ):
             if not is_attr_private(function_def.name):
                 continue
-            parent_scope = function_def.parent.scope()
-            if isinstance(parent_scope, nodes.FunctionDef):
-                # Handle nested functions
-                if function_def.name in (
-                    n.name for n in parent_scope.nodes_of_class(nodes.Name)
-                ):
-                    continue
             if not _is_private_function_used(function_def, node, usages()):
                 name_stack = []
-                curr = parent_scope
+                curr = function_def.parent.scope()
                 # Generate proper names for nested functions
                 while curr != node:
                     name_stack.append(curr.name)
@@ -1355,7 +1367,9 @@ a metaclass class method.",
         self, node: nodes.ClassDef, usages: Callable[[], _ClassUsages]
     ) -> None:
         """Check if private variables are never used within a class."""
-        for assign_name in node.nodes_of_class(nodes.AssignName):
+        for assign_name in node.nodes_of_class(
+            nodes.AssignName, skip_klass=nodes.ClassDef
+        ):
             if isinstance(assign_name.parent, nodes.Arguments):
                 continue  # Ignore function arguments
             if not is_attr_private(assign_name.name):
@@ -1381,7 +1395,9 @@ a metaclass class method.",
     def _check_unused_private_attributes(
         self, node: nodes.ClassDef, usages: Callable[[], _ClassUsages]
     ) -> None:
-        for assign_attr in node.nodes_of_class(nodes.AssignAttr):
+        for assign_attr in node.nodes_of_class(
+            nodes.AssignAttr, skip_klass=nodes.ClassDef
+        ):
             if not (
                 is_attr_private(assign_attr.attrname)
                 and isinstance(assign_attr.expr, nodes.Name)

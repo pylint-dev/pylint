@@ -361,3 +361,33 @@ class TypeOfOtherObject:
 
     def method(self):
         return type(1).__private  # pylint: disable=no-member
+
+
+class Outer:
+    """Private members of nested classes belong to separate scopes (issue #12354)."""
+
+    __base = AnotherClass
+    __value = 1  # [unused-private-member]
+
+    def __init__(self):
+        self.__data = 2  # [unused-private-member]
+
+    def __process(self):  # [unused-private-member]
+        pass
+
+    class Inner(__base):
+        __value = 3
+        __unused_value = 4  # [unused-private-member]
+
+        def __init__(self):
+            self.__data = 5
+            self.__unused_data = 6  # [unused-private-member]
+
+        def __unused(self):  # [unused-private-member]
+            pass
+
+        def __process(self):
+            return self.__value + self.__data
+
+        def read(self):
+            return self.__process()
