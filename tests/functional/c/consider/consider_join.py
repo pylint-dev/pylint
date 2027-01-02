@@ -140,6 +140,24 @@ result = ''
 for number in ['1']:
     result.result += number
 
+annotated: str = ''
+for part in ['a', 'b']:
+    annotated += part  # [consider-using-join]
+
+declared = ''
+declared: str
+for part in ['a', 'b']:
+    declared += part
+
+rebound: str = ''
+for rebound in ['a', 'b']:
+    rebound += rebound
+
+parts = ['']
+joined: str = ''
+for parts[0] in ['a', 'b']:
+    joined += parts[0]
+
 # Does not emit if the body is more complex
 result = {'context': 1}
 result['context'] = 0
