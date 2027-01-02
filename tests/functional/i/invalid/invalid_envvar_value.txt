@@ -64,3 +64,6 @@ invalid-envvar-value:166:0:166:20::os.environ.get does not support builtins.byte
 invalid-envvar-default:167:0:167:28::os.environ.get default type is builtins.bytes. Expected str or None.:UNDEFINED
 invalid-envvar-value:168:0:168:34::os.environ.get does not support builtins.NoneType type argument:UNDEFINED
 invalid-envvar-value:182:0:182:26::os.environ.get does not support builtins.bytes type argument:UNDEFINED
+invalid-envvar-value:185:0:185:26::os.getenv does not support builtins.bytes type argument:UNDEFINED
+invalid-envvar-default:187:0:187:39::os.getenv default type is builtins.bytes. Expected str or None.:UNDEFINED
+invalid-envvar-default:188:0:188:46::os.getenv default type is builtins.list. Expected str or None.:UNDEFINED
