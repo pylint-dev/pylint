@@ -7,3 +7,5 @@ dict-init-mutate:81:0:81:13::"Declare all known key/values when initializing the
 dict-init-mutate:105:0:105:11::"Declare all known key/values when initializing the dictionary: values = {'first': 1}":HIGH
 dict-init-mutate:110:0:110:9::"Declare all known key/values when initializing the dictionary: keys = {'key': 'second'}":HIGH
 dict-init-mutate:116:0:116:9::"Declare all known key/values when initializing the dictionary: lazy = {'read': lambda: lazy['value']}":HIGH
+dict-init-mutate:125:0:125:23::"Declare all known key/values when initializing the dictionary: unpacked = {**defaults, 'user': 'me'}":HIGH
+dict-init-mutate:128:0:128:51::"Declare all known key/values when initializing the dictionary: unpacked = {'workers': 5, **defaults, 'dir': 'lib', 'user': 'me'}":HIGH

@@ -99,7 +99,9 @@ class DictInitMutateChecker(BaseChecker):
         def _items() -> Iterator[str]:
             # Existing items from the dict literal
             for key, value in dict_node.items:
-                if key is not None:
+                if isinstance(key, nodes.DictUnpack):
+                    yield f"**{value.as_string()}"
+                else:
                     yield f"{key.as_string()}: {value.as_string()}"
 
             # Items from consecutive subscript assignments
