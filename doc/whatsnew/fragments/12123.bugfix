@@ -1,0 +1,4 @@
+Fix ``pyreverse`` rendering attributes with a quoted (forward reference) annotation,
+such as ``parent: "Node"``, as ``str`` instead of the annotated type.
+
+Refs #12123
