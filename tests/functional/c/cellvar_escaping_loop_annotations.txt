@@ -1,0 +1,2 @@
+cell-var-from-loop:40:19:40:22:bad_case.body:Cell variable cls defined in loop:UNDEFINED
+cell-var-from-loop:43:30:43:33:bad_case.func.func2:Cell variable cls defined in loop:UNDEFINED

@@ -1,0 +1,6 @@
+cell-var-from-loop:8:38:8:41:lazy_annotations.returns:Cell variable cls defined in loop:UNDEFINED
+cell-var-from-loop:12:17:12:20:lazy_annotations.parameters:Cell variable cls defined in loop:UNDEFINED
+cell-var-from-loop:13:24:13:27:lazy_annotations.parameters:Cell variable cls defined in loop:UNDEFINED
+cell-var-from-loop:14:20:14:23:lazy_annotations.parameters:Cell variable cls defined in loop:UNDEFINED
+cell-var-from-loop:15:22:15:25:lazy_annotations.parameters:Cell variable cls defined in loop:UNDEFINED
+cell-var-from-loop:19:60:19:63:lazy_annotations.returns_async:Cell variable cls defined in loop:UNDEFINED
