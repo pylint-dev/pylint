@@ -1,0 +1,4 @@
+Fix a false positive for ``used-before-assignment`` when a module uses a builtin before
+it defines a function or a class with the same name, as in ``_print = print``.
+
+Refs #12192
