@@ -2,10 +2,6 @@
 # For details: https://github.com/pylint-dev/pylint/blob/main/LICENSE
 # Copyright (c) https://github.com/pylint-dev/pylint/blob/main/CONTRIBUTORS.txt
 
-# Errors to fix: remove a line once the file is clean for it
-# pyright: reportArgumentType=false
-# pyright: reportAttributeAccessIssue=false
-
 """Checker for use of Python logging."""
 
 from __future__ import annotations
@@ -195,34 +191,25 @@ class LoggingChecker(checkers.BaseChecker):
 
     def visit_call(self, node: nodes.Call) -> None:
         """Checks calls to logging methods."""
-
-        def is_logging_name() -> bool:
-            match node.func:
-                case nodes.Attribute(expr=nodes.Name(name=name)):
-                    return name in self._logging_names
-            return False
-
-        def logger_method_name() -> str | None:
-            for inferred in infer_all(node.func):
-                if isinstance(inferred, astroid.BoundMethod):
-                    parent = inferred._proxied.parent
-                    if isinstance(parent, nodes.ClassDef) and (
-                        parent.qname() == "logging.Logger"
-                        or any(
-                            ancestor.qname() == "logging.Logger"
-                            for ancestor in parent.ancestors()
-                        )
-                    ):
-                        return inferred._proxied.name  # type: ignore[no-any-return]
-            return None
-
-        if is_logging_name():
-            name = node.func.attrname
-        else:
-            name = logger_method_name()
-            if name is None:
+        match node.func:
+            case nodes.Attribute(expr=nodes.Name(name=mod_name), attrname=name) if (
+                mod_name in self._logging_names
+            ):
+                self._check_log_method(node, name)
                 return
-        self._check_log_method(node, name)
+
+        for inferred in infer_all(node.func):
+            if isinstance(inferred, astroid.BoundMethod):
+                parent = inferred._proxied.parent
+                if isinstance(parent, nodes.ClassDef) and (
+                    parent.qname() == "logging.Logger"
+                    or any(
+                        ancestor.qname() == "logging.Logger"
+                        for ancestor in parent.ancestors()
+                    )
+                ):
+                    self._check_log_method(node, inferred._proxied.name)
+                    return
 
     def _check_log_method(self, node: nodes.Call, name: str) -> None:
         """Checks calls to logging.log(level, format, *format_args)."""
@@ -263,7 +250,7 @@ class LoggingChecker(checkers.BaseChecker):
             case nodes.Call():
                 self._check_call_func(format_arg)
             case nodes.Const():
-                self._check_format_string(node, format_pos)
+                self._check_format_string(node, format_arg, format_pos)
             case nodes.JoinedStr():
                 if str_formatting_in_f_string(format_arg):
                     return
@@ -316,6 +303,7 @@ class LoggingChecker(checkers.BaseChecker):
         if (
             isinstance(func, astroid.BoundMethod)
             and is_method_call(func, types, methods)
+            and isinstance(func.bound, nodes.NodeNG)
             and not is_complex_format_str(func.bound)
         ):
             self.add_message(
@@ -324,15 +312,18 @@ class LoggingChecker(checkers.BaseChecker):
                 args=(self._helper_string(node),),
             )
 
-    def _check_format_string(self, node: nodes.Call, format_arg: Literal[0, 1]) -> None:
+    def _check_format_string(
+        self, node: nodes.Call, format_node: nodes.Const, format_arg: Literal[0, 1]
+    ) -> None:
         """Checks that format string tokens match the supplied arguments.
 
         Args:
           node: AST node to be checked.
+          format_node: Constant node holding the format string.
           format_arg: Index of the format string in the node arguments.
         """
         num_args = _count_supplied_tokens(node.args[format_arg + 1 :])
-        format_string = node.args[format_arg].value
+        format_string = format_node.value
         required_num_args = 0
         if isinstance(format_string, bytes):
             # A plain ``decode()`` raises ``UnicodeDecodeError`` on non-UTF-8
