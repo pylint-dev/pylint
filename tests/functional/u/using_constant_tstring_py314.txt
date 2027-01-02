@@ -1,0 +1,5 @@
+using-constant-test:5:7:5:22:greet:Using a conditional statement with a constant value:INFERENCE
+using-constant-test:7:7:7:10:greet:Using a conditional statement with a constant value:INFERENCE
+using-constant-test:9:7:9:26:greet:Using a conditional statement with a constant value:INFERENCE
+using-constant-test:13:17:13:26:greet:Using a conditional statement with a constant value:INFERENCE
+using-constant-test:14:32:14:38:greet:Using a conditional statement with a constant value:INFERENCE
