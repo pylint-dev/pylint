@@ -343,6 +343,25 @@ def test_enable_message_block(initialized_linter: PyLinter) -> None:
     assert fs._suppression_mapping["E1101", 110] == 109
 
 
+@pytest.mark.parametrize("bases", ["", "(object)"])
+@pytest.mark.parametrize("message", ["invalid-name", "line-too-long"])
+def test_class_header_pragma(linter: PyLinter, bases: str, message: str) -> None:
+    """A disable on the class header applies only to that line."""
+    module = astroid.parse(
+        f"class bad_name{bases}:  # pylint: disable={message}\n"
+        "    def badName(self): pass\n"
+        f"    # pylint: disable={message}\n"
+        "    def anotherBadName(self): pass\n"
+    )
+    linter.open()
+    linter.file_state = FileState(module.name, linter.msgs_store, module)
+    linter.process_tokens(tokenize_module(module))
+
+    assert not linter.is_message_enabled(message, 1)
+    assert linter.is_message_enabled(message, 2)
+    assert not linter.is_message_enabled(message, 4)
+
+
 def test_enable_message_block_sibling_scope(initialized_linter: PyLinter) -> None:
     """A disable in an ``if`` body must not leak into sibling elif/else blocks.
 
