@@ -1,0 +1,3 @@
+consider-using-f-string:7:10:7:42:format_values:Formatting a regular string which could be an f-string:INFERENCE
+consider-using-f-string:8:10:8:48:format_values:Formatting a regular string which could be an f-string:INFERENCE
+consider-using-f-string:9:10:9:41:format_values:Formatting a regular string which could be an f-string:INFERENCE
