@@ -121,3 +121,40 @@ except (FileNotFoundError, PermissionError):
     raise
 except (Exception,):
     print("a failure")
+
+def get_ignored_errors(names):
+    return tuple(getattr(NameSpace, name) for name in names)
+
+# the items of the tuple are unknown, so they may inherit from the next exceptions
+try:
+    pass
+except get_ignored_errors(["error1"]):
+    raise
+except OSError:
+    print("a failure")
+
+try:
+    pass
+except FileNotFoundError:
+    raise
+except get_ignored_errors(["parent_error"]):
+    print("a failure")
+
+try:
+    pass
+except get_ignored_errors(["error1"]):  # [try-except-raise]
+    raise
+
+try:
+    from missing_import import OptionalError
+except ImportError:
+    class OptionalError(Exception):
+        """Replaces the missing exception."""
+
+# OptionalError may inherit from OSError
+try:
+    pass
+except (KeyError, OptionalError):
+    raise
+except OSError:
+    print("a failure")

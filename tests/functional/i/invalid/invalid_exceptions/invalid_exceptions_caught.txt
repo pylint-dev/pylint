@@ -11,3 +11,5 @@ catching-non-exception:84:7:84:26::"Catching an exception which doesn't inherit 
 catching-non-exception:102:7:102:13::"Catching an exception which doesn't inherit from Exception: object":UNDEFINED
 catching-non-exception:107:7:107:12::"Catching an exception which doesn't inherit from Exception: range":UNDEFINED
 catching-non-exception:141:7:141:13::"Catching an exception which doesn't inherit from Exception: LAMBDA":UNDEFINED
+catching-non-exception:156:7:156:35::"Catching an exception which doesn't inherit from Exception: AVAILABLE_ERRORS":UNDEFINED
+catching-non-exception:188:7:188:16::"Catching an exception which doesn't inherit from Exception: ERROR_SET":UNDEFINED

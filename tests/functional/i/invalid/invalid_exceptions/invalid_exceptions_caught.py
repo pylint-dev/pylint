@@ -140,3 +140,50 @@ try:
     pass
 except LAMBDA:  # [catching-non-exception]
     pass
+
+
+# The items of these tuples are only known at runtime.
+AVAILABLE_ERRORS = tuple(filter(None, (ValueError, UnknownError)))
+
+try:
+    pass
+except AVAILABLE_ERRORS:
+    pass
+
+# A tuple can't be nested in another one
+try:
+    pass
+except (AVAILABLE_ERRORS, KeyError):  # [catching-non-exception]
+    pass
+
+
+def get_errors(names):
+    return tuple(getattr(socket, name) for name in names)
+
+
+try:
+    pass
+except get_errors(["gaierror", "herror"]):
+    pass
+
+
+try:
+    from missing_import import OptionalError
+except ImportError:
+    class OptionalError(Exception):
+        pass
+
+ERRORS_WITH_FALLBACK = (OptionalError, ValueError)
+
+try:
+    pass
+except ERRORS_WITH_FALLBACK:
+    pass
+
+
+ERROR_SET = {ValueError, KeyError}
+
+try:
+    pass
+except ERROR_SET:  # [catching-non-exception]
+    pass
