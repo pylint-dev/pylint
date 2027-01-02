@@ -4,6 +4,8 @@
 
 import collections
 
+import uninferable_decorators  # pylint: disable=import-error
+
 
 class Implemented:
     def __invert__(self):
@@ -56,3 +58,59 @@ class NoArgumentSuper:
         """https://github.com/pylint-dev/pylint/issues/8554"""
         if not isinstance(super(), float):
             pass
+
+
+def plain_decorator(func):
+    return func
+
+
+class Condition:
+    """Replace the decorated function with an instance that can be inverted."""
+    def __init__(self, func):
+        self.func = func
+
+    def __invert__(self):
+        return Condition(lambda: not self.func())
+
+
+class Descriptor:
+    def __init__(self, func):
+        self.func = func
+
+    def __get__(self, obj, owner):
+        return self.func(obj)
+
+
+@Condition
+def is_done():
+    return True
+
+
+@uninferable_decorators.condition
+def unknown_decorated():
+    return True
+
+
+@plain_decorator
+def plain_decorated():
+    return True
+
+
+class DecoratedMethods:
+    @Descriptor
+    def descriptor(self):
+        return 1
+
+    @staticmethod
+    def static():
+        return 1
+
+    def check(self):
+        negative_descriptor = -self.descriptor
+        negative_static = -self.static # [invalid-unary-operand-type]
+
+
+# astroid infers a decorated function without looking at its decorators
+inverted_class_decorated = ~is_done
+inverted_unknown_decorated = ~unknown_decorated
+inverted_plain_decorated = ~plain_decorated # [invalid-unary-operand-type]
