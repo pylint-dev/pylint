@@ -1,0 +1,3 @@
+Fix a false positive and a false negative for ``await-outside-async`` (E1142): an ``await`` inside a generator expression is now accepted in a synchronous function, and an async comprehension in a synchronous function is now reported.
+
+Closes #10074
