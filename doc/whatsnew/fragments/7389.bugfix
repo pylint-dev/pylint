@@ -1,0 +1,3 @@
+Fixed a ``RecursionError`` in ``pyreverse`` when extracting deep class graphs (such as with ``-c``).
+
+Closes #7389
