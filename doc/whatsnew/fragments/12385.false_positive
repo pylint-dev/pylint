@@ -1,0 +1,5 @@
+Fix a false positive for ``unnecessary-dunder-call`` when the dunder method is called
+with keyword arguments or more positional arguments than the suggested replacement
+can pass, for example ``decimal.Decimal.__str__(eng=True)``.
+
+Refs #12385

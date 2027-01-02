@@ -20,6 +20,115 @@ from pylint.interfaces import HIGH
 if TYPE_CHECKING:
     from pylint.lint import PyLinter
 
+# How many positional arguments the suggested replacement can pass to the
+# dunder method. A call with more arguments (or any keyword argument) cannot
+# be rewritten with that replacement, e.g. ``decimal.Decimal.__str__(eng=True)``
+# or ``x.__add__(y, context)``. ``__init__`` and ``__call__`` are absent
+# because instantiating or invoking the object accepts any arguments.
+_DUNDER_MAX_ARGS: dict[str, int] = {
+    **dict.fromkeys(
+        (
+            "__del__",
+            "__repr__",
+            "__str__",
+            "__bytes__",
+            "__hash__",
+            "__bool__",
+            "__dir__",
+            "__len__",
+            "__length_hint__",
+            "__iter__",
+            "__next__",
+            "__reversed__",
+            "__neg__",
+            "__pos__",
+            "__abs__",
+            "__invert__",
+            "__complex__",
+            "__int__",
+            "__float__",
+            "__trunc__",
+            "__floor__",
+            "__ceil__",
+            "__enter__",
+            "__aenter__",
+            "__copy__",
+            "__fspath__",
+            "__aiter__",
+        ),
+        0,
+    ),
+    **dict.fromkeys(
+        (
+            # format(), round() and copy.deepcopy() take one extra argument,
+            # as does anext() for its default value.
+            "__format__",
+            "__round__",
+            "__deepcopy__",
+            "__anext__",
+            "__lt__",
+            "__le__",
+            "__eq__",
+            "__ne__",
+            "__gt__",
+            "__ge__",
+            "__getattr__",
+            "__getattribute__",
+            "__delattr__",
+            "__instancecheck__",
+            "__subclasscheck__",
+            "__getitem__",
+            "__delitem__",
+            "__contains__",
+            "__add__",
+            "__sub__",
+            "__mul__",
+            "__matmul__",
+            "__truediv__",
+            "__floordiv__",
+            "__mod__",
+            "__divmod__",
+            "__lshift__",
+            "__rshift__",
+            "__and__",
+            "__xor__",
+            "__or__",
+            "__radd__",
+            "__rsub__",
+            "__rmul__",
+            "__rmatmul__",
+            "__rtruediv__",
+            "__rfloordiv__",
+            "__rmod__",
+            "__rdivmod__",
+            "__rlshift__",
+            "__rrshift__",
+            "__rand__",
+            "__rxor__",
+            "__ror__",
+            "__iadd__",
+            "__isub__",
+            "__imul__",
+            "__imatmul__",
+            "__itruediv__",
+            "__ifloordiv__",
+            "__imod__",
+            "__ipow__",
+            "__ilshift__",
+            "__irshift__",
+            "__iand__",
+            "__ixor__",
+            "__ior__",
+        ),
+        1,
+    ),
+    # setattr(), subscript assignment and pow() take two extra arguments.
+    "__setattr__": 2,
+    "__setitem__": 2,
+    "__pow__": 2,
+    "__rpow__": 2,
+}
+
 
 class DunderCallChecker(BaseChecker):
     """Check for unnecessary dunder method calls.
@@ -98,6 +207,11 @@ class DunderCallChecker(BaseChecker):
             )
             and not self.is_class_of_object(node.func.expr)
         ):
+            max_args = _DUNDER_MAX_ARGS.get(node.func.attrname)
+            if max_args is not None and (node.keywords or len(node.args) > max_args):
+                # The replacement cannot pass these arguments, so the
+                # explicit dunder call is necessary.
+                return
             inf_expr = safe_infer(node.func.expr)
             if not (
                 inf_expr is None or isinstance(inf_expr, (Instance, UninferableBase))
