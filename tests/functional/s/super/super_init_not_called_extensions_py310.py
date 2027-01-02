@@ -20,3 +20,14 @@ class TestChild(TestParent):
 
     def __init__(self):  # [super-init-not-called]
         ...
+
+
+class TestParentWithoutInit(TestProto):
+    """An implementation without __init__."""
+
+
+class TestChildWithoutParentInit(TestParentWithoutInit):
+    """There is no parent __init__ to call."""
+
+    def __init__(self):
+        ...
