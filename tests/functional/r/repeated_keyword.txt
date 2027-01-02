@@ -1,1 +1,6 @@
 repeated-keyword:13:0:13:26::Got multiple values for keyword argument 'b' in function call:UNDEFINED
+repeated-keyword:21:0:21:22::Got multiple values for keyword argument 'b' in function call:UNDEFINED
+repeated-keyword:23:6:23:24::Got multiple values for keyword argument 'b' in function call:UNDEFINED
+repeated-keyword:27:0:27:36::Got multiple values for keyword argument 'b' in function call:UNDEFINED
+repeated-keyword:31:0:31:43::Got multiple values for keyword argument 'b' in function call:UNDEFINED
+repeated-keyword:35:0:35:24::Got multiple values for keyword argument 'b' in function call:UNDEFINED
