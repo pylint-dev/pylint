@@ -1,0 +1,4 @@
+Fix a false positive for ``redundant-keyword-arg`` when a call replaces a keyword
+argument that was stored by ``functools.partial``.
+
+Refs #12293
