@@ -1248,11 +1248,16 @@ accessed. Python regular expressions are accepted.",
                 if has_dynamic_getattr and not _is_enum_owner(owner):
                     return
 
-            qualname = f"{owner.pytype()}.{node.attrname}"
-            if any(
-                pattern.match(qualname) for pattern in self._compiled_generated_members
-            ):
-                return
+            if generated_members:
+                qualified_names = [f"{owner.pytype()}.{node.attrname}"]
+                if isinstance(owner, nodes.Module):
+                    qualified_names.append(f"{owner.qname()}.{node.attrname}")
+                if any(
+                    pattern.match(qualified_name)
+                    for pattern in generated_members
+                    for qualified_name in qualified_names
+                ):
+                    return
 
             try:
                 attr_nodes = owner.getattr(node.attrname)

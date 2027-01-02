@@ -1,0 +1,4 @@
+Fixed ``generated-members`` matching for fully qualified module names, including
+when the module is imported under an alias.
+
+Closes #7909

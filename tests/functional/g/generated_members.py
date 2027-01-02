@@ -2,7 +2,7 @@
 # pylint: disable=pointless-statement, invalid-name
 from __future__ import annotations
 from astroid import nodes
-from pylint import checkers
+from pylint import checkers, reporters as reporters_alias
 
 class Klass:
     """A class with a generated member."""
@@ -26,3 +26,8 @@ SESSION.rollback()
 print(Klass.X)  # [no-member]
 var: "Klass.X"
 var2: Klass.X
+
+reporters_alias.generated_by_module()
+reporters_alias.generated_by_alias()
+reporters_alias.generated_by_type()
+reporters_alias.missing_member()  # [no-member]
