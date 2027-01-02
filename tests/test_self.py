@@ -1866,6 +1866,59 @@ class TestCallbackOptions:
         assert plugins == ["pylint.extensions.mccabe"]
 
     @staticmethod
+    def test_generated_toml_config_keeps_falsy_values(tmp_path: Path) -> None:
+        """A value such as False or 0 that replaces a truthy default is written.
+
+        Otherwise the default comes back when the generated file is loaded.
+        """
+        generated = TestCallbackOptions._generate_config(
+            "--generate-toml-config",
+            "--score=n",
+            "--fail-under=0",
+            "--min-public-methods=0",
+            "--good-names=",
+            "--ignore-patterns=",
+        )
+        config = tomllib.loads(generated)["tool"]["pylint"]
+        assert config["reports"]["score"] is False
+        assert config["main"]["fail-under"] == 0
+        assert config["design"]["min-public-methods"] == 0
+        assert config["basic"]["good-names"] == []
+        assert config["main"]["ignore-patterns"] == []
+
+        config_file = tmp_path / "generated.toml"
+        config_file.write_text(generated, encoding="utf-8")
+        runner = Run(
+            [join(HERE, "regrtest_data", "empty.py"), f"--rcfile={config_file}"],
+            exit=False,
+        )
+        assert not runner.linter.msg_status, generated
+        assert runner.linter.config.score is False
+        assert runner.linter.config.fail_under == 0
+        assert runner.linter.config.min_public_methods == 0
+        assert not runner.linter.config.good_names
+        assert not runner.linter.config.ignore_patterns
+
+    @staticmethod
+    def test_generated_toml_config_comments_out_falsy_defaults() -> None:
+        """An option left at an empty or false default stays a comment."""
+        generated = TestCallbackOptions._generate_config("--generate-toml-config")
+        # The default is False
+        assert "# recursive =" in generated
+        # The default is the string "n", which is only false once it is parsed
+        assert "# spelling-store-unknown-words =" in generated
+
+    @staticmethod
+    def test_minimal_toml_config_keeps_falsy_values() -> None:
+        """A minimal config lists the values that differ from the default."""
+        runner = Run(
+            [join(HERE, "regrtest_data", "empty.py"), "--rcfile=", "--score=n"],
+            exit=False,
+        )
+        generated = runner.linter._generate_config_file(minimal=True)
+        assert tomllib.loads(generated)["tool"]["pylint"]["reports"]["score"] is False
+
+    @staticmethod
     def test_errors_only() -> None:
         """Test the --errors-only flag."""
         run = Run([str(UNNECESSARY_LAMBDA), "--errors-only"], exit=False)
