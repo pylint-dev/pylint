@@ -301,6 +301,16 @@ class _ArgumentsManager:
         """Return the usage string based on the available options."""
         return self._arg_parser.format_help()
 
+    def _get_parsed_default(self, action: argparse.Action) -> Any:
+        """Return the default value of an option, as the parser sets it.
+
+        Like the parser, a default given as a string is converted by the type of
+        the option.
+        """
+        if isinstance(action.default, str):
+            return self._arg_parser._get_value(action, action.default)
+        return action.default
+
     def _generate_config_file(self, *, minimal: bool = False) -> str:
         """Write a configuration file according to the current configuration into
         stdout.
@@ -355,8 +365,12 @@ class _ArgumentsManager:
                 # Get current value of option
                 value = getattr(self.config, optname.replace("-", "_"))
 
-                # Create a comment if the option has no value
-                if not value:
+                # Create a comment if the option has no value. A value such as
+                # False or 0 that replaces a truthy default is written instead,
+                # or the default would come back when the file is loaded.
+                if value is None or (
+                    not value and not self._get_parsed_default(action)
+                ):
                     if not minimal:
                         group_table.add(tomlkit.comment(f"{optname} ="))
                         group_table.add(tomlkit.nl())
@@ -371,8 +385,8 @@ class _ArgumentsManager:
                 # Tomlkit doesn't support regular expressions
                 if isinstance(value, re.Pattern):
                     value = value.pattern
-                elif isinstance(value, (list, tuple)) and isinstance(
-                    value[0], re.Pattern
+                elif isinstance(value, (list, tuple)) and all(
+                    isinstance(i, re.Pattern) for i in value
                 ):
                     value = [i.pattern for i in value]
 
