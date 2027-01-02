@@ -333,3 +333,52 @@ class Issue8015:
             if x > 10:
                 break
             x += 1
+
+    def test_chained_comparison(self, x):
+        # Should recommend `while not 0 < x < 10`
+        while True:  # [consider-refactoring-into-while-condition]
+            if 0 < x < 10:
+                break
+            x -= 1
+
+    def test_multi_break_chained_comparison(self, x, y):
+        # Should recommend `while (not 0 < x < 10) and (x != y)`
+        while True:  # [consider-refactoring-into-while-condition]
+            if 0 < x < 10:
+                break
+            if x == y:
+                break
+            x -= 1
+
+    def test_comparison_of_comparisons(self, a, b, c):
+        # Should recommend `while (a < b) != (b < c)`
+        while True:  # [consider-refactoring-into-while-condition]
+            if (a < b) == (b < c):
+                break
+            b += 1
+
+    def test_unary_operator_other_than_not(self, x):
+        # Should recommend `while not -x`
+        while True:  # [consider-refactoring-into-while-condition]
+            if -x:
+                break
+            x += 1
+        # Should recommend `while not ~x`
+        while True:  # [consider-refactoring-into-while-condition]
+            if ~x:
+                break
+            x += 1
+
+    def test_conditional_expression(self, a, b, c):
+        # Should recommend `while not (a if b else c)`
+        while True:  # [consider-refactoring-into-while-condition]
+            if a if b else c:
+                break
+            b = not b
+
+    def test_yield(self, x):
+        # Should recommend `while not (yield x)`
+        while True:  # [consider-refactoring-into-while-condition]
+            if (yield x):
+                break
+            x += 1

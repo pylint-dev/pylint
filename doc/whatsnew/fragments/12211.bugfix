@@ -1,0 +1,5 @@
+``consider-refactoring-into-while-condition`` now suggests the exact negation of the ``break``
+condition for chained comparisons (``0 < x < 10``), comparisons of comparisons, unary
+operators other than ``not``, conditional expressions and ``yield``.
+
+Refs #12211
