@@ -1,0 +1,4 @@
+``wrong-spelling-in-docstring`` is now reported on the line of the docstring for decorated
+functions and for multi-line signatures or base lists, instead of a line above it.
+
+Refs #12381

@@ -2,10 +2,6 @@
 # For details: https://github.com/pylint-dev/pylint/blob/main/LICENSE
 # Copyright (c) https://github.com/pylint-dev/pylint/blob/main/CONTRIBUTORS.txt
 
-# Errors to fix: remove a line once the file is clean for it
-# pyright: reportCallIssue=false
-# pyright: reportOptionalOperand=false
-
 """Checker for spelling errors in comments and docstrings."""
 
 from __future__ import annotations
@@ -13,7 +9,7 @@ from __future__ import annotations
 import re
 import tokenize
 from re import Pattern
-from typing import TYPE_CHECKING, Any, Literal
+from typing import TYPE_CHECKING, Any, Literal, cast
 
 from astroid import nodes
 
@@ -366,10 +362,15 @@ class SpellingChecker(BaseTokenChecker):
         if self.linter.config.spelling_store_unknown_words:
             self.unknown_words: set[str] = set()
 
-        self.tokenizer = get_tokenizer(
-            dict_name,
-            chunkers=[ForwardSlashChunker],
-            filters=[_AnyWordFilter],
+        # pyenchant annotates get_tokenizer as returning ``tokenize``, but with
+        # filters it returns the outermost ``Filter``, which is callable.
+        self.tokenizer = cast(
+            Filter,
+            get_tokenizer(
+                dict_name,
+                chunkers=[ForwardSlashChunker],
+                filters=[_AnyWordFilter],
+            ),
         )
         self.initialized = True
 
@@ -516,7 +517,7 @@ class SpellingChecker(BaseTokenChecker):
             return
         if not node.doc_node:
             return
-        start_line = node.lineno + 1
+        start_line = node.doc_node.fromlineno
         # Go through lines of docstring
         for idx, line in enumerate(node.doc_node.value.splitlines()):
             self._check_spelling("wrong-spelling-in-docstring", line, start_line + idx)

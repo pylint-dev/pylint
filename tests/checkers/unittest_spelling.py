@@ -137,6 +137,44 @@ class TestSpellingChecker(CheckerTestCase):  # pylint:disable=too-many-public-me
 
     @skip_on_missing_package_or_dict
     @set_config(spelling_dict=spell_dict)
+    @pytest.mark.parametrize(
+        "code,visit",
+        [
+            pytest.param(
+                'def fff(\n    a,\n    b,\n):\n    """bad coment"""',
+                "visit_functiondef",
+                id="multi-line signature",
+            ),
+            pytest.param(
+                '@decorator\n\n\ndef fff():\n    """bad coment"""',
+                "visit_functiondef",
+                id="decorator",
+            ),
+            pytest.param(
+                'class Abc(\n    Base,\n    Mixin,\n):\n    """bad coment"""',
+                "visit_classdef",
+                id="multi-line bases",
+            ),
+        ],
+    )
+    def test_check_bad_docstring_line(self, code: str, visit: str) -> None:
+        stmt = astroid.extract_node(code)
+        with self.assertAddsMessages(
+            MessageTest(
+                "wrong-spelling-in-docstring",
+                line=5,
+                args=(
+                    "coment",
+                    "bad coment",
+                    "    ^^^^^^",
+                    self._get_msg_suggestions("coment"),
+                ),
+            )
+        ):
+            getattr(self.checker, visit)(stmt)
+
+    @skip_on_missing_package_or_dict
+    @set_config(spelling_dict=spell_dict)
     def test_skip_shebangs(self) -> None:
         self.checker.process_tokens(_tokenize_str("#!/usr/bin/env python"))
         assert not self.linter.release_messages()
