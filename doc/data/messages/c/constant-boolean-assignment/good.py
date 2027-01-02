@@ -1,0 +1,1 @@
+RESULT = "a" in "sample"

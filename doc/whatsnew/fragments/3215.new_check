@@ -1,0 +1,4 @@
+Report ``constant-boolean-assignment`` when a literal always short-circuits
+an assigned ``and`` or ``or`` expression.
+
+Closes #3215
