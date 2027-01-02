@@ -93,3 +93,12 @@ def my_function(instance: MyClass):
 def loop_into_attribute(obj, items, other, index):
     for obj.idx in range(len(items)):  # no crash, no message
         print(other[index])
+
+
+def same_attribute_of_another_object(first: MyClass, second: MyClass):
+    # Enumerating first.my_list does not give the items of second.my_list
+    for i in range(len(first.my_list)):
+        print(second.my_list[i])
+
+    for i in range(len(first.my_list)):  # [consider-using-enumerate]
+        print(first.my_list[i], second.my_list[i])

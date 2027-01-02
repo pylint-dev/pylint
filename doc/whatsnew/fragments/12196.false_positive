@@ -1,0 +1,4 @@
+Fix a false positive for ``consider-using-enumerate`` when the loop indexes the attribute
+of the same name on another object.
+
+Refs #12196
