@@ -1,0 +1,3 @@
+Fix a false positive for ``undefined-variable`` when the ``__init__.py`` of a package uses a submodule after importing from it, as in ``from .sub import *`` followed by ``__all__ = sub.__all__``.
+
+Refs #3298
