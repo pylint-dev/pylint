@@ -59,6 +59,10 @@ def test_format(my_input_value, my_other_input_value):
 # Subclasses of the builtin types format like their base type
 # pylint: disable=wrong-import-position, missing-class-docstring, expression-not-assigned
 import enum
+from fractions import Fraction
+from unittest.mock import MagicMock
+
+from missing import Number  # [import-error]
 
 
 class Color(enum.IntEnum):
@@ -73,3 +77,49 @@ class MyFloat(float):
 "%d %x" % (Color.RED, Color.RED)
 "%f %d" % (MyFloat(1.5), MyFloat(1.5))
 "%x %s" % (MyFloat(1.5), "a")  # [bad-string-format-type]
+
+
+# Other classes format like a number if they have the right special method
+# pylint: disable=too-few-public-methods, missing-function-docstring
+class HasFloat:
+    def __float__(self):
+        return 1.5
+
+
+class HasInt:
+    def __int__(self):
+        return 1
+
+
+class HasIndex:
+    def __index__(self):
+        return 65
+
+
+class SubIndex(HasIndex):
+    pass
+
+
+class NoFloat(HasFloat):
+    __float__ = None
+
+
+class UnknownBase(Number):
+    pass
+
+
+"%.2f %d" % (Fraction(1, 3), Fraction(7, 2))
+"%(ratio).1f" % {"ratio": Fraction(1, 3)}
+"%e %f %g" % (HasFloat(), HasFloat(), HasFloat())
+"%d %i %u" % (HasInt(), HasInt(), HasInt())
+"%d %f %o" % (HasIndex(), HasIndex(), HasIndex())
+"%x %c" % (HasIndex(), SubIndex())
+"%d %f" % (UnknownBase(), UnknownBase())
+"%d %f" % (MagicMock(), MagicMock())
+"%x %s" % (Fraction(1, 3), "a")  # [bad-string-format-type]
+"%d %s" % (HasFloat(), "a")  # [bad-string-format-type]
+"%f %s" % (HasInt(), "a")  # [bad-string-format-type]
+"%x %s" % (HasInt(), "a")  # [bad-string-format-type]
+"%f %s" % (NoFloat(), "a")  # [bad-string-format-type]
+"%f %s" % (None, "a")  # [bad-string-format-type]
+"%(key)%" % {"key": HasFloat()}  # [bad-string-format-type]

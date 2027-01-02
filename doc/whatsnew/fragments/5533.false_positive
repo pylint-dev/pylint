@@ -1,0 +1,5 @@
+Fix a false positive for ``bad-string-format-type`` when the formatted object is not a
+builtin number but has a ``__float__``, ``__int__`` or ``__index__`` method that ``%`` can
+use, like ``fractions.Fraction`` or the arrays returned by some ``numpy`` functions.
+
+Closes #5533
