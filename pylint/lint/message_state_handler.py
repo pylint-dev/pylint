@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import tokenize
 from collections import defaultdict
+from collections.abc import Callable
 from typing import TYPE_CHECKING
 
 from pylint import exceptions, interfaces
@@ -43,12 +44,12 @@ class _MessageStateHandler:
             if len(v) == 3 or v[3].get("default_enabled", True)
         }
         self._msgs_state: dict[str, bool] = {}
-        self._options_methods = {
+        self._options_methods: dict[str, Callable[..., None]] = {
             "enable": self.enable,
             "disable": self.disable,
             "disable-next": self.disable_next,
         }
-        self._bw_options_methods = {
+        self._bw_options_methods: dict[str, Callable[..., None]] = {
             "disable-msg": self._options_methods["disable"],
             "enable-msg": self._options_methods["enable"],
         }
@@ -64,13 +65,20 @@ class _MessageStateHandler:
         """
 
     def _set_one_msg_status(
-        self, scope: str, msg: MessageDefinition, line: int | None, enable: bool
+        self,
+        scope: str,
+        msg: MessageDefinition,
+        line: int | None,
+        enable: bool,
+        end_line: int | None = None,
     ) -> None:
         """Set the status of an individual message."""
         if scope in {"module", "line"}:
             assert isinstance(line, int)  # should always be int inside module scope
 
-            self.linter.file_state.set_msg_status(msg, line, enable, scope)
+            self.linter.file_state.set_msg_status(
+                msg, line, enable, scope, end_line=end_line
+            )
             if not enable and msg.symbol != "locally-disabled":
                 self.linter.add_message(
                     "locally-disabled", line=line, args=(msg.symbol, msg.msgid)
@@ -140,6 +148,7 @@ class _MessageStateHandler:
         scope: str = "package",
         line: int | None = None,
         ignore_unknown: bool = False,
+        end_line: int | None = None,
     ) -> None:
         """Do some tests and then iterate over message definitions to set state."""
         assert scope in {"package", "module", "line"}
@@ -147,7 +156,9 @@ class _MessageStateHandler:
         message_definitions = self._get_messages_to_set(msgid, enable, ignore_unknown)
 
         for message_definition in message_definitions:
-            self._set_one_msg_status(scope, message_definition, line, enable)
+            self._set_one_msg_status(
+                scope, message_definition, line, enable, end_line=end_line
+            )
 
         # sync configuration object
         self.linter.config.enable = []
@@ -186,10 +197,16 @@ class _MessageStateHandler:
         scope: str = "package",
         line: int | None = None,
         ignore_unknown: bool = False,
+        end_line: int | None = None,
     ) -> None:
         """Disable a message for a scope."""
         self._set_msg_status(
-            msgid, enable=False, scope=scope, line=line, ignore_unknown=ignore_unknown
+            msgid,
+            enable=False,
+            scope=scope,
+            line=line,
+            ignore_unknown=ignore_unknown,
+            end_line=end_line,
         )
         self._register_by_id_managed_msg(msgid, line)
 
@@ -199,6 +216,7 @@ class _MessageStateHandler:
         _: str = "package",
         line: int | None = None,
         ignore_unknown: bool = False,
+        end_line: int | None = None,
     ) -> None:
         """Disable a message for the next line."""
         if not line:
@@ -209,6 +227,7 @@ class _MessageStateHandler:
             scope="line",
             line=line + 1,
             ignore_unknown=ignore_unknown,
+            end_line=end_line,
         )
         self._register_by_id_managed_msg(msgid, line + 1)
 
@@ -218,10 +237,16 @@ class _MessageStateHandler:
         scope: str = "package",
         line: int | None = None,
         ignore_unknown: bool = False,
+        end_line: int | None = None,
     ) -> None:
         """Enable a message for a scope."""
         self._set_msg_status(
-            msgid, enable=True, scope=scope, line=line, ignore_unknown=ignore_unknown
+            msgid,
+            enable=True,
+            scope=scope,
+            line=line,
+            ignore_unknown=ignore_unknown,
+            end_line=end_line,
         )
         self._register_by_id_managed_msg(msgid, line, is_disabled=False)
 
@@ -338,6 +363,36 @@ class _MessageStateHandler:
             msgids = [msg_descr]
         return any(self._is_one_message_enabled(msgid, line) for msgid in msgids)
 
+    def _set_pragma_status(
+        self,
+        meth: Callable[..., None],
+        action: str,
+        msgid: str,
+        line: int,
+        end_line: int | None,
+        pragma_line: int,
+    ) -> None:
+        """Apply a control pragma to a single message."""
+        try:
+            meth(msgid, "module", line, end_line=end_line)
+        except (
+            exceptions.DeletedMessageError,
+            exceptions.MessageBecameExtensionError,
+        ) as e:
+            self.linter.add_message(
+                "useless-option-value",
+                args=(action, e),
+                line=pragma_line,
+                confidence=HIGH,
+            )
+        except exceptions.UnknownMessageError:
+            self.linter.add_message(
+                "unknown-option-value",
+                args=(action, msgid),
+                line=pragma_line,
+                confidence=HIGH,
+            )
+
     def process_tokens(self, tokens: list[tokenize.TokenInfo]) -> None:
         """Process tokens from the current module to search for module/block level
         options.
@@ -406,25 +461,14 @@ class _MessageStateHandler:
                         l_start = start[0]
                         if not saw_newline:
                             l_start -= 1
-                        try:
-                            meth(msgid, "module", l_start)
-                        except (
-                            exceptions.DeletedMessageError,
-                            exceptions.MessageBecameExtensionError,
-                        ) as e:
-                            self.linter.add_message(
-                                "useless-option-value",
-                                args=(pragma_repr.action, e),
-                                line=start[0],
-                                confidence=HIGH,
-                            )
-                        except exceptions.UnknownMessageError:
-                            self.linter.add_message(
-                                "unknown-option-value",
-                                args=(pragma_repr.action, msgid),
-                                line=start[0],
-                                confidence=HIGH,
-                            )
+                        end_line = (
+                            start[0]
+                            if pragma_repr.action in {"disable", "enable"}
+                            else None
+                        )
+                        self._set_pragma_status(
+                            meth, pragma_repr.action, msgid, l_start, end_line, start[0]
+                        )
 
             except UnRecognizedOptionError as err:
                 self.linter.add_message(
