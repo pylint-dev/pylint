@@ -1,0 +1,4 @@
+Extend block-level line-scoped disable pragmas to cover trailing indented
+comments at the end of a block.
+
+Closes #9673

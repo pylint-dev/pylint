@@ -344,10 +344,10 @@ class _MessageStateHandler:
 
         See func_block_disable_msg.py test case for expected behaviour.
         """
+        self.linter.file_state.collect_comment_line_cols(tokens)
         self._pragma_lineno = {}
         prev_line = None
-        saw_newline = True
-        seen_newline = True
+        saw_newline = seen_newline = True
         for tok_type, content, start, _, _ in tokens:
             if prev_line and prev_line != start[0]:
                 saw_newline = seen_newline
