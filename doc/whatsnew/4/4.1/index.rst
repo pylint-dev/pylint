@@ -16,7 +16,7 @@ Startup is about 25% faster thanks to lazy imports. The import checker caches
 its isort configuration, which makes pylint about 17% faster on ansible.
 Finding the files to lint with ``--recursive=y`` no longer walks ignored
 directories such as ``.venv`` or ``node_modules``, which took seconds on large
-trees. The duplicate-code checker and ``symilar`` also received optimizations
+trees. The :ref:`Similarities <similarities-checker>` checker (:ref:`duplicate-code <duplicate-code>`) and ``symilar`` also received optimizations
 that result in considerable performance improvements and memory use reduction
 on larger codebases. For example, pandas analysis went from 20 min to 55 s and
 pylint does not get OOM-killed when analyzing cpython anymore.
@@ -458,7 +458,7 @@ New Features
 
   Closes #3995 (`#3995 <https://github.com/pylint-dev/pylint/issues/3995>`_)
 
-- The dict-init-mutate message now includes a suggested dictionary literal showing how to combine the initialization and subsequent mutations into a single statement.
+- The :ref:`dict-init-mutate <dict-init-mutate>` message now includes a suggested dictionary literal showing how to combine the initialization and subsequent mutations into a single statement.
 
   Closes #7819 (`#7819 <https://github.com/pylint-dev/pylint/issues/7819>`_)
 
@@ -898,7 +898,7 @@ Other Changes
 
   Closes #6938 (`#6938 <https://github.com/pylint-dev/pylint/issues/6938>`_)
 
-- Document that the ``wrong-import-order`` (C0411) classification of imports as
+- Document that the :ref:`wrong-import-order <wrong-import-order>` classification of imports as
   third-party vs first-party depends on the current working directory and
   recommend ``known-first-party`` as the deterministic workaround.
 
