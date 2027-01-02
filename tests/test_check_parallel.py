@@ -27,7 +27,7 @@ from pylint.checkers import BaseRawFileChecker
 from pylint.checkers.imports import ImportsChecker
 from pylint.config.config_initialization import _config_initialization
 from pylint.extensions.while_used import WhileChecker
-from pylint.lint import PyLinter, augmented_sys_path
+from pylint.lint import PyLinter, Run, augmented_sys_path
 from pylint.lint.parallel import _worker_check_single_file as worker_check_single_file
 from pylint.lint.parallel import _worker_initialize as worker_initialize
 from pylint.lint.parallel import check_parallel
@@ -350,6 +350,41 @@ class TestCheckParallelFramework:
         worker_initialize(linter=dill.dumps(linter))
         msgs = worker_check_single_file(FileItem("loop", str(module), "loop"))[4]
         assert [msg.symbol for msg in msgs] == ["while-used"]
+
+    def test_worker_initialize_bad_plugin_reported_once(self) -> None:
+        """A worker only reports the plugins that the main process could load."""
+        linter = PyLinter(reporter=Reporter())
+        linter.load_default_plugins()
+        linter.set_current_module("Command line or configuration file")
+        linter.load_plugin_modules(["missing_plugin", "main_process_only_plugin"])
+        linter.load_plugin_configuration()
+        # As if an init-hook had made this one importable in the main process
+        linter._dynamic_plugins["main_process_only_plugin"] = True
+
+        worker_initialize(linter=dill.dumps(linter))
+        worker_linter = pylint.lint.parallel._worker_linter
+        assert isinstance(worker_linter, PyLinter)
+        messages = worker_linter.reporter.messages
+        assert [msg.symbol for msg in messages] == ["bad-plugin-value"]
+        assert "main_process_only_plugin" in messages[0].msg
+
+    def test_worker_initialize_configures_plugin_only_workers_can_load(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """A plugin that a worker can load is also configured there."""
+        linter = PyLinter(reporter=Reporter())
+        linter.load_plugin_modules(["worker_only_plugin"])
+        (tmp_path / "worker_only_plugin.py").write_text(
+            "def register(linter): ...\n"
+            "def load_configuration(linter): linter.configured = True\n",
+            encoding="utf-8",
+        )
+        monkeypatch.syspath_prepend(tmp_path)
+
+        worker_initialize(linter=dill.dumps(linter))
+        worker_linter = pylint.lint.parallel._worker_linter
+        assert isinstance(worker_linter, PyLinter)
+        assert worker_linter.configured  # type: ignore[attr-defined]
 
     def test_worker_check_single_file_uninitialised(self) -> None:
         pylint.lint.parallel._worker_linter = None
@@ -859,6 +894,19 @@ class TestCheckParallel:
             )
 
         assert "cyclic-import" not in linter.stats.by_msg
+
+    @pytest.mark.needs_two_cores
+    def test_bad_plugin_reported_once(self, tmp_path: Path) -> None:
+        """``bad-plugin-value`` is not repeated by the workers."""
+        module = tmp_path / "module.py"
+        module.write_text('"""Docstring."""\n', encoding="utf-8")
+        reporter = Reporter()
+        Run(
+            ["--load-plugins=missing_plugin", "--jobs=2", str(module)],
+            reporter=reporter,
+            exit=False,
+        )
+        assert [msg.symbol for msg in reporter.messages] == ["bad-plugin-value"]
 
     @pytest.mark.needs_two_cores
     def test_parallel_message_stats_are_not_inflated(self) -> None:

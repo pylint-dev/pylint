@@ -54,7 +54,17 @@ def _worker_initialize(
     _worker_linter._deregister_checkers(
         _worker_linter._registered_dynamic_plugin_checkers
     )
+    already_reported = [
+        modname
+        for modname, loaded in _worker_linter._dynamic_plugins.items()
+        if loaded is False
+    ]
     _worker_linter.load_plugin_modules(_worker_linter._dynamic_plugins, force=True)
+    # The main process already emitted bad-plugin-value for these: forget those that
+    # still don't load, so that each worker does not emit it again.
+    for modname in already_reported:
+        if isinstance(_worker_linter._dynamic_plugins[modname], ModuleNotFoundError):
+            del _worker_linter._dynamic_plugins[modname]
     _worker_linter.load_plugin_configuration()
 
 
