@@ -40,3 +40,9 @@ if (e := lambda: 2) and e():  # [unnecessary-lambda-assignment]
 # Multi-assignments
 a = b = lambda: None  # [unnecessary-lambda-assignment]
 a, b = x = lambda: None, None  # [unnecessary-lambda-assignment]
+
+# Only annotated names, not attributes or subscripts.
+typed: Callable[[int], int] = lambda x: x + 1  # [unnecessary-lambda-assignment]
+callback: Callable
+obj.callback: Callable = lambda: None
+d["handler"]: Callable = lambda: None
