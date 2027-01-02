@@ -121,6 +121,15 @@ my_var8: _private_module_unreachable.Thing8
 _private_module_unreachable.Thing8()
 
 
+# A runtime use of a private import must not be masked by a function annotation.
+from argparse import _AttributeHolder  # [import-private-name]
+
+def show(value: _AttributeHolder):
+    return value
+
+obj = _AttributeHolder()
+
+
 # pylint: disable=too-few-public-methods
 class Regression6624:
     """Ensure that an import statement precedes this case."""

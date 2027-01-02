@@ -130,6 +130,9 @@ class PrivateImportChecker(BaseChecker):
         """
         if names and not self.populated_annotations:
             self._populate_type_annotations(node.root(), self.all_used_type_annotations)
+            self._mark_runtime_uses_of_annotations(
+                node.root(), self.all_used_type_annotations
+            )
             self.populated_annotations = True
 
         return [
@@ -181,6 +184,22 @@ class PrivateImportChecker(BaseChecker):
                 all_used_type_annotations[private_name] = (
                     self._assignments_call_private_name(name_assignments, private_name)
                 )
+
+    def _mark_runtime_uses_of_annotations(
+        self, node: nodes.NodeNG, all_used_type_annotations: dict[str, bool]
+    ) -> None:
+        """Marks names that are also used at runtime as not annotation-only."""
+        for name_node in node.nodes_of_class(nodes.Name):
+            if (
+                name_node.name in all_used_type_annotations
+                and not utils.is_node_in_type_annotation_context(name_node)
+            ):
+                _, assignments = name_node.lookup(name_node.name)
+                if any(
+                    isinstance(assignment, (nodes.Import, nodes.ImportFrom))
+                    for assignment in assignments
+                ):
+                    all_used_type_annotations[name_node.name] = False
 
     def _populate_type_annotations_function(
         self, node: nodes.FunctionDef, all_used_type_annotations: dict[str, bool]
