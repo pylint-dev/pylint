@@ -351,6 +351,7 @@ All messages in the warning category:
    warning/self-assigning-variable
    warning/self-cls-assignment
    warning/shadowed-import
+   warning/shadowed-submodule-import
    warning/shallow-copy-environ
    warning/signature-differs
    warning/subclassed-final-class

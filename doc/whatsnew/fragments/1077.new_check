@@ -1,0 +1,5 @@
+Add ``shadowed-submodule-import``, emitted when a name imported in a package's
+``__init__.py`` has the same name as one of the package's submodules, for example
+``from .send import send`` next to a ``send.py`` file. This message is disabled by default.
+
+Closes #1077
