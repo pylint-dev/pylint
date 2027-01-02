@@ -65,3 +65,8 @@ chained-comparison:306:7:306:65:test_a_call_written_twice_may_be_two_values:"Sim
 chained-comparison:314:7:314:42:test_an_operand_without_a_call_may_be_written_twice:"Simplify chained comparison between the operands: 0 < -apples < crates[0]":HIGH
 impossible-comparison:316:7:316:52:test_an_operand_without_a_call_may_be_written_twice:This comparison always evaluates to False:HIGH
 impossible-comparison:318:7:318:48:test_an_operand_without_a_call_may_be_written_twice:This comparison always evaluates to False:HIGH
+chained-comparison-all-equal:324:7:324:24:test_a_pair_compared_twice:"Simplify chained comparison cycle to equality between the operands: a == b":HIGH
+chained-comparison-all-equal:326:7:326:35:test_a_pair_compared_twice:"Simplify chained comparison cycle to equality between the operands: a == b == c":HIGH
+impossible-comparison:328:7:328:23:test_a_pair_compared_twice:This comparison always evaluates to False:HIGH
+impossible-comparison:330:7:330:34:test_a_pair_compared_twice:This comparison always evaluates to False:HIGH
+chained-comparison:332:7:332:23:test_a_pair_compared_twice:"Simplify chained comparison between the operands: a < b":HIGH

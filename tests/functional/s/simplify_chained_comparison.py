@@ -317,3 +317,19 @@ def test_an_operand_without_a_call_may_be_written_twice():
         pass
     if crates[0] > apples and apples > crates[0]: # [impossible-comparison]
         pass
+
+
+def test_a_pair_compared_twice(a, b, c):
+    # An equality agrees with a weak inequality, so these can be true.
+    if a == b and a <= b:  # [chained-comparison-all-equal]
+        pass
+    if a == b and b == c and a <= c:  # [chained-comparison-all-equal]
+        pass
+    if a == b and a < b:  # [impossible-comparison]
+        pass
+    if a == b and a < b and a <= b:  # [impossible-comparison]
+        pass
+    if a < b and a <= b:  # [chained-comparison]
+        pass
+    if a == b and a >= b:
+        pass
