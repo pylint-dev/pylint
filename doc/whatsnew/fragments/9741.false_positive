@@ -1,0 +1,5 @@
+Avoid suggesting the opposite ordering comparison with ``unnecessary-negation``
+when an inferred float may be NaN. For example, ``not 0.0 < value`` is true
+for NaN, while ``0.0 >= value`` is false.
+
+Refs #9741

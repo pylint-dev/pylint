@@ -85,3 +85,16 @@ def tolerated_set_subclass_statements():
         pass
     if not FrozenSetSubclass('bar') < FrozenSetSubclass('foobaz'):
         pass
+
+
+def float_comparisons(text):
+    """NaN makes both an ordering comparison and its reverse false."""
+    value = float(text)
+    if not 0.0 < value:
+        pass
+    if not value >= 1:
+        pass
+    if not value == 1:  # [unnecessary-negation]
+        pass
+    if not 0.0 < 1:  # [unnecessary-negation]
+        pass

@@ -14,3 +14,5 @@ unnecessary-negation:34:7:34:22:unnecessary_negation:"Consider changing ""not 2 
 unnecessary-negation:36:7:36:28:unnecessary_negation:"Consider changing ""not someint == 'test'"" to ""someint != 'test'""":UNDEFINED
 unnecessary-negation:38:7:38:27:unnecessary_negation:"Consider changing ""not someint is not 1"" to ""someint is 1""":UNDEFINED
 unnecessary-negation:40:7:40:32:unnecessary_negation:"Consider changing ""not someint not in [3, 4]"" to ""someint in [3, 4]""":UNDEFINED
+unnecessary-negation:97:7:97:21:float_comparisons:"Consider changing ""not value == 1"" to ""value != 1""":UNDEFINED
+unnecessary-negation:99:7:99:18:float_comparisons:"Consider changing ""not 0.0 < 1"" to ""0.0 >= 1""":UNDEFINED

@@ -70,6 +70,15 @@ class NotChecker(checkers.BaseChecker):
             for _type in (utils.node_type(left), utils.node_type(right)):
                 if not _type:
                     return
+                # An inferred float can be NaN. Both x < y and x >= y
+                # are then false, so negating one cannot give the other.
+                if (
+                    operator in {"<", "<=", ">", ">="}
+                    and isinstance(_type, astroid.Instance)
+                    and not isinstance(_type, nodes.Const)
+                    and _type.is_subtype_of("builtins.float")
+                ):
+                    return
                 if isinstance(_type, self.skipped_nodes):
                     return
                 if isinstance(_type, astroid.Instance) and any(
