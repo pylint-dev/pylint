@@ -2,9 +2,6 @@
 # For details: https://github.com/pylint-dev/pylint/blob/main/LICENSE
 # Copyright (c) https://github.com/pylint-dev/pylint/blob/main/CONTRIBUTORS.txt
 
-# Errors to fix: remove a line once the file is clean for it
-# pyright: reportOptionalContextManager=false
-
 """Check source code is ascii only or has an encoding declaration (PEP 263)."""
 
 from __future__ import annotations
@@ -146,7 +143,11 @@ class EncodingChecker(BaseTokenChecker, BaseRawFileChecker):
         """Inspect the source file to find encoding problem."""
         encoding = node.file_encoding if node.file_encoding else "ascii"
 
-        with node.stream() as stream:
+        stream = node.stream()
+        if stream is None:
+            return
+
+        with stream:
             for lineno, line in enumerate(stream):
                 self._check_encoding(lineno + 1, line, encoding)
 
