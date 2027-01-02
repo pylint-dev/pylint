@@ -7,3 +7,4 @@ bad-mcs-method-argument:30:4:30:15:Meta.method2:Metaclass method method2 should 
 no-classmethod-decorator:36:4:36:10:Meta:Consider using a decorator instead of calling classmethod:UNDEFINED
 bad-mcs-classmethod-argument:38:4:38:14:Meta.class2:Metaclass class method class2 should have 'mcs' as first argument:UNDEFINED
 no-classmethod-decorator:40:4:40:10:Meta:Consider using a decorator instead of calling classmethod:UNDEFINED
+bad-classmethod-argument:52:4:52:13:AliasedClassMethod.build:Class method build should have 'cls' as first argument:UNDEFINED

@@ -1,0 +1,6 @@
+``bad-classmethod-argument`` now also checks methods decorated with an
+aliased ``classmethod`` import, such as
+``from builtins import classmethod as cm``, instead of reporting
+``no-self-argument`` for them.
+
+Closes #12319

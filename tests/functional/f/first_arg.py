@@ -1,4 +1,4 @@
-# pylint: disable=missing-docstring
+# pylint: disable=missing-docstring,wrong-import-position
 """check for methods first arguments
 """
 
@@ -38,3 +38,16 @@ class Meta(type):
     def class2(other):  # [bad-mcs-classmethod-argument]
         pass
     class2 = classmethod(class2)  # [no-classmethod-decorator]
+
+
+from builtins import classmethod as aliased_classmethod
+
+
+class AliasedClassMethod:
+    @aliased_classmethod
+    def create(cls):
+        pass
+
+    @aliased_classmethod
+    def build(self):  # [bad-classmethod-argument]
+        pass
