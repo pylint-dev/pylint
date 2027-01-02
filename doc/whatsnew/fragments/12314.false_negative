@@ -1,0 +1,6 @@
+Fix a false negative in ``non-ascii-name`` where a name bound in a function was only
+reported if it was assigned directly in the body of the function. Names in nested blocks,
+tuple targets, assignment expressions, comprehensions and ``match`` patterns are now
+reported too, like they already were at module level.
+
+Closes #12314

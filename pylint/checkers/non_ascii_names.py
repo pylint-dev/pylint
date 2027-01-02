@@ -129,13 +129,10 @@ class NonAsciiNameChecker(base_checker.BaseChecker):
         # versions of variables, i.e. constants, inline variables etc.
         # To simplify we use only `variable` here, as we don't need to apply different
         # rules to different types of variables.
-        match frame := node.frame():
+        match node.frame():
             case nodes.FunctionDef():
-                if node.parent in frame.body:
-                    # Only perform the check if the assignment was done in within the body
-                    # of the function (and not the function parameter definition
-                    # (will be handled in visit_functiondef)
-                    # or within a decorator (handled in visit_call)
+                # The parameters are handled in visit_functiondef
+                if not isinstance(node.parent, nodes.Arguments):
                     self._check_name("variable", node.name, node)
             case nodes.ClassDef():
                 self._check_name("attr", node.name, node)

@@ -1,1 +1,12 @@
 non-ascii-name:6:4:6:8:okay:"Variable name ""łol"" contains a non-ASCII character, consider renaming it.":HIGH
+non-ascii-name:15:8:15:15:nested_blocks:"Variable name ""łol_if"" contains a non-ASCII character, consider renaming it.":HIGH
+non-ascii-name:18:8:18:16:nested_blocks:"Variable name ""łol_for"" contains a non-ASCII character, consider renaming it.":HIGH
+non-ascii-name:21:8:21:18:nested_blocks:"Variable name ""łol_while"" contains a non-ASCII character, consider renaming it.":HIGH
+non-ascii-name:24:8:24:17:nested_blocks:"Variable name ""łol_with"" contains a non-ASCII character, consider renaming it.":HIGH
+non-ascii-name:27:8:27:16:nested_blocks:"Variable name ""łol_try"" contains a non-ASCII character, consider renaming it.":HIGH
+non-ascii-name:29:4:30:25:nested_blocks:"Variable name ""łol_error"" contains a non-ASCII character, consider renaming it.":HIGH
+non-ascii-name:32:14:32:23:nested_blocks:"Variable name ""łol_case"" contains a non-ASCII character, consider renaming it.":HIGH
+non-ascii-name:38:11:38:21:other_targets:"Variable name ""łol_tuple"" contains a non-ASCII character, consider renaming it.":HIGH
+non-ascii-name:40:10:40:21:other_targets:"Variable name ""łol_walrus"" contains a non-ASCII character, consider renaming it.":HIGH
+non-ascii-name:42:32:42:43:other_targets:"Variable name ""łol_inline"" contains a non-ASCII character, consider renaming it.":HIGH
+non-ascii-name:45:14:45:28:parameter:"Argument name ""łol_parameter"" contains a non-ASCII character, consider renaming it.":HIGH
