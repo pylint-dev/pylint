@@ -1,0 +1,4 @@
+On Windows, pylint no longer lists the same directories again for every path it is
+given, which makes it faster to start when many files are passed at once.
+
+Refs #12184

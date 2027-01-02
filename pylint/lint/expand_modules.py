@@ -102,7 +102,9 @@ def _list_directory(directory: str) -> list[str]:
         return []
 
 
-def _canonical_case_path(path: str) -> str:
+def _canonical_case_path(
+    path: str, listings: dict[str, list[str]] | None = None
+) -> str:
     """Return ``path`` spelled with the capitalization the file system uses.
 
     Case-insensitive file systems accept ``tests/Sandpit/mod.py`` for
@@ -111,15 +113,22 @@ def _canonical_case_path(path: str) -> str:
     trigger messages such as ``invalid-name`` and be linted twice when both
     spellings are given. Only the capitalization is replaced, so symlinks are
     left untouched and paths that do not exist are returned unchanged.
+
+    ``listings`` keeps the directory listings between calls, so that the
+    directories shared by many paths are only listed once.
     """
     if not _is_case_insensitive_fs():
         return path
+    if listings is None:
+        listings = {}
     head, tail = os.path.split(path)
     if head == path:
         return path
     if head:
-        head = _canonical_case_path(head)
-    names = _list_directory(head)
+        head = _canonical_case_path(head, listings)
+    if head not in listings:
+        listings[head] = _list_directory(head)
+    names = listings[head]
     if tail in names:
         return os.path.join(head, tail)
     expected = tail.casefold()
@@ -147,6 +156,7 @@ def expand_modules(
     result: dict[str, ModuleDescriptionDict] = {}
     errors: list[ErrorDescriptionDict] = []
     path = sys.path.copy()
+    listings: dict[str, list[str]] = {}
 
     for something in files_or_modules:
         if _is_ignored_file(
@@ -165,7 +175,7 @@ def expand_modules(
         # file system's own capitalization: use the latter so that the derived
         # module name and path stay the same for differently cased inputs. Ignore
         # lists above keep matching the path as it was given.
-        something = _canonical_case_path(something)
+        something = _canonical_case_path(something, listings)
         basename = os.path.basename(something)
         module_package_path = discover_package_path(something, source_roots)
         additional_search_path = [".", module_package_path, *path]
