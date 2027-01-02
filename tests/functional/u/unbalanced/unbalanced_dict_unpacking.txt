@@ -18,3 +18,4 @@ unbalanced-dict-unpacking:98:0:99:8::"Possible unbalanced dict unpacking with {1
 unbalanced-dict-unpacking:101:0:102:8::"Possible unbalanced dict unpacking with {1: 2, 3: (4, 5)}.values(): left side has 2 labels, right side has 1 value":INFERENCE
 unbalanced-dict-unpacking:104:0:105:8::"Possible unbalanced dict unpacking with {1: (2, 3, 4), 5: (6, 7)}.values(): left side has 2 labels, right side has 3 values":INFERENCE
 unbalanced-dict-unpacking:107:0:108:8::"Possible unbalanced dict unpacking with {1: (2, 3, 4), 5: (6, 7)}.values(): left side has 3 labels, right side has 2 values":INFERENCE
+unbalanced-dict-unpacking:149:0:149:35::"Possible unbalanced dict unpacking with dict_never_resized(): left side has 2 labels, right side has 1 value":INFERENCE

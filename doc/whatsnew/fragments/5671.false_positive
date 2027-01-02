@@ -1,0 +1,5 @@
+Fix false positives for ``unbalanced-tuple-unpacking`` and ``unbalanced-dict-unpacking``
+when a list, set or dict is resized after it is created, for example when an empty list
+is filled with ``append()`` in a loop and then returned.
+
+Closes #5671
