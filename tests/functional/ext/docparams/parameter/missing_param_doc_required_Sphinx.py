@@ -514,3 +514,100 @@ def test_finds_compact_container_types_sphinx_four(named_arg):
     :rtype: list[tokenize.TokenInfo]
     """
     return named_arg
+
+
+def test_documented_type_mismatch(count: int):  # [differing-type-doc]
+    """Accept a count.
+
+    :param count: The count.
+    :type count: str
+    """
+
+
+def test_inline_type_mismatch(item: bytes, /, *, count: int):  # [differing-type-doc]
+    """Accept an item and a count.
+
+    :param str item: The item.
+    :param str count: The count.
+    """
+
+
+def test_documented_type_matches(count: int):
+    """Accept a count.
+
+    :param int count: The count.
+    """
+
+
+def test_leave_complex_types_to_documentation(items: list[int], count: int):
+    """Accept a list and count.
+
+    :param list items: The items.
+    :param count: The count.
+    :type count: int or str
+    """
+
+
+def test_leave_continued_type_to_documentation(value: str):
+    """Accept a string or count.
+
+    :param value: The value.
+    :type value: int
+        or str
+    """
+
+
+def test_leave_literal_block_to_documentation(value: str):
+    """Document a string and show a separate example.
+
+    :param str value: The value.
+
+    .. code-block:: rst
+
+        :type value: int
+    """
+
+
+def test_leave_epytext_types_to_documentation(value: str):
+    """Accept a string.
+
+    @param value: The value.
+    @type value: int
+    """
+
+
+class DocumentedType:
+    """A custom type."""
+
+
+def test_unresolved_or_custom_documented_type(other: str, value: DocumentedType):
+    """Accept an unrecognized type and a custom type.
+
+    :param ExternalType other: The first value.
+    :param str value: The second value.
+    """
+
+
+def test_untyped_doc_and_unannotated_parameter(count: int, name):
+    """Accept a count and name.
+
+    :param count: The count.
+    :param str name: The name.
+    """
+
+
+def test_builtin_doc_name_is_shadowed(str):  # pylint: disable=redefined-builtin
+    """Accept a custom factory.
+
+    :param str str: A class factory.
+    """
+
+    def make_count(count: int):
+        """Use the factory as a documented type.
+
+        :param count: The count.
+        :type count: str
+        """
+        return count
+
+    return make_count
