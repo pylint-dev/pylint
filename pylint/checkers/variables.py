@@ -112,6 +112,19 @@ def _wildcard_import_binds(stmt: nodes.ImportFrom, name: str) -> bool:
         return False
 
 
+def _is_defined_by(definition: nodes.NodeNG, name: str) -> bool:
+    """Check if a definition of a name really binds it.
+
+    astroid adds all the public names of a module to the locals for a
+    `from X import *`, including the ones that its ``__all__`` leaves out.
+    """
+    return (
+        not isinstance(definition, nodes.ImportFrom)
+        or not any(node_name[0] == "*" for node_name in definition.names)
+        or _wildcard_import_binds(definition, name)
+    )
+
+
 def _get_unpacking_extra_info(node: nodes.Assign, inferred: InferenceResult) -> str:
     """Return extra information to add to the message for unpacking-non-sequence
     and unbalanced-tuple/dict-unpacking errors.
@@ -1797,8 +1810,13 @@ class VariablesChecker(BaseChecker):
             return
         globs = node.root().globals
         for name, stmt in node.items():
-            if name in globs and not isinstance(stmt, nodes.Global):
-                definition = globs[name][0]
+            definitions = [
+                definition
+                for definition in globs.get(name, ())
+                if _is_defined_by(definition, name)
+            ]
+            if definitions and not isinstance(stmt, nodes.Global):
+                definition = definitions[0]
                 if (
                     isinstance(definition, nodes.ImportFrom)
                     and definition.modname == FUTURE
@@ -1809,14 +1827,14 @@ class VariablesChecker(BaseChecker):
                 # Do not take in account redefined names for the purpose
                 # of type checking.:
                 if any(
-                    in_type_checking_block(definition) for definition in globs[name]
+                    in_type_checking_block(definition) for definition in definitions
                 ):
                     continue
 
                 # Suppress emitting the message if the outer name is in the
                 # scope of an exception assignment.
                 # For example: the `e` in `except ValueError as e`
-                match globs[name][0]:
+                match definition:
                     case nodes.AssignName(parent=nodes.ExceptHandler()):
                         continue
 
