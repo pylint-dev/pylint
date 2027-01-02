@@ -455,7 +455,8 @@ class ImportsChecker(DeprecatedMixin, BaseChecker):
                 "metavar": "<modules>",
                 "help": (
                     "List of modules that can be imported at any level, not just "
-                    "the top level one."
+                    "the top level one. This only affects import-outside-toplevel, "
+                    "not wrong-import-position."
                 ),
             },
         ),
