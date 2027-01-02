@@ -15,6 +15,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from pylint.config.argument import _yn_transformer
+from pylint.config.callback_actions import _ErrorsOnlyModeAction
 from pylint.config.utils import _parse_rich_type_value
 
 if TYPE_CHECKING:
@@ -178,7 +179,7 @@ class _ConfigurationFileParser:
         store_true_options = {
             opt_string.lstrip("-")
             for action in self.linter._arg_parser._actions
-            if isinstance(action, argparse._StoreTrueAction)
+            if isinstance(action, (argparse._StoreTrueAction, _ErrorsOnlyModeAction))
             for opt_string in action.option_strings
         }
         try:

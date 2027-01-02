@@ -424,3 +424,18 @@ exit-zero = maybe
 """)
     _, options = _RawConfParser.parse_ini_file(config_file, {"exit-zero"})
     assert options == ["--exit-zero", "maybe"]
+
+
+@pytest.mark.parametrize("value, expected", [("false", False), ("true", True)])
+@pytest.mark.parametrize(
+    "name, section",
+    [("pyproject.toml", "tool.pylint.main"), ("pylintrc", "MAIN")],
+)
+def test_errors_only_boolean(
+    tmp_path: Path, name: str, section: str, value: str, expected: bool
+) -> None:
+    """A false value for errors-only leaves errors-only mode off."""
+    config_file = tmp_path / name
+    config_file.write_text(f"[{section}]\nerrors-only = {value}\n")
+    runner = run_using_a_configuration_file(config_file, str(EMPTY_MODULE))
+    assert runner.linter._error_mode is expected
