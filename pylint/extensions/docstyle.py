@@ -2,9 +2,6 @@
 # For details: https://github.com/pylint-dev/pylint/blob/main/LICENSE
 # Copyright (c) https://github.com/pylint-dev/pylint/blob/main/CONTRIBUTORS.txt
 
-# Errors to fix: remove a line once the file is clean for it
-# pyright: reportArgumentType=false
-
 from __future__ import annotations
 
 import linecache
@@ -66,9 +63,11 @@ class DocStringStyleChecker(checkers.BaseChecker):
         # Use "linecache", instead of node.as_string(), because the latter
         # looses the original form of the docstrings.
 
-        if docstring:
+        # A module built without a source file has no lines to read back.
+        filename = node.root().file
+        if docstring and filename is not None:
             lineno = node.fromlineno + 1
-            line = linecache.getline(node.root().file, lineno).lstrip()
+            line = linecache.getline(filename, lineno).lstrip()
             if line and line.find('"""') == 0:
                 return
             if line and "'''" in line:
