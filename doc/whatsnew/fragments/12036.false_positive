@@ -1,0 +1,3 @@
+``use-maxsplit-arg`` is no longer emitted when the index of the split result can hold several values, for example ``0 if cond else -1``, where the suggested ``maxsplit=1`` would change the result.
+
+Refs #12036
