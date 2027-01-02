@@ -19,6 +19,22 @@ class TestNonAsciiChecker(pylint.testutils.CheckerTestCase):
     CHECKER_CLASS = pylint.checkers.non_ascii_names.NonAsciiNameChecker
     checker: pylint.checkers.non_ascii_names.NonAsciiNameChecker
 
+    def test_uninferable_instance_attribute(self) -> None:
+        node = astroid.extract_node("class Example: pass")
+        assert isinstance(node, nodes.ClassDef)
+        node.instance_attrs["naïve"] = [astroid.Uninferable]
+
+        with self.assertAddsMessages(
+            pylint.testutils.MessageTest(
+                msg_id="non-ascii-name",
+                node=node,
+                args=("Attribute", "naïve"),
+                confidence=pylint.interfaces.HIGH,
+            ),
+            ignore_position=True,
+        ):
+            self.checker.visit_classdef(node)
+
     def test_kwargs_and_position_only(self) -> None:
         """Even the new position only and keyword only should be found."""
         node = astroid.extract_node("""

@@ -2,9 +2,6 @@
 # For details: https://github.com/pylint-dev/pylint/blob/main/LICENSE
 # Copyright (c) https://github.com/pylint-dev/pylint/blob/main/CONTRIBUTORS.txt
 
-# Errors to fix: remove a line once the file is clean for it
-# pyright: reportArgumentType=false
-
 """All alphanumeric unicode character are allowed in Python but due
 to similarities in how they look they can be confused.
 
@@ -151,7 +148,8 @@ class NonAsciiNameChecker(base_checker.BaseChecker):
         self._check_name("class", node.name, node)
         for attr, anodes in node.instance_attrs.items():
             if not any(node.instance_attr_ancestors(attr)):
-                self._check_name("attr", attr, anodes[0])
+                location = anodes[0] if isinstance(anodes[0], nodes.NodeNG) else node
+                self._check_name("attr", attr, location)
 
     def _check_module_import(self, node: nodes.ImportFrom | nodes.Import) -> None:
         for module_name, alias in node.names:
