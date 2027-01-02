@@ -1,0 +1,4 @@
+Fixed a false positive ``consider-using-enumerate`` when the loop index is only
+used in an augmented assignment target, e.g. ``values[i] *= factor``.
+
+Closes #11304
