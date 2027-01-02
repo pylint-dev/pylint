@@ -1,0 +1,3 @@
+Avoid a false positive for ``repeated-keyword`` when a key is popped from a dictionary immediately before unpacking it in a call.
+
+Refs #7614

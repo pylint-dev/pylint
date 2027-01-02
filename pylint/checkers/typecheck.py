@@ -912,6 +912,36 @@ def _is_invalid_isinstance_type(arg: nodes.NodeNG) -> bool:
     return True
 
 
+def _keyword_was_popped(node: nodes.Call, keyword: str) -> bool:
+    """Recognize a key popped just before unpacking the original dictionary."""
+    # Astroid infers the original literal, without the effects of pop().
+    if not isinstance(node.parent, (nodes.Expr, nodes.Assign, nodes.Return)):
+        return False
+
+    match node.parent.previous_sibling():
+        case nodes.Assign(
+            targets=[nodes.AssignName(name=target)],
+            value=nodes.Call(
+                func=nodes.Attribute(expr=nodes.Name(name=mapping), attrname="pop"),
+                args=[nodes.Const(value=key)],
+                keywords=[],
+            ),
+        ) if (
+            key == keyword and target != mapping
+        ):
+            # Other unpackings or argument side effects could introduce the key.
+            unpackings = node.kwargs
+            args = itertools.chain(node.args, (kw.value for kw in node.keywords))
+            return (
+                isinstance(node.func, nodes.Name)
+                and len(unpackings) == 1
+                and isinstance(unpackings[0].value, nodes.Name)
+                and unpackings[0].value.name == mapping
+                and all(isinstance(arg, (nodes.Name, nodes.Const)) for arg in args)
+            )
+    return False
+
+
 class TypeChecker(BaseChecker):
     """Try to find bugs in the code using type inference."""
 
@@ -1659,7 +1689,8 @@ accessed. Python regular expressions are accepted.",
 
         # Warn about duplicated keyword arguments, such as `f=24, **{'f': 24}`
         for keyword in call_site.duplicated_keywords:
-            self.add_message("repeated-keyword", node=node, args=(keyword,))
+            if not _keyword_was_popped(node, keyword):
+                self.add_message("repeated-keyword", node=node, args=(keyword,))
 
         if call_site.has_invalid_arguments() or call_site.has_invalid_keywords():
             # Can't make sense of this.
