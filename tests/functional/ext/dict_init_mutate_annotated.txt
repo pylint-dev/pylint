@@ -1,0 +1,4 @@
+dict-init-mutate:4:0:4:27::"Declare all known key/values when initializing the dictionary: config: dict[str, int] = {'a': 1, 'b': 2}":HIGH
+dict-init-mutate:8:0:8:35::"Declare all known key/values when initializing the dictionary: settings: dict[str, int] = {'a': 1, 'b': 2}":HIGH
+dict-init-mutate:25:4:25:31:function:"Declare all known key/values when initializing the dictionary: counts: dict[str, int] = {'one': 1}":HIGH
+dict-init-mutate:33:4:33:32:Holder:"Declare all known key/values when initializing the dictionary: mapping: dict[str, int] = {'a': 1}":HIGH

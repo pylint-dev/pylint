@@ -1,0 +1,4 @@
+Fix a false negative for ``dict-init-mutate`` when the dictionary is initialized with an
+annotated assignment, such as ``config: dict[str, int] = {}``.
+
+Refs #12375
