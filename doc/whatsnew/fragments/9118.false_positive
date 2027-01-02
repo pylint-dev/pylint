@@ -1,0 +1,3 @@
+Fixed a false positive ``logging-too-many-args`` when a logging format string uses ``%`` formatting with ``logging-format-style=new`` or ``{}`` formatting with ``logging-format-style=old``.
+
+Closes #9118
