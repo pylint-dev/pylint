@@ -208,6 +208,25 @@ def _annotations_list(args_node: nodes.Arguments) -> list[nodes.NodeNG]:
     )
 
 
+def args_with_signature_annotation(args_node: nodes.Arguments) -> set[str]:
+    """Return names annotated in the signature, excluding type comments."""
+    names = {
+        arg.name
+        for args, annotations in (
+            (args_node.posonlyargs, args_node.posonlyargs_annotations),
+            (args_node.args, args_node.annotations),
+            (args_node.kwonlyargs, args_node.kwonlyargs_annotations),
+        )
+        for arg, annotation in zip(args, annotations, strict=True)
+        if annotation is not None
+    }
+    if args_node.vararg and args_node.varargannotation is not None:
+        names.add(args_node.vararg)
+    if args_node.kwarg and args_node.kwargannotation is not None:
+        names.add(args_node.kwarg)
+    return names
+
+
 def args_with_annotation(args_node: nodes.Arguments) -> set[str]:
     result = set()
     annotations = _annotations_list(args_node)

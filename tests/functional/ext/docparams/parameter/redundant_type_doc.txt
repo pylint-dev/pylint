@@ -1,0 +1,4 @@
+redundant-type-doc:4:0:4:9:greet:"Parameter types specified in both the signature and the docstring for ""name""":HIGH
+redundant-type-doc:16:0:16:16:format_value:"Parameter types specified in both the signature and the docstring for ""digits, value""":HIGH
+redundant-type-doc:27:0:27:9:scale:"Parameter types specified in both the signature and the docstring for ""height, width""":HIGH
+redundant-type-doc:40:0:40:11:collect:"Parameter types specified in both the signature and the docstring for ""items, options""":HIGH

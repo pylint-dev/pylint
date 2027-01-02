@@ -1,0 +1,9 @@
+[MAIN]
+load-plugins = pylint.extensions.docparams
+
+[MESSAGES CONTROL]
+disable = all
+enable = redundant-type-doc,useless-suppression
+
+[VARIABLES]
+ignored-argument-names = ^(_.*|reserved)$

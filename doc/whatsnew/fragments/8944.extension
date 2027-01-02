@@ -1,0 +1,5 @@
+The ``docparams`` extension now offers ``redundant-type-doc``, a warning for
+parameters with a type in both the signature and the docstring.
+The warning is disabled by default.
+
+Closes #8944
