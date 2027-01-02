@@ -1,0 +1,4 @@
+Fix a false positive for ``consider-using-with`` when the resource is assigned
+with a type annotation and then used in a ``with`` block.
+
+Closes #12320

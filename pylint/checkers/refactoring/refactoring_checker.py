@@ -352,6 +352,7 @@ class ConsiderUsingWithStack:
         self.module_scope.clear()
 
 
+# pylint: disable-next = too-many-public-methods
 class RefactoringChecker(checkers.BaseTokenChecker):
     """Looks for code which can be refactored.
 
@@ -2107,6 +2108,11 @@ class RefactoringChecker(checkers.BaseTokenChecker):
         self._append_context_managers_to_stack(node)
         self.visit_return(node)  # remaining checks are identical as for return nodes
 
+    @utils.only_required_for_messages("consider-using-with")
+    def visit_annassign(self, node: nodes.AnnAssign) -> None:
+        if node.value is not None:
+            self._append_context_managers_to_stack(node)
+
     @utils.only_required_for_messages(
         "simplify-boolean-expression",
         "consider-using-ternary",
@@ -2139,20 +2145,23 @@ class RefactoringChecker(checkers.BaseTokenChecker):
             suggestion = f"{truth_value.as_string()} if {cond.as_string()} else {false_value.as_string()}"
         self.add_message(message, node=node, args=(suggestion,), confidence=INFERENCE)
 
-    def _append_context_managers_to_stack(self, node: nodes.Assign) -> None:
+    def _append_context_managers_to_stack(
+        self, node: nodes.Assign | nodes.AnnAssign
+    ) -> None:
         if _is_inside_context_manager(node):
             # if we are inside a context manager itself, we assume that it will handle
             # the resource management itself.
             return
-        if isinstance(node.targets[0], (nodes.Tuple, nodes.List, nodes.Set)):
-            assignees = node.targets[0].elts
+        target = node.target if isinstance(node, nodes.AnnAssign) else node.targets[0]
+        if isinstance(target, (nodes.Tuple, nodes.List, nodes.Set)):
+            assignees = target.elts
             value = utils.safe_infer(node.value)
             if value is None or not hasattr(value, "elts"):
                 # We cannot deduce what values are assigned, so we have to skip this
                 return
             values = value.elts
         else:
-            assignees = [node.targets[0]]
+            assignees = [target]
             values = [node.value]
         if any(isinstance(n, UninferableBase) for n in (assignees, values)):
             return
