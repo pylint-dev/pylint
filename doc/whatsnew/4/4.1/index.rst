@@ -447,7 +447,7 @@ Breaking Changes
 New Features
 ------------
 
-- Add support for ``ignore-pattern-in-long-lines`` to allow ignoring specific parts of a line when checking line length.
+- Add support for :ref:`ignore-pattern-in-long-lines <ignore-pattern-in-long-lines-option>` to allow ignoring specific parts of a line when checking line length.
 
   Refs #3352 (`#3352 <https://github.com/pylint-dev/pylint/issues/3352>`_)
 
@@ -691,7 +691,7 @@ False Negatives Fixed
 - The ``docparams`` extension now emits ``multiple-constructor-doc`` when
   constructor parameters are documented in both the class docstring and the
   constructor docstring, even when the constructor method is skipped by
-  ``no-docstring-rgx``.
+  :ref:`no-docstring-rgx <no-docstring-rgx-option>`.
 
   Closes #6692 (`#6692 <https://github.com/pylint-dev/pylint/issues/6692>`_)
 
@@ -781,7 +781,7 @@ Other Bug Fixes
 
   Closes #3716 (`#3716 <https://github.com/pylint-dev/pylint/issues/3716>`_)
 
-- Repeated ``--output-format`` options now write reports to every requested file instead of only the last one.
+- Repeated :ref:`--output-format <output-format-option>` options now write reports to every requested file instead of only the last one.
 
   Closes #8147 (`#8147 <https://github.com/pylint-dev/pylint/issues/8147>`_)
 
@@ -824,7 +824,7 @@ Other Bug Fixes
   Refs #10982 (`#10982 <https://github.com/pylint-dev/pylint/issues/10982>`_)
 
 - Fixed inflated message occurrence counts in the final ``Messages`` report when
-  running pylint in parallel mode with ``--jobs`` greater than 1.
+  running pylint in parallel mode with :ref:`--jobs <jobs-option>` greater than 1.
 
   Closes #10996 (`#10996 <https://github.com/pylint-dev/pylint/issues/10996>`_)
 
@@ -876,9 +876,9 @@ Other Changes
 
   Closes #5038 (`#5038 <https://github.com/pylint-dev/pylint/issues/5038>`_)
 
-- You can now set the ``files`` option in configuration files and on the command line.
-  Passing files without the ``--files`` flag is still supported. This allows to set
-  ``files`` to ``files = my_source_directory`` and invoking ``pylint`` with only
+- You can now set the :ref:`files <files-option>` option in configuration files and on the command line.
+  Passing files without the :ref:`--files <files-option>` flag is still supported. This allows to set
+  :ref:`files <files-option>` to ``files = my_source_directory`` and invoking ``pylint`` with only
   the ``pylint`` command similar to how other CLI tools allow to do so.
   The help message can always be invoked with ``pylint -h`` or ``pylint --help``.
   Without ``files`` in the configuration and without positional arguments, ``pylint``
@@ -900,7 +900,7 @@ Other Changes
 
 - Document that the ``wrong-import-order`` (C0411) classification of imports as
   third-party vs first-party depends on the current working directory and
-  recommend ``known-first-party`` as the deterministic workaround.
+  recommend :ref:`known-first-party <known-first-party-option>` as the deterministic workaround.
 
   Closes #8801 (`#8801 <https://github.com/pylint-dev/pylint/issues/8801>`_)
 
