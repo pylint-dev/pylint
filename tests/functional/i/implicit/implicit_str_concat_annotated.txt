@@ -1,0 +1,3 @@
+implicit-str-concat:4:0:None:None::Implicit string concatenation found in assignment:HIGH
+implicit-str-concat:16:0:None:None::Implicit string concatenation found in assignment:HIGH
+implicit-str-concat:21:0:None:None::Implicit string concatenation found in assignment:HIGH

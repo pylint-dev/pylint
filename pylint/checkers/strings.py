@@ -837,9 +837,11 @@ class StringConstantChecker(BaseTokenChecker, BaseRawFileChecker):
     def visit_tuple(self, node: nodes.Tuple) -> None:
         self.check_for_concatenated_strings(node.elts, "tuple")
 
-    def visit_assign(self, node: nodes.Assign) -> None:
+    def visit_assign(self, node: nodes.Assign | nodes.AnnAssign) -> None:
         if isinstance(node.value, nodes.Const) and isinstance(node.value.value, str):
             self.check_for_concatenated_strings([node.value], "assignment")
+
+    visit_annassign = visit_assign
 
     def check_for_consistent_string_delimiters(
         self, tokens: Iterable[tokenize.TokenInfo]
