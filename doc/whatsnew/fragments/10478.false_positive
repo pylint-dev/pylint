@@ -1,0 +1,4 @@
+Avoid ``consider-using-namedtuple-or-dataclass`` when dictionary entries
+are unpacked as keyword arguments.
+
+Closes #10478

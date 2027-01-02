@@ -77,3 +77,19 @@ MAPPING_12 = {
     "entry_1": "",
     "entry_2": "",
 }
+
+
+LINE_PARAMS = {
+    "regression": {"color": "green", "linewidth": 3, "linestyle": "dashed"},
+    "diagonal": {"color": "red", "linewidth": 2},
+}
+
+
+def plot_line(plot, line_type):
+    plot(**LINE_PARAMS[line_type])
+
+
+def plot_other(plot, options, key):
+    plot(color=options[key])
+    plot(**options[key])
+    plot(**options)
