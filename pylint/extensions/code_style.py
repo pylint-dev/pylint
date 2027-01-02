@@ -2,16 +2,13 @@
 # For details: https://github.com/pylint-dev/pylint/blob/main/LICENSE
 # Copyright (c) https://github.com/pylint-dev/pylint/blob/main/CONTRIBUTORS.txt
 
-# Errors to fix: remove a line once the file is clean for it
-# pyright: reportArgumentType=false
-# pyright: reportAttributeAccessIssue=false
-
 from __future__ import annotations
 
 import difflib
 from typing import TYPE_CHECKING, TypeGuard, cast
 
 from astroid import nodes
+from astroid.typing import InferenceResult
 
 from pylint.checkers import BaseChecker, utils
 from pylint.checkers.utils import only_required_for_messages, safe_infer
@@ -21,7 +18,7 @@ if TYPE_CHECKING:
     from pylint.lint import PyLinter
 
 
-_KeyTuple = tuple[type[nodes.NodeNG], str]
+_KeyTuple = tuple[type[InferenceResult], str]
 
 
 class CodeStyleChecker(BaseChecker):
@@ -226,21 +223,23 @@ class CodeStyleChecker(BaseChecker):
             return
 
         # All dict_values are itself either list or tuple nodes
-        if len(node.items) > 1 and all(
-            isinstance(dict_value, (nodes.List, nodes.Tuple))
+        sublists = [
+            dict_value.elts
             for _, dict_value in node.items
-        ):
+            if isinstance(dict_value, (nodes.List, nodes.Tuple))
+        ]
+        if len(node.items) > 1 and len(sublists) == len(node.items):
             # Make sure all sublists have the same length > 0
-            list_length = len(node.items[0][1].elts)
+            list_length = len(sublists[0])
             if list_length == 0:
                 return
-            for _, dict_value in node.items[1:]:
-                if len(dict_value.elts) != list_length:
+            for sublist in sublists[1:]:
+                if len(sublist) != list_length:
                     return
 
             # Make sure at least one list entry isn't a dict
-            for _, dict_value in node.items:
-                if all(isinstance(entry, nodes.Dict) for entry in dict_value.elts):
+            for sublist in sublists:
+                if all(isinstance(entry, nodes.Dict) for entry in sublist):
                     return
 
             self.add_message("consider-using-namedtuple-or-dataclass", node=node)
