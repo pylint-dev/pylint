@@ -7,3 +7,7 @@ used-before-assignment:121:14:121:24:bare_annotation_except_assignment:Using var
 used-before-assignment:142:14:142:19:bare_annotation_try_finally:Using variable 'value' before assignment:CONTROL_FLOW
 used-before-assignment:151:14:151:19:bare_annotation_try_except:Using variable 'value' before assignment:CONTROL_FLOW
 used-before-assignment:213:14:213:24:bare_annotation_except_with_if_elif:Using variable 'error_code' before assignment:CONTROL_FLOW
+used-before-assignment:238:14:238:19:skipped_assignment_expression:Using variable 'value' before assignment:HIGH
+used-before-assignment:248:14:248:19:assignment_expression_in_one_branch:Using variable 'value' before assignment:HIGH
+used-before-assignment:278:10:278:15:assignment_expression_under_false_test:Using variable 'value' before assignment:HIGH
+used-before-assignment:313:10:313:15:assignment_expression_in_skipped_else:Using variable 'value' before assignment:HIGH
