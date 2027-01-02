@@ -1,0 +1,4 @@
+``consider-using-any-or-all`` now parenthesizes conditional expressions used as the
+iterable so that the suggested generator expression is valid Python.
+
+Refs #12059
