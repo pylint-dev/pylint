@@ -1379,19 +1379,6 @@ class PyLinter(
             )
             return
 
-        # update stats
-        msg_cat = MSG_TYPES[message_definition.msgid[0]]
-        self.msg_status |= MSG_TYPES_STATUS[message_definition.msgid[0]]
-        self.stats.increase_single_message_count(msg_cat, 1)
-        self.stats.increase_single_module_message_count(self.current_name, msg_cat, 1)
-        try:
-            self.stats.by_msg[message_definition.symbol] += 1
-        except KeyError:
-            self.stats.by_msg[message_definition.symbol] = 1
-        # Interpolate arguments into message string
-        msg = message_definition.msg
-        if args is not None:
-            msg %= args
         # get module and object
         if node is None:
             module, obj = self.current_name, ""
@@ -1403,21 +1390,49 @@ class PyLinter(
             path = abspath.replace(self.reporter.path_strip_prefix, "", 1)
         else:
             path = "configuration"
-        # add the message
+        self._emit_message(
+            message_definition,
+            args,
+            confidence,
+            MessageLocationTuple(
+                abspath or "",
+                path,
+                module or "",
+                obj,
+                line or 1,
+                col_offset or 0,
+                end_lineno,
+                end_col_offset,
+            ),
+            self.current_name,
+        )
+
+    def _emit_message(
+        self,
+        message_definition: MessageDefinition,
+        args: Any | None,
+        confidence: interfaces.Confidence,
+        location: MessageLocationTuple,
+        stats_module: str,
+    ) -> None:
+        """Count an enabled message in ``stats_module`` and send it to the reporter."""
+        msg_cat = MSG_TYPES[message_definition.msgid[0]]
+        self.msg_status |= MSG_TYPES_STATUS[message_definition.msgid[0]]
+        self.stats.increase_single_message_count(msg_cat, 1)
+        self.stats.increase_single_module_message_count(stats_module, msg_cat, 1)
+        try:
+            self.stats.by_msg[message_definition.symbol] += 1
+        except KeyError:
+            self.stats.by_msg[message_definition.symbol] = 1
+        # Interpolate arguments into message string
+        msg = message_definition.msg
+        if args is not None:
+            msg %= args
         self.reporter.handle_message(
             Message(
                 message_definition.msgid,
                 message_definition.symbol,
-                MessageLocationTuple(
-                    abspath or "",
-                    path,
-                    module or "",
-                    obj,
-                    line or 1,
-                    col_offset or 0,
-                    end_lineno,
-                    end_col_offset,
-                ),
+                location,
                 msg,
                 confidence,
             )
@@ -1454,6 +1469,62 @@ class PyLinter(
                 col_offset,
                 end_lineno,
                 end_col_offset,
+            )
+
+    def add_message_at_location(
+        self,
+        msgid: str,
+        *,
+        module: str | None = None,
+        filepath: str | None = None,
+        lineno: int | None = None,
+        col_offset: int | None = None,
+        end_lineno: int | None = None,
+        end_col_offset: int | None = None,
+        args: Any | None = None,
+        confidence: interfaces.Confidence = interfaces.UNDEFINED,
+    ) -> None:
+        """Add a message at an explicit location instead of the one of a node.
+
+        ``module`` and ``filepath`` default to the module and file being checked.
+        Raises ``InvalidMessageError`` for a message that must be given a node.
+        """
+        if module is None:
+            module = self.current_name
+        abspath = filepath if filepath is not None else self.current_file
+        if abspath is not None:
+            path = abspath.replace(self.reporter.path_strip_prefix, "", 1)
+        else:
+            path = "configuration"
+        location = MessageLocationTuple(
+            abspath or "",
+            path,
+            module,
+            "",
+            lineno or 1,
+            col_offset or 0,
+            end_lineno,
+            end_col_offset,
+        )
+        # Count the message in the module it is reported in. A module this run
+        # did not check has no entry, and creating one would count it as checked.
+        stats_module = module if module in self.stats.by_module else self.current_name
+        for message_definition in self.msgs_store.get_message_definitions(msgid):
+            message_definition.check_message_definition(lineno, None)
+            if (
+                confidence.name not in self.config.confidence
+                or not self._is_one_message_enabled(message_definition.msgid, lineno)
+            ):
+                self.file_state.handle_ignored_message(
+                    self._get_message_state_scope(
+                        message_definition.msgid, lineno, confidence
+                    ),
+                    message_definition.msgid,
+                    lineno,
+                )
+                continue
+            self._emit_message(
+                message_definition, args, confidence, location, stats_module
             )
 
     def add_ignored_message(

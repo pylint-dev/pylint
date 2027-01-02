@@ -592,6 +592,93 @@ def test_message_confidence_none_is_deprecated() -> None:
     assert message.confidence == interfaces.UNDEFINED
 
 
+def test_add_message_at_location(linter: PyLinter) -> None:
+    linter.set_reporter(testutils.GenericTestReporter())
+    linter.open()
+    linter.set_current_module("current_module", "/fake/current.py")
+    linter.add_message_at_location(
+        "C0301",
+        module="other_module",
+        filepath="/fake/other.py",
+        lineno=10,
+        col_offset=5,
+        end_lineno=12,
+        end_col_offset=20,
+        args=(1, 2),
+    )
+    assert len(linter.reporter.messages) == 1
+    location = linter.reporter.messages[0].location
+    assert location.module == "other_module"
+    assert location.abspath == "/fake/other.py"
+    assert location.path == "/fake/other.py"
+    assert location.obj == ""
+    assert location.line == 10
+    assert location.column == 5
+    assert location.end_line == 12
+    assert location.end_column == 20
+
+
+def test_add_message_at_location_defaults_to_current_module(linter: PyLinter) -> None:
+    linter.set_reporter(testutils.GenericTestReporter())
+    linter.open()
+    linter.set_current_module("current_module", "/fake/current.py")
+    linter.add_message_at_location("C0301", lineno=3, args=(1, 2))
+    location = linter.reporter.messages[0].location
+    assert location.module == "current_module"
+    assert location.abspath == "/fake/current.py"
+    assert location.line == 3
+
+
+def test_add_message_at_location_without_file(linter: PyLinter) -> None:
+    linter.set_reporter(testutils.GenericTestReporter())
+    linter.open()
+    linter.set_current_module("current_module")
+    linter.current_file = None
+    linter.add_message_at_location("C0301", lineno=1, args=(1, 2))
+    location = linter.reporter.messages[0].location
+    assert location.abspath == ""
+    assert location.path == "configuration"
+
+
+def test_add_message_at_location_skips_disabled(linter: PyLinter) -> None:
+    linter.set_reporter(testutils.GenericTestReporter())
+    linter.open()
+    linter.set_current_module("current_module")
+    linter.disable("C0301")
+    linter.add_message_at_location(
+        "C0301", module="other_module", filepath="/fake/other.py", lineno=1, args=(1, 2)
+    )
+    assert not linter.reporter.messages
+
+
+def test_add_message_at_location_checks_the_message_scope(linter: PyLinter) -> None:
+    linter.set_reporter(testutils.GenericTestReporter())
+    linter.open()
+    linter.set_current_module("current_module")
+    with pytest.raises(InvalidMessageError, match="W0612 must provide Node"):
+        linter.add_message_at_location("unused-variable", lineno=1, args=("apple",))
+    with pytest.raises(InvalidMessageError, match="C0301 must provide line"):
+        linter.add_message_at_location("line-too-long", args=(1, 2))
+    # A disabled message is checked too.
+    linter.disable("unused-variable")
+    with pytest.raises(InvalidMessageError, match="W0612 must provide Node"):
+        linter.add_message_at_location("unused-variable", lineno=1, args=("apple",))
+
+
+def test_add_message_at_location_counts_in_reported_module(linter: PyLinter) -> None:
+    linter.set_reporter(testutils.GenericTestReporter())
+    linter.open()
+    linter.set_current_module("apple")
+    linter.set_current_module("banana")
+    linter.add_message_at_location("C0301", module="apple", lineno=1, args=(1, 2))
+    assert linter.stats.by_module["apple"]["convention"] == 1
+    assert linter.stats.by_module["banana"]["convention"] == 0
+    # A module this run did not check is not added to the per-module stats.
+    linter.add_message_at_location("C0301", module="cherry", lineno=1, args=(1, 2))
+    assert "cherry" not in linter.stats.by_module
+    assert linter.stats.by_module["banana"]["convention"] == 1
+
+
 def test_addmessage_invalid(linter: PyLinter) -> None:
     linter.set_reporter(testutils.GenericTestReporter())
     linter.open()
