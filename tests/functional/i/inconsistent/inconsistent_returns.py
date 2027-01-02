@@ -434,3 +434,48 @@ def raise_unknown_exception_in_try(arg1, error):  # [inconsistent-return-stateme
         raise error
     except ValueError:
         return None
+
+
+def nested_function_returning_a_value(var):  # [inconsistent-return-statements]
+    def inner():
+        return 1
+
+    if var > 0:
+        return inner()
+
+
+def nested_async_function_returning_a_value(var):  # [inconsistent-return-statements]
+    async def inner():
+        return 1
+
+    if var > 0:
+        return inner()
+
+
+def nested_method_returning_a_value(var):  # [inconsistent-return-statements]
+    class Inner:
+        def method(self):
+            return 1
+
+    if var > 0:
+        return Inner().method()
+
+
+def nested_function_in_try_returning_a_value(var):  # [inconsistent-return-statements]
+    try:
+        def inner():
+            return 1
+    finally:
+        print(var)
+
+    if var > 0:
+        return inner()
+
+
+def nested_function_with_consistent_returns(var):
+    def inner():
+        return 1
+
+    if var > 0:
+        return inner()
+    return None

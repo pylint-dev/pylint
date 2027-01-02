@@ -2458,9 +2458,9 @@ class RefactoringChecker(checkers.BaseTokenChecker):
         ]
         if not explicit_returns:
             return
-        if len(explicit_returns) == len(
-            self._return_nodes[node]
-        ) and self._is_node_return_ended(node):
+        if len(explicit_returns) == len(self._return_nodes[node]) and any(
+            self._is_node_return_ended(child) for child in node.body
+        ):
             return
         self.add_message("inconsistent-return-statements", node=node)
 
@@ -2473,12 +2473,7 @@ class RefactoringChecker(checkers.BaseTokenChecker):
         Returns:
             bool: True if the node ends with an explicit statement, False otherwise.
         """
-        # Do not check if inner function definition are return ended.
-        is_if_returning = any(
-            self._is_node_return_ended(_ifn)
-            for _ifn in node.body
-            if not isinstance(_ifn, nodes.FunctionDef)
-        )
+        is_if_returning = any(self._is_node_return_ended(_ifn) for _ifn in node.body)
         if not node.orelse:
             # If there is not orelse part then the if statement is returning if :
             # - there is at least one return statement in its siblings;
@@ -2488,9 +2483,7 @@ class RefactoringChecker(checkers.BaseTokenChecker):
             return is_if_returning
         # If there is an orelse part then both if body and orelse part should return.
         is_orelse_returning = any(
-            self._is_node_return_ended(_ore)
-            for _ore in node.orelse
-            if not isinstance(_ore, nodes.FunctionDef)
+            self._is_node_return_ended(_ore) for _ore in node.orelse
         )
         return is_if_returning and is_orelse_returning
 
@@ -2540,6 +2533,9 @@ class RefactoringChecker(checkers.BaseTokenChecker):
             case nodes.Return():
                 # Recursion base case
                 return True
+            case nodes.FunctionDef():
+                # Defining a function does not run its return statements
+                return False
             case nodes.Call():
                 if utils.is_terminating_func(node):
                     return True

@@ -1,0 +1,4 @@
+Fix a false negative for ``inconsistent-return-statements`` when a function contains a
+nested function that returns a value.
+
+Closes #12315
