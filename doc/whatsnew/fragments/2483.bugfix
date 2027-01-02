@@ -1,0 +1,4 @@
+Fix a false positive for ``missing-param-doc`` when a Google-style
+parameter description follows an unrecognized type.
+
+Closes #2483
