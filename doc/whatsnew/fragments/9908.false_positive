@@ -1,0 +1,5 @@
+Fix a false positive for ``invalid-sequence-index`` on a type alias defined as a string,
+such as ``Alias: TypeAlias = "list[T]"``, when it is subscripted in a type annotation
+with postponed evaluation of annotations.
+
+Closes #9908
