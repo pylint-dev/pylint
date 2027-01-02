@@ -173,8 +173,8 @@ except ValueError:
     pass
 
 # See https://bitbucket.org/logilab/pylint/issue/111/
-try: raise IOError(1, "a")
-except IOError as err: print(err)
+try: raise OSError(1, "a")
+except OSError as err: print(err)
 
 
 def test_conditional_comprehension():

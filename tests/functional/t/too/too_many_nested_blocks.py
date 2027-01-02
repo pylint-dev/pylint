@@ -10,7 +10,7 @@ def my_function():
                     try:
                         if True:
                             print(i)
-                    except IOError:
+                    except OSError:
                         pass
 
     if 1:
@@ -19,7 +19,7 @@ def my_function():
                 while True:
                     try:
                         print(i)
-                    except IOError:
+                    except OSError:
                         pass
 
     def nested_func():
@@ -104,7 +104,7 @@ async def async_function(ait):
                     try:
                         if True:
                             print(i)
-                    except IOError:
+                    except OSError:
                         pass
 
     if 1:
@@ -113,7 +113,7 @@ async def async_function(ait):
                 while True:
                     try:
                         print(i)
-                    except IOError:
+                    except OSError:
                         pass
 
 
@@ -125,5 +125,5 @@ async def async_function_single_block(ait):
                     if i:
                         if i > 1:
                             print(i)
-                except IOError:
+                except OSError:
                     pass
