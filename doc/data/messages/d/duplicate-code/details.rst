@@ -8,6 +8,10 @@ identical or nearly identical blocks of code. The reader can then skim and
 think something is identical when it actually isn't. This is particularly true
 during review.
 
+This check compares files passed to the same Pylint run. Checking each file
+separately can miss duplicated code. See :ref:`checks-across-modules` for how
+to run checks across multiple files together.
+
 To exclude an intentional duplicate from the comparison, put
 ``# pylint: disable=duplicate-code`` on its own line before the repeated
 block in one of the two files. Use ``# pylint: enable=duplicate-code``
