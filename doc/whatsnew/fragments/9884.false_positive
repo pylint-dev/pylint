@@ -1,0 +1,5 @@
+Fix a false positive for ``redefined-outer-name`` when a type parameter has the name of
+something in the module, like the ``T`` of a type alias in ``def first[T](items: list[T])``.
+Type parameters have their own scope.
+
+Closes #9884

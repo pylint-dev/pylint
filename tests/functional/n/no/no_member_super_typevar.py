@@ -6,4 +6,4 @@ type Alias[T] = int
 
 class C:
     def f():
-        super(T, int).a
+        super(T, int).a  # [undefined-variable]

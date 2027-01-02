@@ -1,0 +1,5 @@
+``undefined-variable`` is now raised for a type parameter used where it does not exist: in a
+decorator, in the default of an argument, or after its type alias, as in ``type Box[T] = list[T]``
+followed by ``print(T)``.
+
+Refs #11152

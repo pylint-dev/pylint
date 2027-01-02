@@ -3,5 +3,5 @@
 
 type Alias[T] = int
 
-with T:  # [not-context-manager]
+with T:  # [undefined-variable, not-context-manager]
     pass
