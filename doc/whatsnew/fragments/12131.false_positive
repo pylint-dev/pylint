@@ -1,0 +1,5 @@
+Fix a false positive for ``consider-using-with`` when ``acquire`` is called with a timeout or
+without blocking, e.g. ``lock.acquire(timeout=10)``. A ``with`` statement always waits for the
+lock, so it can't replace these calls.
+
+Refs #12131
