@@ -601,3 +601,42 @@ async def async_iterator_refreshed_in_outer_async_for(items):
         numbers = async_generator()
         async for number in numbers:
             print(number)
+
+
+def iterator_refreshed_after_inner_loop_is_safe(files):
+    # The iterator is recreated at the end of every outer iteration, so the
+    # inner loop always consumes a fresh one.
+    lines = map(str.strip, files)
+    for name in files:
+        for line in lines:
+            print(name, line)
+        lines = map(str.strip, files)
+
+
+def three_level_nesting_refreshed_after_inner_loop_is_safe(files):
+    gen_ex = (x for x in files)
+    for _i in range(2):
+        for _j in range(2):
+            for item in gen_ex:
+                print(item)
+            gen_ex = (x for x in files)
+
+
+def three_level_nesting_refreshed_after_middle_loop_warns(files):
+    # The refresh only happens once the middle loop is done, so the second
+    # ``_j`` pass still sees an exhausted iterator.
+    gen_ex = (x for x in files)
+    for _i in range(2):
+        for _j in range(2):
+            for item in gen_ex:  # [looping-through-iterator]
+                print(item)
+        gen_ex = (x for x in files)
+
+
+def iterator_conditionally_refreshed_after_inner_loop_warns(files):
+    lines = map(str.strip, files)
+    for name in files:
+        for line in lines:  # [looping-through-iterator]
+            print(name, line)
+        if name:
+            lines = map(str.strip, files)
