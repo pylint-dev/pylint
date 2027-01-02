@@ -1,0 +1,3 @@
+Extend ``comparison-with-callable`` to classes: comparing a directly referenced class with a non-class value (for example ``type(x) == list`` or ``MyClass == 786``) is now reported, as it already was for functions. Comparing two classes, or a class instance, is not reported.
+
+Closes #10364

@@ -1,4 +1,4 @@
-# pylint: disable = disallowed-name, missing-docstring, useless-return, invalid-name, line-too-long, comparison-of-constants, broad-exception-raised
+# pylint: disable = disallowed-name, missing-docstring, useless-return, invalid-name, line-too-long, comparison-of-constants, broad-exception-raised, too-few-public-methods
 def foo():
     return None
 
@@ -86,3 +86,44 @@ def compare_unbound_methods(obj):
     # bare callable here: this is a legitimate identity check.
     init = getattr(obj, "__init__", None)
     return init != object.__init__
+
+
+class SomeClass:
+    pass
+
+
+class OtherClass:
+    pass
+
+
+class Holder:
+    inner = SomeClass
+
+
+def check_class_comparisons(value, other):
+    if SomeClass == 786:  # [comparison-with-callable]
+        pass
+
+    if 786 == OtherClass:  # [comparison-with-callable]
+        pass
+
+    if SomeClass == OtherClass:
+        pass
+
+    if SomeClass() == 786:
+        pass
+
+    if value == list:  # [comparison-with-callable]
+        pass
+
+    if type(value) == list:  # [comparison-with-callable,unidiomatic-typecheck]
+        pass
+
+    if type(1) == list:  # [comparison-with-callable,unidiomatic-typecheck]
+        pass
+
+    if type(value) == type(other):
+        pass
+
+    if Holder.inner == 786:  # [comparison-with-callable]
+        pass

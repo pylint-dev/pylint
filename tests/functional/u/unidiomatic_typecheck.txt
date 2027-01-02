@@ -1,15 +1,33 @@
 unidiomatic-typecheck:5:4:5:19:simple_positives:Use isinstance() rather than type() for a typecheck.:UNDEFINED
 unidiomatic-typecheck:6:4:6:23:simple_positives:Use isinstance() rather than type() for a typecheck.:UNDEFINED
+comparison-with-callable:7:4:7:19:simple_positives:Comparing against a callable, did you omit the parenthesis?:UNDEFINED
 unidiomatic-typecheck:7:4:7:19:simple_positives:Use isinstance() rather than type() for a typecheck.:UNDEFINED
+comparison-with-callable:8:4:8:19:simple_positives:Comparing against a callable, did you omit the parenthesis?:UNDEFINED
 unidiomatic-typecheck:8:4:8:19:simple_positives:Use isinstance() rather than type() for a typecheck.:UNDEFINED
 unidiomatic-typecheck:9:4:9:19:simple_positives:Use isinstance() rather than type() for a typecheck.:UNDEFINED
 unidiomatic-typecheck:10:4:10:23:simple_positives:Use isinstance() rather than type() for a typecheck.:UNDEFINED
+comparison-with-callable:11:4:11:19:simple_positives:Comparing against a callable, did you omit the parenthesis?:UNDEFINED
 unidiomatic-typecheck:11:4:11:19:simple_positives:Use isinstance() rather than type() for a typecheck.:UNDEFINED
+comparison-with-callable:12:4:12:19:simple_positives:Comparing against a callable, did you omit the parenthesis?:UNDEFINED
 unidiomatic-typecheck:12:4:12:19:simple_positives:Use isinstance() rather than type() for a typecheck.:UNDEFINED
 unidiomatic-typecheck:16:4:16:20:simple_inference_positives:Use isinstance() rather than type() for a typecheck.:UNDEFINED
 unidiomatic-typecheck:17:4:17:24:simple_inference_positives:Use isinstance() rather than type() for a typecheck.:UNDEFINED
+comparison-with-callable:18:4:18:20:simple_inference_positives:Comparing against a callable, did you omit the parenthesis?:UNDEFINED
 unidiomatic-typecheck:18:4:18:20:simple_inference_positives:Use isinstance() rather than type() for a typecheck.:UNDEFINED
+comparison-with-callable:19:4:19:20:simple_inference_positives:Comparing against a callable, did you omit the parenthesis?:UNDEFINED
 unidiomatic-typecheck:19:4:19:20:simple_inference_positives:Use isinstance() rather than type() for a typecheck.:UNDEFINED
+comparison-with-callable:24:4:24:42:type_creation_negatives:Comparing against a callable, did you omit the parenthesis?:UNDEFINED
+comparison-with-callable:25:4:25:42:type_creation_negatives:Comparing against a callable, did you omit the parenthesis?:UNDEFINED
+comparison-with-callable:30:4:30:22:invalid_type_call_negatives:Comparing against a callable, did you omit the parenthesis?:UNDEFINED
+comparison-with-callable:31:4:31:22:invalid_type_call_negatives:Comparing against a callable, did you omit the parenthesis?:UNDEFINED
+comparison-with-callable:36:4:36:25:invalid_type_call_negatives:Comparing against a callable, did you omit the parenthesis?:UNDEFINED
+comparison-with-callable:37:4:37:25:invalid_type_call_negatives:Comparing against a callable, did you omit the parenthesis?:UNDEFINED
+comparison-with-callable:42:4:42:25:invalid_type_call_negatives:Comparing against a callable, did you omit the parenthesis?:UNDEFINED
+comparison-with-callable:43:4:43:25:invalid_type_call_negatives:Comparing against a callable, did you omit the parenthesis?:UNDEFINED
+comparison-with-callable:51:4:51:19:local_var_shadowing_inference_negatives:Comparing against a callable, did you omit the parenthesis?:UNDEFINED
+comparison-with-callable:52:4:52:19:local_var_shadowing_inference_negatives:Comparing against a callable, did you omit the parenthesis?:UNDEFINED
+comparison-with-callable:59:4:59:19:parameter_shadowing_inference_negatives:Comparing against a callable, did you omit the parenthesis?:UNDEFINED
+comparison-with-callable:60:4:60:19:parameter_shadowing_inference_negatives:Comparing against a callable, did you omit the parenthesis?:UNDEFINED
 unidiomatic-typecheck:77:4:77:23:type_of_literals_positives:Use isinstance() rather than type() for a typecheck.:UNDEFINED
 unidiomatic-typecheck:78:4:78:27:type_of_literals_positives:Use isinstance() rather than type() for a typecheck.:UNDEFINED
 unidiomatic-typecheck:79:4:79:23:type_of_literals_positives:Use isinstance() rather than type() for a typecheck.:UNDEFINED

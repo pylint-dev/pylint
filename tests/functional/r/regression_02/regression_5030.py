@@ -8,7 +8,7 @@ from dataclasses import dataclass, field
 # https://github.com/pylint-dev/pylint/issues/5030
 def is_type_list(f_type: Type) -> bool:
     """just here to show the issue"""
-    return f_type == list
+    return f_type == list  # [comparison-with-callable]
 
 assert not is_type_list(Tuple)
 
