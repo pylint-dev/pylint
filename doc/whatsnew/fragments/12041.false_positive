@@ -1,0 +1,3 @@
+Fix a false positive for ``unreachable`` when a terminating call such as ``sys.exit()`` is in the guard of a ``match`` case.
+
+Closes #12041
