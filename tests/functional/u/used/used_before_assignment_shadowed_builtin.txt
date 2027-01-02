@@ -1,0 +1,2 @@
+used-before-assignment:52:12:52:15:shadowed_in_function:Using variable 'sum' before assignment:HIGH
+used-before-assignment:60:8:60:21::Using variable 'not_a_builtin' before assignment:HIGH
