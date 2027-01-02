@@ -1,0 +1,5 @@
+Avoid a false positive for ``no-member`` on PyPy when accessing fields on a
+``ctypes.Structure`` returned by ``from_address()``. The default ``ignored-classes``
+now includes ``_ctypes.structure.StructOrUnion``.
+
+Closes #7527
