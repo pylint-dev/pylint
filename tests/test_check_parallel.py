@@ -27,7 +27,7 @@ from pylint.checkers import BaseRawFileChecker
 from pylint.checkers.imports import ImportsChecker
 from pylint.config.config_initialization import _config_initialization
 from pylint.extensions.while_used import WhileChecker
-from pylint.lint import PyLinter, augmented_sys_path
+from pylint.lint import PyLinter, Run, augmented_sys_path
 from pylint.lint.parallel import _worker_check_single_file as worker_check_single_file
 from pylint.lint.parallel import _worker_initialize as worker_initialize
 from pylint.lint.parallel import check_parallel
@@ -878,6 +878,29 @@ class TestCheckParallel:
         assert linter.stats.by_msg == {
             "message-emitting-sequential-test-check": num_files
         }
+
+    @pytest.mark.needs_two_cores
+    def test_plugin_in_linted_directory(self, tmp_path: Path) -> None:
+        """Workers do not import a plugin that the main process could not find."""
+        (tmp_path / "local_plugin.py").write_text(
+            "from pylint.checkers import BaseChecker\n"
+            "class LocalChecker(BaseChecker):\n"
+            "    name = 'local'\n"
+            "    msgs = {'W9901': ('Local', 'local-message', 'Local.')}\n"
+            "    def visit_module(self, node):\n"
+            "        self.add_message('local-message', node=node)\n"
+            "def register(linter): linter.register_checker(LocalChecker(linter))\n",
+            encoding="utf-8",
+        )
+        module = tmp_path / "module.py"
+        module.write_text('"""Docstring."""\n', encoding="utf-8")
+        reporter = Reporter()
+        Run(
+            ["--load-plugins=local_plugin", "--jobs=2", str(module)],
+            reporter=reporter,
+            exit=False,
+        )
+        assert {msg.symbol for msg in reporter.messages} == {"bad-plugin-value"}
 
 
 class MessageEmittingSequentialTestChecker(BaseRawFileChecker):
