@@ -33,7 +33,7 @@ class Foo1:
 
 class Foo2:
     def __init__(self):
-        super().__init__(self)
+        super().__init__(self)  # [too-many-function-args]
 
 class Bar1:
     def __new__(cls):

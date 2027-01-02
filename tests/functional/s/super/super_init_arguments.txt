@@ -1,0 +1,4 @@
+too-many-function-args:9:8:9:31:Child.__init__:Too many positional arguments for method call:INFERENCE
+too-many-function-args:10:8:10:30:Child.__init__:Too many positional arguments for method call:INFERENCE
+too-many-function-args:11:8:11:42:Child.__init__:Too many positional arguments for method call:INFERENCE
+too-many-function-args:12:8:12:33:Child.__init__:Too many positional arguments for method call:INFERENCE
