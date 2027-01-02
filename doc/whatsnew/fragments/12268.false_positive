@@ -1,0 +1,4 @@
+Fix a false positive for ``unexpected-special-method-signature`` when ``__pow__``
+only takes ``*args``, or when all its arguments have a default.
+
+Refs #12268
