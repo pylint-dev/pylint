@@ -99,3 +99,12 @@ def unused[T]():  # [unused-variable]
 
 def hide_builtin[id](arg1: id) -> id:  # [redefined-builtin]
     return arg1
+
+
+# An alias without type parameters can use the class around it
+# https://github.com/pylint-dev/astroid/pull/3119
+class Basket:
+    class Fruit: ...
+
+    type Itself = Basket
+    type FromItself = Basket.Fruit
