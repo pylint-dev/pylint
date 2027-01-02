@@ -1,0 +1,4 @@
+Pyreverse now shows package diagram dependencies for relative imports such as
+``from . import sibling``.
+
+Closes #9559
