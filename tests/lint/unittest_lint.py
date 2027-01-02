@@ -1411,3 +1411,45 @@ def test_pragma_line_number_is_reset_between_modules(tmp_path: Path) -> None:
     assert [(m.symbol, m.module, m.line) for m in reporter.messages] == [
         ("too-many-lines", "long_module", 1)
     ]
+
+
+def test_unused_import_after_editing_a_cached_module(tmp_path: Path) -> None:
+    """The tokens on disk can contain more imports than the cached Astroid node."""
+    path = tmp_path / "changing_imports.py"
+    for source in (
+        "from typing import (\n    List,\n\n)\n",
+        "from typing import (\n    List, Dict,\n"
+        "    Tuple,  # pylint: disable=unused-import\n)\nprint(Dict)\n",
+    ):
+        path.write_text(source, encoding="utf-8")
+        reporter = testutils.GenericTestReporter()
+        Run(
+            ["--disable=all", "--enable=unused-import,astroid-error", str(path)],
+            reporter=reporter,
+            exit=False,
+        )
+        assert [msg.msg for msg in reporter.messages] == [
+            "Unused List imported from typing"
+        ]
+
+
+def test_unused_import_with_split_header(tmp_path: Path) -> None:
+    """Disabling the module name line must not suppress the first imported name."""
+    path = tmp_path / "split_header.py"
+    path.write_text(
+        "from \\\n"
+        "    typing import (  # pylint: disable=unused-import\n"
+        "    Any,\n    Optional,\n)\n",
+        encoding="utf-8",
+    )
+    reporter = testutils.GenericTestReporter()
+    Run(
+        ["--disable=all", "--enable=unused-import,useless-suppression", str(path)],
+        reporter=reporter,
+        exit=False,
+    )
+    assert [(msg.line, msg.msg) for msg in reporter.messages] == [
+        (1, "Unused Any imported from typing"),
+        (1, "Unused Optional imported from typing"),
+        (2, "Useless suppression of 'unused-import'"),
+    ]

@@ -1,0 +1,4 @@
+Fix false positives for ``unused-import`` and ``useless-suppression`` when disabling
+``unused-import`` on an individual line of a multi-line ``from`` import.
+
+Closes #6484
