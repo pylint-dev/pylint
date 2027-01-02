@@ -37,7 +37,7 @@ class OverlappingExceptionsChecker(checkers.BaseChecker):
     options = ()
 
     @utils.only_required_for_messages("overlapping-except")
-    def visit_try(self, node: nodes.Try) -> None:
+    def visit_try(self, node: nodes.Try | nodes.TryStar) -> None:
         """Check for empty except."""
         for handler in node.handlers:
             if handler.type is None:
@@ -82,6 +82,8 @@ class OverlappingExceptionsChecker(checkers.BaseChecker):
                             args=f"{ancestor.as_string()} is an ancestor class of {descendant.as_string()}",
                         )
                 handled_in_clause += [(part, exc)]
+
+    visit_trystar = visit_try
 
 
 def register(linter: PyLinter) -> None:
