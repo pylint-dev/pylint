@@ -1,0 +1,1 @@
+redefined-outer-name:13:4:13:16:local_variable:Redefining name 'fixture_smtp' from outer scope (line 5):UNDEFINED
