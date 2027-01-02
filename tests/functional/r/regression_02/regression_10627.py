@@ -5,4 +5,4 @@
 def test_deleted_index(letters: list[str]) -> None:
     for index, letter in enumerate(letters): # [unused-variable]
         del index
-        print(letters[index]) # [unnecessary-list-index-lookup]
+        print(letters[index]) # [undefined-variable, unnecessary-list-index-lookup]

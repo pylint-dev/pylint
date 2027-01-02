@@ -1,0 +1,4 @@
+Fix a false negative for ``undefined-variable`` when a variable is used after
+``del`` without being reassigned.
+
+Closes #7460

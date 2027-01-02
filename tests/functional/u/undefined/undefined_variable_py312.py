@@ -15,3 +15,10 @@ class Parent[T]:
 
 class Child[T](Parent[T, S]):  # [undefined-variable]
     ...
+
+
+def lazy_alias(kind):
+    del kind
+    type Alias = kind
+    kind = int
+    return Alias

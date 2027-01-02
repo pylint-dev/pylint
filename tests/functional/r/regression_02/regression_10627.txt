@@ -1,2 +1,3 @@
 unused-variable:6:15:6:21:test_deleted_index:Unused variable 'letter':UNDEFINED
+undefined-variable:8:22:8:27:test_deleted_index:Undefined variable 'index':HIGH
 unnecessary-list-index-lookup:8:14:8:28:test_deleted_index:Unnecessary list index lookup, use 'letter' instead:HIGH
