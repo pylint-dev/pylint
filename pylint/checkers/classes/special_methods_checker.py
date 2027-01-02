@@ -225,7 +225,7 @@ class SpecialMethodsChecker(BaseChecker):
             emit = mandatory > most or (
                 current_params < fewest and not node.args.vararg
             )
-            expected = f"between {fewest} or {most} params"
+            expected = f"{fewest} or {most} params"
         else:
             # If the number of mandatory parameters doesn't
             # suffice, the expected parameters for this
@@ -241,7 +241,7 @@ class SpecialMethodsChecker(BaseChecker):
             expected = f"{expected_params} param{'' if expected_params == 1 else 's'}"
 
         if emit:
-            verb = "was" if current_params <= 1 else "were"
+            verb = "was" if current_params == 1 else "were"
             self.add_message(
                 "unexpected-special-method-signature",
                 args=(node.name, expected, current_params, verb),
