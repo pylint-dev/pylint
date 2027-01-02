@@ -200,3 +200,7 @@ Detecting useless disables
 As pylint gets better and false positives are removed,
 disables that became useless can accumulate and clutter the code.
 In order to clean them you can enable the ``useless-suppression`` warning.
+
+If a disable is only useful for some of the configurations, platforms or Python versions
+you lint your code with, add the message to :ref:`--ignored-useless-suppressions
+<ignored-useless-suppressions-option>` so that ``useless-suppression`` is not emitted for it.
