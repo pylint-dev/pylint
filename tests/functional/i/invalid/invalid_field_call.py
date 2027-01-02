@@ -57,3 +57,23 @@ def my_decorator(func):
 @my_decorator
 class AlsoNotADataClass:
     a: float = field(init=False)  # [invalid-field-call]
+
+
+# make_dataclass() can be reached through its module or under another name
+# https://github.com/pylint-dev/pylint/issues/9161
+aliased_make_dataclass = dc.make_dataclass
+
+D = dc.make_dataclass('D', [('x', int, dc.field(default=5))])
+E = dc.make_dataclass(
+    cls_name='E',
+    fields=[(name, int, dc.field(default=None)) for name in ('x', 'y')],
+)
+F = aliased_make_dataclass('F', [('x', int, field(default=5))])
+
+class NotDataclassesModule:
+    @staticmethod
+    def make_dataclass(fields):
+        return fields
+
+G = NotDataclassesModule.make_dataclass([field()])  # [invalid-field-call]
+H = dc.is_dataclass(dc.field())  # [invalid-field-call]
