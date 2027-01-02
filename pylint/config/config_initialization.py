@@ -13,6 +13,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 from pylint import reporters
+from pylint.config import _trust
 from pylint.config.config_file_parser import _ConfigurationFileParser
 from pylint.config.exceptions import (
     ArgumentPreprocessingError,
@@ -40,7 +41,7 @@ def _py_version_from_requires_python(
     return None
 
 
-def _config_initialization(  # pylint: disable=too-many-statements
+def _config_initialization(  # pylint: disable=too-many-statements,too-many-locals
     linter: PyLinter,
     args_list: list[str],
     reporter: reporters.BaseReporter | reporters.MultiReporter | None = None,
@@ -50,6 +51,7 @@ def _config_initialization(  # pylint: disable=too-many-statements
     positional_args: Sequence[str] = (),
     py_version_from_requires_python: bool = True,
     config_file_is_explicit: bool = True,
+    trust_config: str | None = None,
 ) -> None:
     """Parse all available options, read config files and command line arguments and
     set options accordingly.
@@ -75,6 +77,18 @@ def _config_initialization(  # pylint: disable=too-many-statements
     except OSError as ex:
         print(ex, file=sys.stderr)
         sys.exit(32)
+
+    # Decide what to do with the settings that make pylint run code, before any
+    # of them is acted on: the exec() and the plugin imports are just below, and
+    # the rest is set by argparse from 'config_args' further down.
+    config_data, config_args = _trust.decide(
+        config_data,
+        config_args,
+        config_file,
+        is_explicit=config_file_is_explicit,
+        args_list=args_list,
+        command_line_mode=trust_config,
+    )
 
     # Order --enable=all or --disable=all to come first.
     config_args = _order_all_first(config_args, joined=False)

@@ -159,6 +159,7 @@ group are mutually exclusive.",
         self._rcfile: str | None = None
         self._output: str | None = None
         self._plugins: list[str] = []
+        self._trust_config: str | None = None
         self.verbose: bool = False
 
         # Pre-process certain options and remove them from args list
@@ -168,7 +169,8 @@ group are mutually exclusive.",
             print(ex, file=sys.stderr)
             sys.exit(32)
 
-        # Determine configuration file
+        # Determine configuration file. Whether it was named or found matters:
+        # naming one is an explicit act, finding one is not.
         rcfile_is_explicit = self._rcfile is not None
         if self._rcfile is None:
             default_file = next(config.find_default_config_files(), None)
@@ -199,6 +201,7 @@ group are mutually exclusive.",
             verbose_mode=self.verbose,
             positional_args=positional_args,
             config_file_is_explicit=rcfile_is_explicit,
+            trust_config=self._trust_config,
         )
         # Without --output-format the default reporter never went through
         # _load_reporters, which handles NO_COLOR / FORCE_COLOR otherwise

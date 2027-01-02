@@ -44,6 +44,10 @@ configuration overrides. For all other options, Pylint will use its default valu
     was used to generate the file. Most notably ``py-version``, see
     :ref:`its default value <py-version-option>`.
 
+Some of these options make Pylint run code that the configuration file chooses,
+so a configuration file is executable content. See :ref:`security` before using
+a configuration file that came with a project you do not trust.
+
 .. toctree::
    :maxdepth: 2
    :titlesonly:
