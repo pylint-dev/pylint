@@ -1,0 +1,6 @@
+assignment-from-no-return:17:0:17:28::Assigning result of a function call, but 'no_return' returns None:INFERENCE
+assignment-from-none:18:0:18:40::Assigning result of a function call, where the function returns None:UNDEFINED
+assignment-from-no-return:25:4:25:38:function:Assigning result of a function call, but 'sort' returns None, did you mean to use 'sorted(...)' instead?:INFERENCE
+assignment-from-no-return:26:4:26:28:function:Assigning result of a function call, but 'no_return' returns None:INFERENCE
+assignment-from-no-return:31:4:31:32:Class:Assigning result of a function call, but 'no_return' returns None:INFERENCE
+assignment-from-no-return:37:8:37:34:Class.other_method:Assigning result of a function call, but 'method' returns None:INFERENCE
