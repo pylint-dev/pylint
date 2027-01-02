@@ -4,7 +4,7 @@
 # pylint: disable=using-constant-test, missing-docstring, wrong-import-order,wrong-import-position,no-else-return
 from os import rename as nonseq_func
 from functional.u.unpacking.unpacking import nonseq
-from typing import NamedTuple
+from typing import NamedTuple, NewType
 
 
 # Working
@@ -146,3 +146,10 @@ class MyClass(NamedTuple):
     def sum(self):
         x, y = self
         return x + y
+
+
+def unpacking_synthetic_module_newtype():
+    MyTuple = NewType("T", tuple[float, float])
+    value = MyTuple((1.1, 2.2))
+    first, second = value  # [unpacking-non-sequence]
+    return first, second
