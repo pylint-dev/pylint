@@ -1,0 +1,2 @@
+unpacking-non-sequence:15:0:15:36::Attempting to unpack a non-sequence defined at line 9:UNDEFINED
+unsubscriptable-object:16:0:16:20::Value 'ClassProperties.pair' is unsubscriptable:UNDEFINED

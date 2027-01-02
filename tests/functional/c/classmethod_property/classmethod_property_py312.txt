@@ -1,0 +1,8 @@
+unpacking-non-sequence:55:0:55:45::Attempting to unpack a non-sequence defined at line 26:UNDEFINED
+unsubscriptable-object:56:0:56:29::Value 'ClassProperties.only_property' is unsubscriptable:UNDEFINED
+not-an-iterable:57:7:57:36::Non-iterable value ClassProperties.only_property is used in an iterating context:UNDEFINED
+not-a-mapping:58:13:58:42::Non-mapping value ClassProperties.only_property is used in a mapping context:UNDEFINED
+unsupported-membership-test:59:11:59:40::Value 'ClassProperties.only_property' doesn't support membership test:UNDEFINED
+unpacking-non-sequence:60:0:60:42::Attempting to unpack a non-sequence defined at line 30:UNDEFINED
+unpacking-non-sequence:61:0:61:49::Attempting to unpack a non-sequence defined at line 35:UNDEFINED
+unpacking-non-sequence:62:0:62:39::Attempting to unpack a non-sequence defined at line 43 of __astroid_synthetic:UNDEFINED

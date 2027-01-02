@@ -1359,6 +1359,26 @@ def supports_delitem(value: nodes.NodeNG, _: nodes.NodeNG) -> bool:
     return _supports_protocol(value, _supports_delitem_protocol)
 
 
+def is_classmethod_property(value: nodes.NodeNG, py_version: tuple[int, ...]) -> bool:
+    """Return whether ``value`` is a property wrapped by ``classmethod``.
+
+    From Python 3.9 to 3.12, accessing such an attribute on the class calls the
+    property, while astroid infers the property itself.
+    """
+    if not (3, 9) <= py_version < (3, 13):
+        return False
+    match value:
+        case objects.Property(
+            function=nodes.FunctionDef(decorators=nodes.Decorators(nodes=[first, *_]))
+        ):
+            outermost = safe_infer(first)
+            return (
+                isinstance(outermost, nodes.ClassDef)
+                and outermost.qname() == "builtins.classmethod"
+            )
+    return False
+
+
 @lru_cache(maxsize=1024)
 def safe_infer(
     node: nodes.NodeNG,
