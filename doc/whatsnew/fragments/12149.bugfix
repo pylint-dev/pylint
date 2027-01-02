@@ -1,0 +1,4 @@
+Fix a crash when suggesting similar names in ``no-member`` for a class that replaces its
+own base class, like IPython does with ``pdb.Pdb``.
+
+Refs #12149
