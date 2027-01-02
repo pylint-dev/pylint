@@ -161,7 +161,14 @@ class LocalsVisitor:
             methods[0](node)
         if hasattr(node, "locals"):  # skip Instance and other proxy
             for local_node in node.values():
-                self.visit(local_node)
+                # A brain can put the nodes of another module in the locals of a
+                # module, they are visited with their own module. The project is
+                # not a node, its locals are its modules.
+                if (
+                    not isinstance(node, nodes.NodeNG)
+                    or local_node.root() is node.root()
+                ):
+                    self.visit(local_node)
         if methods[1] is not None:
             return methods[1](node)
         return None

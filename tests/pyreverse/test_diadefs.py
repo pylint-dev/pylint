@@ -735,3 +735,20 @@ def test_get_leaf_nodes(generator_factory: GeneratorFactory) -> None:
 
     generator = generator_factory(args=specified_packeges)
     assert len(corr.difference(generator.get_leaf_nodes())) == 0
+
+
+def test_package_diagram_with_nodes_of_another_module_in_locals(
+    HANDLER: DiadefsHandler, get_project: GetProjectCallable
+) -> None:
+    """The multiprocessing brain adds the methods of ``multiprocessing.context`` to
+    the locals of ``multiprocessing``. They are visited with their own module, so the
+    imports in them are dependencies of ``multiprocessing.context``.
+    """
+    project = get_project("multiprocessing")
+    diagrams = HANDLER.get_diadefs(project, Linker(project))
+    package_diagram = next(d for d in diagrams if d.TYPE == "package")
+    depends = {
+        (rel.from_object.node.name, rel.to_object.node.name)
+        for rel in package_diagram.get_relationships("depends")
+    }
+    assert ("multiprocessing.context", "multiprocessing.connection") in depends
