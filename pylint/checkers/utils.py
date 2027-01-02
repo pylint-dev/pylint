@@ -2420,6 +2420,16 @@ def is_singleton_const(node: nodes.NodeNG) -> TypeGuard[nodes.Const]:
     )
 
 
+def parenthesize_operand(node: nodes.NodeNG, outer_precedence: int) -> str:
+    """Wrap ``node.as_string()`` in parentheses if its precedence would not bind
+    tighter.
+    """
+    text: str = node.as_string()
+    if node.op_precedence() <= outer_precedence:
+        return f"({text})"
+    return text
+
+
 def is_terminating_func(node: nodes.Call) -> bool:
     """Detect call to exit(), quit(), os._exit(), sys.exit(), or
     functions annotated with `typing.NoReturn` or `typing.Never`.

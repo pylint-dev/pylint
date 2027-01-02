@@ -26,3 +26,6 @@ use-implicit-booleaness-not-comparison-to-string:92:5:92:12:test_not_in_boolean_
 use-implicit-booleaness-not-comparison-to-string:94:12:94:19:test_not_in_boolean_context.<lambda>:"""X != ''"" can be simplified to ""bool(X)"", if it is strictly a string, as an empty string is falsey":HIGH
 use-implicit-booleaness-not-comparison-to-string:96:25:96:32:test_not_in_boolean_context:"""X != ''"" can be simplified to ""bool(X)"", if it is strictly a string, as an empty string is falsey":HIGH
 use-implicit-booleaness-not-comparison-to-string:98:11:98:18:test_not_in_boolean_context:"""X != ''"" can be simplified to ""bool(X)"", if it is strictly a string, as an empty string is falsey":HIGH
+use-implicit-booleaness-not-comparison-to-string:104:7:104:21:test_grouped_operands:"""(a or b) == ''"" can be simplified to ""not (a or b)"", if it is strictly a string, as an empty string is falsey":HIGH
+use-implicit-booleaness-not-comparison-to-string:106:7:106:21:test_grouped_operands:"""(a or b) != ''"" can be simplified to ""(a or b)"", if it is strictly a string, as an empty string is falsey":HIGH
+use-implicit-booleaness-not-comparison-to-string:108:8:108:22:test_grouped_operands:"""(a or b) != ''"" can be simplified to ""bool(a or b)"", if it is strictly a string, as an empty string is falsey":HIGH
