@@ -1,0 +1,4 @@
+used-before-assignment:70:24:70:31:default_value:Using variable 'DEFAULT' before assignment:HIGH
+used-before-assignment:81:10:81:17:never_defined:Using variable 'MISSING' before assignment:HIGH
+undefined-variable:87:4:87:19:never_defined_augmented:Undefined variable 'MISSING_COUNTER':UNDEFINED
+used-before-assignment:92:10:92:19:only_annotated:Using variable 'ANNOTATED' before assignment:HIGH
