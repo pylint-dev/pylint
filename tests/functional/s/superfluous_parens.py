@@ -92,3 +92,9 @@ if Z in ("a", "b"):
     pass
 if Z in ("Version " + "String"):
     pass
+
+# Removing these parentheses would turn the outer membership test into a chain.
+COMPARE_ALLOWED = {False}
+COMPARE_RESULT = (A == B) in COMPARE_ALLOWED
+if (A == B) in COMPARE_ALLOWED:
+    print(COMPARE_RESULT)

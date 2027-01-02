@@ -29,6 +29,9 @@ class TestSuperfluousParentheses(CheckerTestCase):
             "assert ()",
             "if (1, 2) in (3, 4):",
             "if (a or b) in c:",
+            "if (a == b) in c:",
+            "assert (a is not b) in c",
+            "return (a not in b) in c",
             "return (x for x in x)",
             "if (x for x in x):",
             "for x in (x for x in x):",
@@ -44,6 +47,16 @@ class TestSuperfluousParentheses(CheckerTestCase):
     def testCheckKeywordParensHandlesUnnecessaryParens(self) -> None:
         cases = [
             (MessageTest("superfluous-parens", line=1, args="if"), "if (foo):", 0),
+            (
+                MessageTest("superfluous-parens", line=1, args="if"),
+                "if ([a == b]) in c:",
+                0,
+            ),
+            (
+                MessageTest("superfluous-parens", line=1, args="if"),
+                "if (f'==') in c:",
+                0,
+            ),
             (
                 MessageTest("superfluous-parens", line=1, args="if"),
                 "if ((foo, bar)):",

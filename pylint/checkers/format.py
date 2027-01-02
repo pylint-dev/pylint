@@ -170,6 +170,30 @@ class TokenWrapper:
         return len(self._tokens)
 
 
+def _contains_top_level_comparison(tokens: list[tokenize.TokenInfo]) -> bool:
+    """Would a following ``in`` extend an existing comparison?"""
+    depth = 0
+    for tok in tokens:
+        if tok.type not in {tokenize.OP, tokenize.NAME}:
+            continue
+        if tok.string in {"(", "[", "{"}:
+            depth += 1
+        elif tok.string in {")", "]", "}"}:
+            depth -= 1
+        elif depth == 0 and tok.string in {
+            "==",
+            "!=",
+            "<",
+            "<=",
+            ">",
+            ">=",
+            "is",
+            "in",
+        }:
+            return True
+    return False
+
+
 class FormatChecker(BaseTokenChecker, BaseRawFileChecker):
     """Formatting checker.
 
@@ -377,6 +401,11 @@ class FormatChecker(BaseTokenChecker, BaseRawFileChecker):
                         return
                     # The empty tuple () is always accepted.
                     if i == start + 2:
+                        return
+                    if tokens[i + 1].string == "in" and _contains_top_level_comparison(
+                        tokens[start + 2 : i]
+                    ):
+                        # (a == b) in allowed tests a Boolean, not a comparison chain.
                         return
                     if found_and_or:
                         return

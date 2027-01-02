@@ -1,0 +1,1 @@
+Fix a false positive for ``superfluous-parens`` when removing parentheses would turn a membership test into a chained comparison.
