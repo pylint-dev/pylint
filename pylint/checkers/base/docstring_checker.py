@@ -187,7 +187,8 @@ class DocStringChecker(_BasicChecker):
                     # Most likely a string with a format call. Let's see.
                     match utils.safe_infer(value.func):
                         case astroid.BoundMethod(
-                            bound=astroid.Instance(name="str" | "unicode" | "bytes")
+                            name="format",
+                            bound=astroid.Instance(name="str" | "unicode" | "bytes"),
                         ):
                             # Strings.
                             return

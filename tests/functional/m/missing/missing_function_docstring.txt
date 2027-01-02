@@ -1,2 +1,4 @@
 missing-function-docstring:5:0:5:8:func:Missing function or method docstring:HIGH
 missing-function-docstring:18:4:18:16:MyClass.__init__:Missing function or method docstring:INFERENCE
+missing-function-docstring:22:0:22:31:starts_with_str_method_call:Missing function or method docstring:HIGH
+missing-function-docstring:29:0:29:39:starts_with_str_method_call_on_name:Missing function or method docstring:HIGH
