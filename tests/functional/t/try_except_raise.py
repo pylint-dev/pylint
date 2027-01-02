@@ -121,3 +121,42 @@ except (FileNotFoundError, PermissionError):
     raise
 except (Exception,):
     print("a failure")
+
+
+class MixedError(ArithmeticError, ValueError):
+    pass
+
+
+# Removing the first handler would let the second one swallow MixedError.
+try:
+    raise MixedError
+except ArithmeticError:
+    raise
+except ValueError:
+    pass
+
+try:
+    raise MixedError()
+except (TypeError, ValueError):
+    raise
+except (KeyError, ArithmeticError):
+    pass
+
+# Neither a shared ancestor nor an unrelated multiple-inheritance exception
+# is enough to make these handlers overlap.
+try:
+    print("raising")
+    raise MixedError()
+except ArithmeticError:  # [try-except-raise]
+    raise
+except LookupError:
+    pass
+
+
+def unknown_error(error):
+    try:
+        raise error
+    except ArithmeticError:  # [try-except-raise]
+        raise
+    except ValueError:
+        pass
