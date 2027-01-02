@@ -171,3 +171,16 @@ def random_uninferrable_start(pears):
 # Regression test for https://github.com/pylint-dev/pylint/issues/10510
 xs = [1, 2, 3]
 test_dict = {j: i for i, j in enumerate(xs, -len(xs))}
+
+
+def rebinding_the_iterated_list(other):
+    """The iterated name is rebound in the loop, so the lookup reads another list."""
+    items = [1, 2, 3]
+    for pos, elem in enumerate(items):
+        items = other
+        print(elem, items[pos])
+
+    items = [1, 2, 3]
+    for pos, elem in enumerate(items):
+        print(elem, items[pos])
+        items = other

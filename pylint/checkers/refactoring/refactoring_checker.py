@@ -14,7 +14,7 @@ import collections
 import copy
 import itertools
 import tokenize
-from collections.abc import Iterator, Sequence
+from collections.abc import Iterable, Iterator, Sequence
 from dataclasses import dataclass, field
 from functools import cached_property, reduce
 from re import Pattern
@@ -297,6 +297,17 @@ def _is_part_of_assignment_target(node: nodes.NodeNG) -> bool:
             return _is_part_of_assignment_target(node.parent)
 
     return False
+
+
+def _is_rebound_in(name: str, nodes_to_check: Iterable[nodes.NodeNG]) -> bool:
+    """Check whether ``name`` (a variable or an attribute like ``self.x``) is
+    assigned anywhere in ``nodes_to_check``.
+    """
+    return any(
+        assign.as_string() == name
+        for node in nodes_to_check
+        for assign in node.nodes_of_class((nodes.AssignName, nodes.AssignAttr))
+    )
 
 
 def _is_asynchronous_comprehension(comp: nodes.ListComp) -> bool:
@@ -2659,8 +2670,6 @@ class RefactoringChecker(checkers.BaseTokenChecker):
             case _:
                 return
         inferred = utils.safe_infer(node.iter.func)
-        if not isinstance(inferred, astroid.BoundMethod):
-            return
         iterating_object_name = expr.as_string()
 
         # Store potential violations. These will only be reported if we don't
@@ -2677,6 +2686,13 @@ class RefactoringChecker(checkers.BaseTokenChecker):
             if isinstance(node, nodes.For)
             else list(node.parent.get_children())
         )
+
+        # Also give up if the name of the iterated dict is rebound in the loop:
+        # the index lookup would then read another object.
+        if not isinstance(inferred, astroid.BoundMethod) or _is_rebound_in(
+            iterating_object_name, children
+        ):
+            return
 
         # Check if there are any for / while loops within the loop in question;
         # If so, we will be more conservative about reporting errors as we
@@ -2864,6 +2880,11 @@ class RefactoringChecker(checkers.BaseTokenChecker):
             child.nodes_of_class(nodes.If) for child in children
         )
         has_if_statements = next(if_statements, None) is not None
+
+        if _is_rebound_in(iterating_object_name, children):
+            # The name of the iterated list now refers to another object,
+            # so the index lookup is not the same as the iterated value.
+            return
 
         for child in children:
             for subscript in child.nodes_of_class(nodes.Subscript):

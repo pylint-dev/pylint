@@ -1,0 +1,3 @@
+``unnecessary-list-index-lookup`` and ``unnecessary-dict-index-lookup`` are no longer emitted when the name of the iterated list or dict is assigned again inside the loop.
+
+Refs #12080
